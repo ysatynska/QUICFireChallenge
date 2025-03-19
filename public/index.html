@@ -3,12 +3,18 @@
     <script src="https://aframe.io/releases/1.0.4/aframe.min.js"></script>
     <script src="./components/plane.js"></script>
     <script src="./components/trees.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
   </head>
   <body>
+    <script>
+      // Setup our world
+      var world = new CANNON.World();
+      world.gravity.set(0, 0, -9.82); // m/s²
+    </script>
     <a-scene background="color: lightblue">
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
-        custom-plane-builder="filename:elevation_data.txt; elevation: false"
+        custom-plane-builder="filename:elevation_data.txt; elevation: true"
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
         position="0 0 -5"
@@ -16,7 +22,15 @@
         material="wireframe: true; color: #FF5733; side:double"
       >
       </a-entity>
-      <a-entity tree-terrain="filename:trees.txt"></a-entity>
+      <!-- <a-entity
+      custom-plane-builder="filename:elevation_data.txt; elevation: false"
+        geometry="primitive:plane; height:5 ;width:5"
+        position="0 0 -5"
+        rotation="90 0 0"
+        material="wireframe: true; color: #FF5733; side:double"
+      >
+      </a-entity> -->
+      <a-entity tree-terrain="filename:one_tree.txt; elevation_data:elevation_data.txt; elevation:true"></a-entity>
     </a-scene>
   </body>
 </!DOCTYPE>

@@ -28,7 +28,6 @@ AFRAME.registerComponent("tree", {
     for (let i = 0; i < this.data.cone_layers; i++) {
       let cone = document.createElement('a-cone');
       let layerScale = 1 - i/this.data.cone_layers;
-      console.log(this.data.cone_layers);
       let layerHeight = first_layer_height * Math.pow(.8, i);
       const radius_bottom = (this.data.crown_diameter / 2) * layerScale;
       let radius_top = 0;
@@ -52,6 +51,8 @@ AFRAME.registerComponent("tree", {
 AFRAME.registerComponent("tree-terrain", {
   schema: {
     filename: { type: "string", default: "trees.txt" },
+    elevation: { type: "boolean", default: false },
+    elevation_data: { type: "string", default: "elevation_data.txt" },
   },
   init: async function () {
     this.data.species_colors = {
@@ -59,8 +60,26 @@ AFRAME.registerComponent("tree-terrain", {
       2: "orange",
       3: "green",
     };
+
+    let elevation_arrays = [];
+    if (this.data.elevation) {
+      const elevation_data = await this.readData(`tests/${this.data.elevation_data}`);
+      elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(' ').map(Number));
+
+      const seen = new Set();
+      elevation_arrays = elevation_arrays.filter(subArray => {
+        const str = JSON.stringify(subArray);
+        if (seen.has(str)) {
+          return false;
+        }
+        seen.add(str);
+        return true;
+      });
+    }
+
     const data = await this.readData(`tests/${this.data.filename}`);
     const rows = data.trim().split('\n');
+
     const sceneEl = document.querySelector('a-scene');
     for (let i = 1; i < rows.length; i++) {
         const tree_data = rows[i].split(',');
@@ -76,7 +95,8 @@ AFRAME.registerComponent("tree-terrain", {
           color: color,
           cone_layers: parseFloat(tree_data[7]),
         });
-        entityEl.setAttribute("position", `${parseFloat(tree_data[0])} ${(parseFloat(tree_data[3]) - parseFloat(tree_data[4]))/2} ${-parseFloat(tree_data[1])}`);
+        const elevation = this.data.elevation ? this.getElevation(tree_data[0], tree_data[1], elevation_arrays) : 0;
+        entityEl.setAttribute("position", `${parseFloat(tree_data[0])} ${(parseFloat(tree_data[3]) - parseFloat(tree_data[4]))/2 + elevation} ${-parseFloat(tree_data[1])}`);
         sceneEl.appendChild(entityEl);
     }
   },
@@ -92,5 +112,44 @@ AFRAME.registerComponent("tree-terrain", {
         (error) => reject(error)
       );
     });
-  }  
+  },
+
+  getElevation: function(x, y, elevation_data) {
+    // sorted by x in ascending order
+    const top3Closest = this.findClosestPoints(x, y, elevation_data);
+    console.log(top3Closest);
+    const x1 = top3Closest[0].x;
+    const z1 = -1 * top3Closest[0].y;
+    const y1 = top3Closest[0].value;
+    const x2 = top3Closest[1].x - x1;
+    const z2 = -1 * top3Closest[1].y - z1;
+    const y2 = top3Closest[1].value - y1;
+    const x3 = top3Closest[2].x - x1;
+    const z3 = -1 * top3Closest[2].y - z1;
+    const y3 = top3Closest[2].value - y1;
+    console.log(x1, z1, y1, x2, z2, y2, x3, z3, y3);
+
+    const scalar = (y3*x2 - y2*x3)/(z3*x2-z2*x3);
+    console.log(scalar);
+    const nz = scalar;
+    const nx = scalar*z3/x3 - y3/x3;
+    console.log(nx);
+    // ny is set to 1
+
+    const elevation = (-(-1*y - z1) * nz - (x - x1)*nx) + y1;
+    console.log("elevation", elevation);
+    return elevation;
+  },
+
+  findClosestPoints: function(targetX, targetY, data) {
+    let sortedData = data.map(point => {
+      let [x, y, value] = point;
+      let distance = Math.sqrt((x - targetX) ** 2 + (y - targetY) ** 2);
+      value = -1 * value;
+      return { x, y, value, distance };
+    }).sort((a, b) => a.distance - b.distance);
+
+    // Return the top 3 closest points
+    return sortedData.slice(0, 3).sort((a, b) => a.value - b.value);
+  }
 });

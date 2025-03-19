@@ -1,0 +1,2 @@
+x,y,diameter,height,crown_height,crown_diameter,species_code,cone_layers
+10,10,0.16881062859276408,2.98815582664154,2.2920572571291262,0.6092489623795015,1,3

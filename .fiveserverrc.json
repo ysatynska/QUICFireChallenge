@@ -3,6 +3,7 @@
   "root": "public",
   "watch": ["./public", "./src"],
   "injectBody": true,
+  "open": false,
   "accessControl": {
     "allowOrigin": "*",
     "allowMethods": ["GET"]
