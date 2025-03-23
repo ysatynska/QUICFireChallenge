@@ -69,17 +69,25 @@ AFRAME.registerComponent("custom-plane-builder", {
     }
 
     let newVertices = new Float32Array(positionAttr.array.length);
-    let count2 = 0;
+    let count = 0;
 
     for (let i = 0; i < elevationData1.length; i++) {
       const [xStr, yStr, zStr] = elevationData1[i].split(/\s+/);
-      newVertices[count2] = parseFloat(xStr);
-      count2++;
-      newVertices[count2] = parseFloat(yStr);
-      count2++;
-      newVertices[count2] = parseFloat(zStr);
-      count2++;
+      newVertices[count] = parseFloat(xStr);
+      newVertices[count + 1] = -parseFloat(yStr);
+      newVertices[count + 2] = -parseFloat(zStr);
+      count+=3;
     }
+    // console.log(newVertices);
+    // const newVertices = new Float32Array( [
+    //   -125.0, -1.0,  -1.0, // x, z, -y
+    //    1.0, -1.0,  1.0, // v1
+    //    1.0,  1.0,  1.0, // v2
+    
+    //    1.0,  1.0,  1.0, // v3
+    //   -1.0,  1.0,  1.0, // v4
+    //   -1.0, -1.0,  -1.0  // v5
+    // ] );
 
     mesh.geometry.setAttribute(
       "position",

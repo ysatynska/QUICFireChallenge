@@ -17,11 +17,22 @@
         custom-plane-builder="filename:elevation_data.txt; elevation: true"
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
-        position="0 0 -5"
+        position="0 0 0"
         rotation="90 0 0"
         material="wireframe: true; color: #FF5733; side:double"
       >
       </a-entity>
+      <a-sphere position="2 1.24 -22" radius=".2" color="#EF2D5E"></a-sphere>
+      <a-sphere position="2 .89 -23" radius=".2" color="#EF2D5E"></a-sphere>
+      <a-sphere position="3 .87 -23" radius=".2" color="#EF2D5E"></a-sphere>
+      <a-entity id="rig"
+          movement-controls
+          wasd-controls="acceleration: 230"
+          look-controls
+          position="0 1.6 0">
+        <a-entity camera></a-entity>
+      </a-entity>
+
       <!-- <a-entity
       custom-plane-builder="filename:elevation_data.txt; elevation: false"
         geometry="primitive:plane; height:5 ;width:5"
@@ -30,7 +41,7 @@
         material="wireframe: true; color: #FF5733; side:double"
       >
       </a-entity> -->
-      <a-entity tree-terrain="filename:one_tree.txt; elevation_data:elevation_data.txt; elevation:true"></a-entity>
+      <a-entity tree-terrain="filename:trees.txt; elevation_data:elevation_data.txt; elevation:true"></a-entity>
     </a-scene>
   </body>
 </!DOCTYPE>
