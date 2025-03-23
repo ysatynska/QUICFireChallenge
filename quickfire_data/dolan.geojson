@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "Nacimiento_unit",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { }, "geometry": { "type": "Polygon", "coordinates": [ [ [ -121.450351362112102, 36.007544967893743 ], [ -121.450943816991796, 36.009267279860559 ], [ -121.448784685772992, 36.009739867043372 ], [ -121.448192276254005, 36.008017544933423 ], [ -121.450351362112102, 36.007544967893743 ] ] ] } }
+]
+}
