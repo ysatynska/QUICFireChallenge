@@ -76,7 +76,6 @@ AFRAME.registerComponent("add-elevation", {
     } else {
       
       el.addEventListener('segments-ready', () => this.modifyVertices());
-      console.log("we did dis");
     }
   },
   
@@ -103,7 +102,7 @@ AFRAME.registerComponent("add-elevation", {
     }
     
     this.el.object3D.parent.updateMatrixWorld(true);
-    mesh.updateMatrixWorld(true); //to make sure worldtolocal works
+    mesh.updateMatrixWorld(true);
 
 
     let newVertices = new Float32Array(positionAttr.array.length);
@@ -111,10 +110,10 @@ AFRAME.registerComponent("add-elevation", {
     let tempV3 = new THREE.Vector3();
     for (let i = 0; i < elevationData1.length; i++) {
       const [xStr, yStr, zStr] = elevationData1[i].split(/\s+/);
-      tempV3.set(parseFloat(xStr),parseFloat(yStr),parseFloat(zStr));
+      tempV3.set(parseFloat(xStr),parseFloat(zStr),parseFloat(yStr));
       console.log(tempV3);
       mesh.updateMatrixWorld(true);
-      tempV3 = mesh.worldToLocal(tempV3);
+      tempV3 = mesh.worldToLocal(tempV3); //to make sure worldtolocal works
       console.log(tempV3);
       newVertices[count2] = tempV3.x;
       count2++;
