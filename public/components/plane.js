@@ -14,7 +14,7 @@ elevation.txt format:
   when the scene begins.
   a: -ve is west and +ve is east
   b: -ve is north and +ve is south
-  c: -ve is up and +ve is down
+  c: +ve is up and -ve is down
 
   6 vertices form a rectangle
   
@@ -23,7 +23,9 @@ elevation.txt format:
   3 = 6
 
 */
-AFRAME.registerComponent("custom-plane-builder", {
+
+//PRE: PLANE ID MUST BE "segmented-plane".
+AFRAME.registerComponent("input-data-from-file", {
   schema: {
     filename: { type: "string", default: "inputdata.txt" },
   },
@@ -51,7 +53,8 @@ AFRAME.registerComponent("custom-plane-builder", {
 
     // remove the first line from data
     data = data.substring(firstNewlineIdx + 1);
-    this.remainingElevationData = data;
+    this.el.remainingElevationData = data;
+    
 
     this.el.setAttribute("geometry", {
       primitive: "plane",
@@ -64,10 +67,9 @@ AFRAME.registerComponent("custom-plane-builder", {
   },
 });
 
+//PRE: PLANE ID MUST BE "segmented-plane".
 AFRAME.registerComponent("add-elevation", {
-  schema: {
-    elevation: { type: "boolean", default: false },
-  },
+
   init: function () {
     const el = this.el;
   
@@ -93,13 +95,12 @@ AFRAME.registerComponent("add-elevation", {
       return;
     }
 
-    const groupSize = this.el.getAttribute("geometry").segmentsHeight;
-    const elevationData1 = this.el.components['custom-plane-builder'].remainingElevationData.split("\n");
+    const elevationData1 = this.el.remainingElevationData.split("\n");
 
-    if (elevationData1.length !== positionAttr.count) {
-      console.error(`Incorrect number of vertices in file`);
-      return;
-    }
+    // if (elevationData1.length !== positionAttr.count) {
+    //   console.error(`Incorrect number of vertices in file`);
+    //   return;
+    // }
     
     this.el.object3D.parent.updateMatrixWorld(true);
     mesh.updateMatrixWorld(true);
@@ -108,20 +109,30 @@ AFRAME.registerComponent("add-elevation", {
     let newVertices = new Float32Array(positionAttr.array.length);
     let count2 = 0;
     let tempV3 = new THREE.Vector3();
-    for (let i = 0; i < elevationData1.length; i++) {
-      const [xStr, yStr, zStr] = elevationData1[i].split(/\s+/);
-      tempV3.set(parseFloat(xStr),parseFloat(zStr),parseFloat(yStr));
-      console.log(tempV3);
-      mesh.updateMatrixWorld(true);
-      tempV3 = mesh.worldToLocal(tempV3); //to make sure worldtolocal works
-      console.log(tempV3);
-      newVertices[count2] = tempV3.x;
-      count2++;
-      newVertices[count2] = tempV3.y;
-      count2++;
-      newVertices[count2] = tempV3.z;
-      count2++;
-    } 
+
+    for(let W_to_E = 0 ; W_to_E < elevationData1.length; W_to_E++){
+      const currRow = elevationData1[W_to_E].split(",");
+      for (let S_to_N = currRow.length - 1; S_to_N >= 0 ; S_to_N--){
+        const yStr = currRow[ currRow.length - S_to_N - 1];
+        tempV3.set(W_to_E, yStr, S_to_N);
+        mesh.updateMatrixWorld(true);  //to make sure worldtolocal works
+        tempV3 = mesh.worldToLocal(tempV3);
+        newVertices[count2++] = tempV3.x;
+        newVertices[count2++] = tempV3.y;
+        newVertices[count2++] = tempV3.z;
+      }
+    }
+    // for (let i = 0; i < elevationData1.length; i++) {
+    //   const [xStr, yStr, zStr] = elevationData1[i].split(/\s+/);
+    //   tempV3.set(parseFloat(xStr),parseFloat(zStr),parseFloat(yStr));
+    //   console.log(tempV3);
+    //   mesh.updateMatrixWorld(true);
+    //   tempV3 = mesh.worldToLocal(tempV3); //to make sure worldtolocal works
+    //   console.log(tempV3);
+    //   newVertices[count2++] = tempV3.x;
+    //   newVertices[count2++] = tempV3.y;
+    //   newVertices[count2++] = tempV3.z;
+    // } 
 
     const newVerticesBuffer = new THREE.BufferAttribute(newVertices, 3)
     mesh.geometry.setAttribute(

@@ -9,8 +9,8 @@
     <a-scene background="color: black">
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
-        custom-plane-builder="filename:elevation_data.txt"
-        add-elevation="elevation: true"
+        input-data-from-file="filename:elevation_data_test.txt"
+        add-elevation
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
         position="0 0 -5"
@@ -21,14 +21,13 @@
       </a-entity>
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <a-sphere test-sphere-pos position="0 0.4727734271999995 -1  " radius="0.1" color="red"></a-sphere>
-      <a-sphere test-sphere-pos position="-1 0.4797109370880004 0 " radius="0.1" color="red"></a-sphere>
-      <a-sphere test-sphere-pos position="-2 0.9556557496320004  0" radius="0.1" color="red"></a-sphere>
+      <a-sphere test-sphere-pos position="0 0 2  " radius="0.1" color="red"></a-sphere>
+
 
       <a-camera 
         wasd-controls="acceleration:20;"
         camera-boost="acceleration: 400;"
-        simple-navmesh-constraint 
+        
         look-controls>
       </a-camera>
       
