@@ -77,6 +77,7 @@ topography_grid.wait_until_completed()
 tree_inventory = Inventories.from_domain_id(
     domain.id
 ).create_tree_inventory_from_treemap(
+    feature_masks=["road", "water"],
     seed=42
 )
 tree_inventory.wait_until_completed()
