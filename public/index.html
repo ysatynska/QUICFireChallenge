@@ -9,7 +9,7 @@
     <a-scene background="color: black">
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
-        input-data-from-file="filename:elevation_data_test.txt"
+        input-data-from-file="filename:lizs_second_best_guess.txt"
         add-elevation
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
@@ -21,13 +21,13 @@
       </a-entity>
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <a-sphere test-sphere-pos position="0 0 2  " radius="0.1" color="red"></a-sphere>
+      <!--a-sphere test-sphere-pos position="0 0 2  " radius="0.1" color="red"></a-sphere-->
 
 
       <a-camera 
         wasd-controls="acceleration:20;"
         camera-boost="acceleration: 400;"
-        
+        simple-navmesh-constraint
         look-controls>
       </a-camera>
       
