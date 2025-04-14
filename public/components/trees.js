@@ -4,7 +4,7 @@ AFRAME.registerComponent("tree", {
     height: { type: "number" },
     crown_height: { type: "number" },
     crown_diameter: { type: "number" },
-    species_code: { type: "number" },
+    species_code: { type: "number", default: 2 },
     color: { type: "string" },
     cone_layers: { type: "number" },
   },
@@ -60,21 +60,15 @@ AFRAME.registerComponent("tree-terrain", {
       2: "orange",
       3: "green",
     };
+    const sw_corner = await this.readData("tests/sw_corner_utm.txt");
+    const x0_y0 = sw_corner.trim().split(',').map(Number);
+    const x0 = x0_y0[0];
+    const y0 = x0_y0[1];
 
     let elevation_arrays = [];
     if (this.data.elevation) {
       const elevation_data = await this.readData(`tests/${this.data.elevation_data}`);
-      elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(' ').map(Number));
-
-      const seen = new Set();
-      elevation_arrays = elevation_arrays.filter(subArray => {
-        const str = JSON.stringify(subArray);
-        if (seen.has(str)) {
-          return false;
-        }
-        seen.add(str);
-        return true;
-      });
+      elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
     }
 
     const data = await this.readData(`tests/${this.data.filename}`);
@@ -84,19 +78,22 @@ AFRAME.registerComponent("tree-terrain", {
     for (let i = 1; i < rows.length; i++) {
         const tree_data = rows[i].split(',');
         const entityEl = document.createElement('a-entity');
-        const speciesCode = parseInt(tree_data[6]);
+        // const speciesCode = parseInt(tree_data[6]);
+        const speciesCode = 3;
+        const height = parseFloat(tree_data[6]);
         const color = this.data.species_colors[speciesCode] || "white";
         entityEl.setAttribute("tree", {
-          diameter: parseFloat(tree_data[2]),
-          height: parseFloat(tree_data[3]),
-          crown_height: parseFloat(tree_data[4]),
-          crown_diameter: parseFloat(tree_data[5]),
+          diameter: parseFloat(tree_data[5]) * .01,
+          height: height,
+          crown_height: height * parseFloat(tree_data[7]),
+          crown_diameter: parseFloat(tree_data[5]) * .1,
           species_code: speciesCode,
           color: color,
-          cone_layers: parseFloat(tree_data[7]),
+          cone_layers: 3,
         });
-        const elevation = this.data.elevation ? this.getElevation(tree_data[0], tree_data[1], elevation_arrays) : 0;
-        entityEl.setAttribute("position", `${parseFloat(tree_data[0])} ${(parseFloat(tree_data[3]) - parseFloat(tree_data[4]))/2 + elevation} ${-parseFloat(tree_data[1])}`);
+        // height * (1 - parseFloat(tree_data[7]))/2 + 
+        const elevation = this.data.elevation ? this.getElevation(tree_data[8] - x0, tree_data[9] - y0, elevation_arrays) : 0;
+        entityEl.setAttribute("position", `${parseFloat(tree_data[8]) - x0} ${elevation + height * (1 - parseFloat(tree_data[7]))/2} ${-(parseFloat(tree_data[9]) - y0)}`);
         sceneEl.appendChild(entityEl);
     }
   },
@@ -136,14 +133,22 @@ AFRAME.registerComponent("tree-terrain", {
     return -elevation;
   },
 
-  findClosestPoints: function(targetX, targetY, data) {
-    let sortedData = data.map(point => {
-      let [x, y, value] = point;
-      let distance = Math.sqrt((x - targetX) ** 2 + (y - targetY) ** 2);
-      value = -1 * value;
-      return { x, y, value, distance };
-    }).sort((a, b) => a.distance - b.distance);
+  findClosestPoints: function(targetX, targetY, dataGrid) {
+    const points = [];
   
+    // Convert grid into points with implied x and y
+    for (let row = 0; row < dataGrid.length; row++) {
+      for (let col = 0; col < dataGrid[row].length; col++) {
+        const value = dataGrid[row][col];
+        const distance = Math.sqrt((row - targetX) ** 2 + (col - targetY) ** 2);
+        points.push({ x: row, y: col, value: -value, distance });
+      }
+    }
+  
+    // Sort by distance to target
+    const sortedData = points.sort((a, b) => a.distance - b.distance);
+  
+    // Try to find three non-colinear points
     for (let i = 0; i < sortedData.length; i++) {
       const p1 = sortedData[i];
       const x1 = p1.x;
@@ -167,7 +172,8 @@ AFRAME.registerComponent("tree-terrain", {
         }
       }
     }
-    // If no suitable set found
+  
+    // Fallback: Return 3 closest by value
     return sortedData.slice(0, 3).sort((a, b) => a.value - b.value);
-  }  
+  }
 });

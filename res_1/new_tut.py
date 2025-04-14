@@ -25,12 +25,12 @@ coordinates = [
     # [ -121.450943816991796, 36.009267279860559 ],
     # [ -121.448784685772992, 36.009739867043372 ],
     # [ -121.448192276254005, 36.008017544933423 ],
-    # [ -121.450351362112102, 36.007544967893743 ]
-    [ -121.451, 36.008 ],
-    [ -121.451, 36.010 ],
-    [ -121.449, 36.010 ],
-    [ -121.449, 36.008 ],
-    [ -121.451, 36.008 ]
+    # [ -121.450351362112102, 36.007544967893743 ][
+    [ -121.450946, 36.007526 ],
+    [ -121.450946, 36.009758 ],
+    [ -121.448190, 36.009758 ],
+    [ -121.448190, 36.007526 ],
+    [ -121.450946, 36.007526 ] 
 ]
 polygon = Polygon(coordinates)
 roi = gpd.GeoDataFrame(
@@ -124,7 +124,7 @@ print("before export")
 # Download trees
 export = tree_inventory.create_export("csv")  # or "parquet" or "geojson"
 export = export.wait_until_completed()
-export.to_file("trees.csv")
+export.to_file("../public/tests/api_trees.csv")
 
 # Create the export
 export = Grids.from_domain_id(domain.id).create_export("zarr")

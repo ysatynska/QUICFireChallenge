@@ -19,7 +19,7 @@ AFRAME.registerComponent("input-data-from-file", {
       console.error("No data read from file");
     } 
 
-    console.log("data read");
+    // console.log("data read");
 
     const firstNewlineIdx = data.indexOf("\n");
     if (firstNewlineIdx === -1) {
@@ -52,13 +52,13 @@ AFRAME.registerComponent("input-data-from-file", {
       width: segments_height,
       height: segments_width
     });
-    console.log("segments changed");
+    // console.log("segments changed");
     if (!this.el.getAttribute('geometry')) {
       console.error("Failed to set geometry on entity");
     } 
 
     this.segmentsReady = true;
-    console.log("segmentsReady is true and segments-ready emitted.")
+    // console.log("segmentsReady is true and segments-ready emitted.")
     this.el.emit('segments-ready');
   },
 });
@@ -66,7 +66,7 @@ AFRAME.registerComponent("input-data-from-file", {
 //PRE: PLANE ID MUST BE "segmented-plane". must also include the other comp.
 AFRAME.registerComponent("add-elevation", {
   init: function () {
-    console.log("add elevation init started");
+    // console.log("add elevation init started");
     const el = this.el;
     if (this.el.id !== "segmented-plane") {
       console.error("Entity must have id='segmented-plane' but got:", this.el.id);
@@ -77,16 +77,16 @@ AFRAME.registerComponent("add-elevation", {
     } 
 
     if (el.components['input-data-from-file'] && el.components['input-data-from-file'].segmentsReady) {
-      console.log("segments were ready and modifyvertices got called");
+      // console.log("segments were ready and modifyvertices got called");
       this.modifyVertices();
     } else {
       el.addEventListener('segments-ready', () => this.modifyVertices());
-      console.log("segments were ready and modifyvertices listener attacher attached");
+      // console.log("segments were ready and modifyvertices listener attacher attached");
     }
   },
 
   modifyVertices: function () {
-    console.log("modifyvertices started");
+    // console.log("modifyvertices started");
     if (typeof this.el.segLenH !== 'number' || isNaN(this.el.segLenH) || typeof this.el.segLenW !== 'number' || isNaN(this.el.segLenW)) {
       console.error("this.el.segLen is invalid:", this.el.segLenH, this.el.segLenW);
     } 
@@ -110,7 +110,7 @@ AFRAME.registerComponent("add-elevation", {
         positions.push(localPos.x, localPos.y, localPos.z);
       }
     }
-    console.log("vertices added");
+    // console.log("vertices added");
     const positionAttr = new THREE.Float32BufferAttribute(new Float32Array(positions), 3);
     newGeo.setAttribute("position", positionAttr);
     const indices = [];
@@ -123,26 +123,26 @@ AFRAME.registerComponent("add-elevation", {
         indices.push(i1, i2, i3, i3, i2, i4);
       }
     }
-    console.log("indices added")
+    // console.log("indices added")
     newGeo.setIndex(new THREE.Uint32BufferAttribute(new Uint32Array(indices), 1));
     newGeo.computeVertexNormals();
     mesh.geometry = newGeo;
     mesh.geometry.attributes.position.needsUpdate = true;
     mesh.updateMatrixWorld(true);
-    console.log("mesh updated");
+    // console.log("mesh updated");
     const cameraEl = document.querySelector("a-camera");
 	    if (!cameraEl) {
-	      console.warn('Camera entity not found.');
+	      // console.warn('Camera entity not found.');
 	      return;
 	    } 
     if (cameraEl) {
       const corner = mesh.localToWorld(new THREE.Vector3(positions[0], positions[1], positions[2]));
       cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
     }
-    console.log("camera moved");
+    // console.log("camera moved");
     this.el.emit("plane-completed");
     this.hasFinished = true;
-    console.log("plane-completed event emitted");
+    // console.log("plane-completed event emitted");
   },
 });
 
@@ -155,10 +155,10 @@ AFRAME.registerComponent("add-second-camera", {
     this.secondaryCamEl = document.querySelector("#secondarycam");
     this.secondaryCam = this.secondaryCamEl.components.camera.camera;
     if (this.el.components["add-elevation"] && this.el.components["add-elevation"].hasFinished) {
-      console.log("HAPPENED1");
+      // console.log("HAPPENED1");
       this.setupSecondCam();
     } else {
-      console.log("HAPPENED2");
+      // console.log("HAPPENED2");
       this.el.addEventListener("plane-completed", () => {
         this.setupSecondCam(); 
       });
@@ -174,7 +174,7 @@ AFRAME.registerComponent("add-second-camera", {
       y: max + 125,
       z: -1 * h_mid
     });
-    console.log("position changed: ",this.secondaryCamEl.getAttribute('position'));
+    // console.log("position changed: ",this.secondaryCamEl.getAttribute('position'));
   },
 
   tick: function() {

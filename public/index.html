@@ -8,7 +8,7 @@
   <body>
     <!--comment out this canvas and add-second-camera component from 
     a-scene to get rid of the second camera-->
-    <canvas id="cam"
+    <!-- <canvas id="cam"
       width="1024"  
       height="1024"
       style="
@@ -20,11 +20,11 @@
         width: 50vw;  
         height: 50vh; 
       "
-    ></canvas>
-    <a-scene background="color: black" add-second-camera>
+    ></canvas> -->
+    <a-scene background="color: black" >
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
-        input-data-from-file="filename:elevation_data_float.txt"
+        input-data-from-file="filename:dem.csv"
         add-elevation
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
@@ -34,29 +34,30 @@
       >
 
       </a-entity>
-
       <!-- SKY lol -->
       <a-sky
-      src="https://upload.wikimedia.org/wikipedia/commons/6/65/SonyCenter_360panorama.jpg"
-      position = "0 900 0"
+      color="#000000"
       ></a-sky>
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <!--a-sphere test-sphere-pos position="0 0 2  " radius="0.1" color="red"></a-sphere-->
+      <a-sphere test-sphere-pos position="20 823.74 0" radius="0.1" color="red"></a-sphere>
 
 
       <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false">
       </a-entity>
 
       <a-camera 
-        wasd-controls="acceleration:20;"
+        wasd-controls="acceleration:600;"
         camera-boost="acceleration: 400;"
         simple-navmesh-constraint
         look-controls>
           <a-sphere radius="5"></a-sphere>
       </a-camera>
       
-      <!-- <a-entity tree-terrain="filename:trees.txt" > </a-entity> -->
+      <a-entity 
+        tree-terrain="filename: one_api_tree.csv; elevation: true; elevation_data: dem.csv">
+      </a-entity>
+
     </a-scene>
   </body>
 
