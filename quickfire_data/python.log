@@ -1,0 +1,84 @@
+Loaded geojson; processing dataLoaded geojson; processing dataLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataData is not a perfect square, leaving as 1D array.Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataError reshaping topo_data: cannot reshape array of size 15626 into shape (125,125)Saving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvLoaded geojson; processing dataError reshaping topo_data: write() argument must be str, not intSaving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvDoneLoaded geojson; processing dataError reshaping topo_data: write() argument must be str, not intSaving topo data to CSVTopographic data saved to topo_data.csvSaving tree data to CSVTree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csvSaving DEM data to CSVDEM saved to dem.csvTree data saved to trees.csvDoneLoaded geojson; processing data
+Error reshaping topo_data: cannot reshape array of size 15626 into shape (125,125)
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Data is not a perfect square, leaving as 1D array.
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Error reshaping topo_data: cannot reshape array of size 15626 into shape (125,125)
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Data is not a perfect square, leaving as 1D array.
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv
+Loaded geojson; processing data
+Saving topo data to CSV
+Topographic data saved to topo_data.csv
+Saving tree data to CSV
+Tree data saved to trees_fuel_depth.csv, trees_moisture.csv, trees_rhof.csv
+Saving DEM data to CSV
+DEM saved to dem.csv
+Tree data saved to trees.csv

@@ -117,7 +117,6 @@ AFRAME.registerComponent("tree-terrain", {
   getElevation: function(x, y, elevation_data) {
     // sorted by x in ascending order
     const top3Closest = this.findClosestPoints(x, y, elevation_data);
-    console.log(top3Closest);
     const x1 = top3Closest[0].x;
     const z1 = -1 * top3Closest[0].y;
     const y1 = top3Closest[0].value;
@@ -127,18 +126,14 @@ AFRAME.registerComponent("tree-terrain", {
     const x3 = top3Closest[2].x - x1;
     const z3 = -1 * top3Closest[2].y - z1;
     const y3 = top3Closest[2].value - y1;
-    console.log(x1, z1, y1, x2, z2, y2, x3, z3, y3);
 
     const scalar = (y3*x2 - y2*x3)/(z3*x2-z2*x3);
-    console.log(scalar);
     const nz = scalar;
     const nx = scalar*z3/x3 - y3/x3;
-    console.log(nx);
     // ny is set to 1
 
-    const elevation = (-(-1*y - z1) * nz - (x - x1)*nx) + y1;
-    console.log("elevation", elevation);
-    return elevation;
+    const elevation = ((-1*y - z1) * nz - (x - x1)*nx) + y1;
+    return -elevation;
   },
 
   findClosestPoints: function(targetX, targetY, data) {
@@ -148,8 +143,31 @@ AFRAME.registerComponent("tree-terrain", {
       value = -1 * value;
       return { x, y, value, distance };
     }).sort((a, b) => a.distance - b.distance);
-
-    // Return the top 3 closest points
+  
+    for (let i = 0; i < sortedData.length; i++) {
+      const p1 = sortedData[i];
+      const x1 = p1.x;
+      const z1 = -p1.y;
+  
+      for (let j = i + 1; j < sortedData.length; j++) {
+        const p2 = sortedData[j];
+        const x2 = p2.x - x1;
+        const z2 = -p2.y - z1;
+  
+        for (let k = j + 1; k < sortedData.length; k++) {
+          const p3 = sortedData[k];
+          const x3 = p3.x - x1;
+          const z3 = -p3.y - z1;
+  
+          const determinant = z3 * x2 - z2 * x3;
+  
+          if (determinant !== 0 && x3 !== 0) {
+            return [p1, p2, p3];
+          }
+        }
+      }
+    }
+    // If no suitable set found
     return sortedData.slice(0, 3).sort((a, b) => a.value - b.value);
-  }
+  }  
 });

@@ -135,7 +135,6 @@ AFRAME.registerComponent("add-elevation", {
 	      console.warn('Camera entity not found.');
 	      return;
 	    } 
-
     if (cameraEl) {
       const corner = mesh.localToWorld(new THREE.Vector3(positions[0], positions[1], positions[2]));
       cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
