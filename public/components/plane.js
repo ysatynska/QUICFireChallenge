@@ -94,10 +94,11 @@ AFRAME.registerComponent("add-elevation", {
     this.el.remainingElevationData = elevationData;
     const newGeo = new THREE.BufferGeometry();
     const positions = [];
-    for (let r = segLenH - 1; r >= 0; r--) {
-      for (let c = segLenW - 1; c  >= 0; c--) {
+    // for (let r = segLenH - 1; r >= 0; r--) {
+    for (let r = 0; r < segLenH; r++) {
+      for (let c = 0; c < segLenW; c++) {
         const h = elevationData[r * segLenW + c];
-        const worldPos = new THREE.Vector3(c, h, -r);
+        const worldPos = new THREE.Vector3(c, h, r);
         const localPos = mesh.worldToLocal(worldPos);
         positions.push(localPos.x, localPos.y, localPos.z);
       }
@@ -124,7 +125,9 @@ AFRAME.registerComponent("add-elevation", {
 	      return;
 	    } 
     if (cameraEl) {
-      const corner = mesh.localToWorld(new THREE.Vector3(positions[0], positions[1], positions[2]));
+      const location = 3*(segLenW*(segLenH-2));
+      const corner = mesh.localToWorld(new THREE.Vector3(positions[location+0], positions[location+1], positions[location+2]));
+      console.log(location);
       cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 160, z: corner.z });
     }
     this.el.emit("plane-completed");
