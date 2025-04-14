@@ -8,5 +8,8 @@
   },
   "author": "Liz Satynska & Moazzam Maan",
   "license": "ISC",
-  "description": "A-Frame Practice for USDA Forest Service Internship"
+  "description": "A-Frame Practice for USDA Forest Service Internship",
+  "dependencies": {
+    "cannon": "github:schteppe/cannon.js"
+  }
 }
