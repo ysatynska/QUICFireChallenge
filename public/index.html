@@ -6,42 +6,57 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
   </head>
   <body>
-    <script>
-      // Setup our world
-      var world = new CANNON.World();
-      world.gravity.set(0, 0, -9.82); // m/s²
-    </script>
-    <a-scene background="color: lightblue">
+    <!--comment out this canvas and add-second-camera component from 
+    a-scene to get rid of the second camera-->
+    <canvas id="cam"
+      width="1024"  
+      height="1024"
+      style="
+        border: 4px solid #ffffff;
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 9999;
+        width: 50vw;  
+        height: 50vh; 
+      "
+    ></canvas>
+    <a-scene background="color: black" add-second-camera>
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
-        custom-plane-builder="filename:elevation_data.txt; elevation: true"
+        input-data-from-file="filename:elevation_data_float.txt"
+        add-elevation
         id="segmented-plane"
         geometry="primitive:plane; height:5 ;width:5"
         position="0 0 0"
         rotation="90 0 0"
         material="wireframe: true; color: #FF5733; side:double"
       >
-      </a-entity>
-      <a-sphere position="2 1.24 -22" radius=".2" color="#EF2D5E"></a-sphere>
-      <a-sphere position="2 .89 -23" radius=".2" color="#EF2D5E"></a-sphere>
-      <a-sphere position="3 .87 -23" radius=".2" color="#EF2D5E"></a-sphere>
-      <a-entity id="rig"
-          movement-controls
-          wasd-controls="acceleration: 230"
-          look-controls
-          position="0 1.6 0">
-        <a-entity camera></a-entity>
+
       </a-entity>
 
-      <!-- <a-entity
-      custom-plane-builder="filename:elevation_data.txt; elevation: false"
-        geometry="primitive:plane; height:5 ;width:5"
-        position="0 0 -5"
-        rotation="90 0 0"
-        material="wireframe: true; color: #FF5733; side:double"
-      >
-      </a-entity> -->
-      <a-entity tree-terrain="filename:trees.txt; elevation_data:elevation_data.txt; elevation:true"></a-entity>
+      <!-- SKY lol -->
+      <a-sky
+      src="https://upload.wikimedia.org/wikipedia/commons/6/65/SonyCenter_360panorama.jpg"
+      position = "0 900 0"
+      ></a-sky>
+
+      <!-- add the sphere to test the 0 0 0 coordinate -->
+      <!--a-sphere test-sphere-pos position="0 0 2  " radius="0.1" color="red"></a-sphere-->
+
+
+      <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false">
+      </a-entity>
+
+      <a-camera 
+        wasd-controls="acceleration:20;"
+        camera-boost="acceleration: 400;"
+        simple-navmesh-constraint
+        look-controls>
+          <a-sphere radius="5"></a-sphere>
+      </a-camera>
+      
+      <!-- <a-entity tree-terrain="filename:trees.txt" > </a-entity> -->
     </a-scene>
   </body>
-</!DOCTYPE>
+
