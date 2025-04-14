@@ -17,9 +17,7 @@ AFRAME.registerComponent("input-data-from-file", {
     let data = await response.text();
     if (!data) {
       console.error("No data read from file");
-    } 
-
-    // console.log("data read");
+    }
 
     const firstNewlineIdx = data.indexOf("\n");
     if (firstNewlineIdx === -1) {
@@ -52,13 +50,10 @@ AFRAME.registerComponent("input-data-from-file", {
       width: segments_height,
       height: segments_width
     });
-    // console.log("segments changed");
     if (!this.el.getAttribute('geometry')) {
       console.error("Failed to set geometry on entity");
     } 
-
     this.segmentsReady = true;
-    // console.log("segmentsReady is true and segments-ready emitted.")
     this.el.emit('segments-ready');
   },
 });
@@ -66,7 +61,6 @@ AFRAME.registerComponent("input-data-from-file", {
 //PRE: PLANE ID MUST BE "segmented-plane". must also include the other comp.
 AFRAME.registerComponent("add-elevation", {
   init: function () {
-    // console.log("add elevation init started");
     const el = this.el;
     if (this.el.id !== "segmented-plane") {
       console.error("Entity must have id='segmented-plane' but got:", this.el.id);
@@ -77,11 +71,9 @@ AFRAME.registerComponent("add-elevation", {
     } 
 
     if (el.components['input-data-from-file'] && el.components['input-data-from-file'].segmentsReady) {
-      // console.log("segments were ready and modifyvertices got called");
       this.modifyVertices();
     } else {
       el.addEventListener('segments-ready', () => this.modifyVertices());
-      // console.log("segments were ready and modifyvertices listener attacher attached");
     }
   },
 
@@ -102,47 +94,41 @@ AFRAME.registerComponent("add-elevation", {
     this.el.remainingElevationData = elevationData;
     const newGeo = new THREE.BufferGeometry();
     const positions = [];
-    for (let r = 0; r <= segLenH; r++) {
-      for (let c = 0; c <= segLenW; c++) {
-        const h = elevationData[r * (segLenW + 1) + c];
+    for (let r = 0; r < segLenH; r++) {
+      for (let c = 0; c < segLenW; c++) {
+        const h = elevationData[r * segLenW + c];
         const worldPos = new THREE.Vector3(c, h, -r);
         const localPos = mesh.worldToLocal(worldPos);
         positions.push(localPos.x, localPos.y, localPos.z);
       }
     }
-    // console.log("vertices added");
     const positionAttr = new THREE.Float32BufferAttribute(new Float32Array(positions), 3);
     newGeo.setAttribute("position", positionAttr);
     const indices = [];
-    for (let r = 0; r < segLenH; r++) {
-      for (let c = 0; c < segLenW; c++) {
-        const i1 = r * (segLenW + 1) + c;
+    for (let r = 0; r < segLenH - 1; r++) {
+      for (let c = 0; c < segLenW - 1; c++) {
+        const i1 = r * segLenW + c;
         const i2 = i1 + 1;
-        const i3 = (r + 1) * (segLenW + 1) + c;
+        const i3 = (r + 1) * segLenW + c;
         const i4 = i3 + 1;
         indices.push(i1, i2, i3, i3, i2, i4);
       }
     }
-    // console.log("indices added")
     newGeo.setIndex(new THREE.Uint32BufferAttribute(new Uint32Array(indices), 1));
     newGeo.computeVertexNormals();
     mesh.geometry = newGeo;
     mesh.geometry.attributes.position.needsUpdate = true;
     mesh.updateMatrixWorld(true);
-    // console.log("mesh updated");
     const cameraEl = document.querySelector("a-camera");
 	    if (!cameraEl) {
-	      // console.warn('Camera entity not found.');
 	      return;
 	    } 
     if (cameraEl) {
       const corner = mesh.localToWorld(new THREE.Vector3(positions[0], positions[1], positions[2]));
       cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
     }
-    // console.log("camera moved");
     this.el.emit("plane-completed");
     this.hasFinished = true;
-    // console.log("plane-completed event emitted");
   },
 });
 

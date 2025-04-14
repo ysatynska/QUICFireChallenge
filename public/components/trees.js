@@ -140,8 +140,8 @@ AFRAME.registerComponent("tree-terrain", {
     for (let row = 0; row < dataGrid.length; row++) {
       for (let col = 0; col < dataGrid[row].length; col++) {
         const value = dataGrid[row][col];
-        const distance = Math.sqrt((row - targetX) ** 2 + (col - targetY) ** 2);
-        points.push({ x: row, y: col, value: -value, distance });
+        const distance = Math.sqrt((row - targetY) ** 2 + (col - targetX) ** 2);
+        points.push({ x: col, y: row, value: -value, distance });
       }
     }
   
