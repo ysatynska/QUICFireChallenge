@@ -174,3 +174,12 @@ AFRAME.registerComponent("add-second-camera", {
   }
 });
 
+
+// Rotates the compass so its red arrow keeps pointing toward
+//      world –Z (north). Attach to the HUD parent, NOT to the camera.
+AFRAME.registerComponent('compass-rotate', {
+  tick() {
+    const camYRotation = this.el.sceneEl.camera.el.object3D.rotation.y;
+    this.el.object3D.rotation.z = -camYRotation;
+  }
+});

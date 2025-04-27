@@ -46,12 +46,25 @@
       <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false">
       </a-entity>
 
+      <a-assets>
+        <img id="compass" src="compass_new.png">
+      </a-assets>
+
       <a-camera 
         wasd-controls="acceleration:600;"
         camera-boost="acceleration: 1600;"
         simple-navmesh-constraint
         look-controls>
           <a-sphere radius="5"></a-sphere>
+
+          <!-- Compass -->
+          <a-entity id="compassHud"
+          position="1.15 -0.55 -1"
+          compass-rotate
+          >
+            <a-circle src="#compass" radius="0.12" rotation="0 0 0"></a-circle>
+          </a-entity>
+
       </a-camera>
       
       <a-entity 
