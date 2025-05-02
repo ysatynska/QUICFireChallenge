@@ -128,7 +128,7 @@ AFRAME.registerComponent("add-elevation", {
       const location = 3*(segLenW*(segLenH-2));
       const corner = mesh.localToWorld(new THREE.Vector3(positions[location+0], positions[location+1], positions[location+2]));
       console.log(location);
-      cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 160, z: corner.z });
+      cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
     }
     this.el.emit("plane-completed");
     this.hasFinished = true;
@@ -181,5 +181,45 @@ AFRAME.registerComponent('compass-rotate', {
   tick() {
     const camYRotation = this.el.sceneEl.camera.el.object3D.rotation.y;
     this.el.object3D.rotation.z = -camYRotation;
+  }
+});
+
+
+//must have an a-camera. elevationControls changes elevation by space or ctrl. 
+// speed changes speed of camera
+// must be attached to a-camera entity
+AFRAME.registerComponent('camera-controls', {
+  schema: {
+    elevationControls: { type: 'bool',   default: true },
+    acceleration:      { type: 'number', default: 200 },  // meters/sec
+    elevationSpeed:    { type: 'number', default: 20   },
+    moveUpKey:         { type: 'string', default: 'i'   },
+    moveDownKey:       { type: 'string', default: 'k'   }
+  },
+
+  init() {
+    // cache flags
+    this.moveUp   = false;
+    this.moveDown = false;
+
+    // apply to wasd-controls
+    this.el.setAttribute('wasd-controls', {
+      acceleration: this.data.acceleration
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === this.data.moveUpKey)   this.moveUp   = true;
+      if (e.key === this.data.moveDownKey) this.moveDown = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === this.data.moveUpKey)   this.moveUp   = false;
+      if (e.key === this.data.moveDownKey) this.moveDown = false;
+    });
+  },
+
+  tick(time, delta) {
+    const speed = this.data.elevationSpeed * (delta / 1000); 
+    if (this.moveUp)   this.el.object3D.position.y += speed;
+    if (this.moveDown) this.el.object3D.position.y -= speed;
   }
 });

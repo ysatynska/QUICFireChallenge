@@ -1,18 +1,4 @@
-/* global AFRAME, THREE */
 
-AFRAME.registerComponent('camera-boost', {
-  schema: {
-    acceleration: { default: 50 }
-  },
-
-  init: function () {
-    // Use the value from the schema
-    const accel = this.data.acceleration;
-    // Set the wasd-controls attribute
-    this.el.setAttribute('wasd-controls', `acceleration: ${accel}`);
-
-  }
-});
 
 AFRAME.registerComponent('simple-navmesh-constraint', {
   schema: {

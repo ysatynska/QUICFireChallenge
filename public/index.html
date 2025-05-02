@@ -31,19 +31,21 @@
         position="0 0 0"
         rotation="90 0 0"
         material="wireframe: true; color: #FF5733; side:double"
+        class="clickable"
       >
 
       </a-entity>
+
       <!-- SKY lol -->
       <a-sky
       color="#000000"
       ></a-sky>
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <a-sphere test-sphere-pos position="20 8.230008544921875000e+02 0" radius="0.1" color="red"></a-sphere>
+      <!-- <a-sphere test-sphere-pos position="20 8.230008544921875000e+02 0" radius="0.1" color="red"></a-sphere> -->
 
 
-      <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false">
+      <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
       </a-entity>
 
       <a-assets>
@@ -52,9 +54,10 @@
 
       <a-camera 
         wasd-controls="acceleration:600;"
-        camera-boost="acceleration: 1600;"
-        simple-navmesh-constraint
-        look-controls>
+        camera-controls="acceleration: 1600;"
+        look-controls
+        camera-controls
+        cursor="rayOrigin: mouse" raycaster="objects: .clickable">
           <a-sphere radius="5"></a-sphere>
 
           <!-- Compass -->
@@ -67,9 +70,9 @@
 
       </a-camera>
       
-      <a-entity 
+      <!-- <a-entity 
         tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
-      </a-entity>
+      </a-entity> -->
 
     </a-scene>
   </body>
