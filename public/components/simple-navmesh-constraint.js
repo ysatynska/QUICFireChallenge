@@ -1,5 +1,3 @@
-
-
 AFRAME.registerComponent('simple-navmesh-constraint', {
   schema: {
     enabled: {
@@ -23,6 +21,14 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
   },
 
   init: function () {
+    console.log("init");
+    this.planeReady = false; 
+    document.querySelector('#segmented-plane').addEventListener('plane-completed', () => { 
+      console.log("caught the event");
+      this.planeReady = true;
+      this.updateNavmeshEntities();
+     }, { once: true }); 
+
     this.onSceneUpdated = this.onSceneUpdated.bind(this);
 
     this.el.sceneEl.addEventListener('child-attached', this.onSceneUpdated);
@@ -60,11 +66,12 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
   
 
   updateNavmeshEntities: function () {
+    if (!this.planeReady) { return; }
     this.objects.length = 0;
     this.excludes.length = 0;
   
     // 1) Instead of using this.data.navmesh, we use #segmented-plane
-    const planeEl = document.querySelector('#segmented-plane');
+    const planeEl = document.querySelector('#segmented-plane')
     if (!planeEl) {
       console.warn('simple-navmesh-constraint: #segmented-plane not found in DOM!');
     } else {

@@ -2,8 +2,8 @@
   <head>
     <script src="https://aframe.io/releases/1.0.4/aframe.min.js"></script>
     <script src="./components/plane.js"></script>
-    <script src="./components/trees.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+    <!-- <script src="./components/trees.js"></script> -->
+    <script src="./components/simple-navmesh-constraint.js"></script>
   </head>
   <body>
     <!--comment out this canvas and add-second-camera component from 
@@ -22,7 +22,6 @@
       "
     ></canvas> -->
     <a-scene stats background="color: black" >
-      <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
         input-data-from-file="filename:dem.csv"
         add-elevation
@@ -47,17 +46,18 @@
 
 
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
-      </a-entity>
+
 
       <a-assets>
         <img id="compass" src="compass_new.png">
       </a-assets>
 
       <a-camera 
+        simple-navmesh-constraint
         wasd-controls
-        camera-controls="acceleration: 1600;"
+        camera-controls="acceleration: 150;"
         look-controls
-        cursor="rayOrigin: mouse" raycaster="objects: .clickable">
+        cursor="rayOrigin: mouse" raycaster="interval: 100; objects: .clickable">
 
           <!-- Compass -->
           <a-entity id="compassHud"
