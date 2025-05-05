@@ -21,7 +21,7 @@
         height: 50vh; 
       "
     ></canvas> -->
-    <a-scene background="color: black" >
+    <a-scene stats background="color: black" >
       <a-entity cursor="rayOrigin:mouse"></a-entity>
       <a-entity
         input-data-from-file="filename:dem.csv"
@@ -32,14 +32,15 @@
         rotation="90 0 0"
         material="wireframe: true; color: #FF5733; side:double"
         class="clickable"
+        fire-propagation
       >
 
       </a-entity>
 
       <!-- SKY lol -->
-      <a-sky
+      <!-- <a-sky
       color="#000000"
-      ></a-sky>
+      ></a-sky> -->
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
       <!-- <a-sphere test-sphere-pos position="20 8.230008544921875000e+02 0" radius="0.1" color="red"></a-sphere> -->
@@ -53,12 +54,10 @@
       </a-assets>
 
       <a-camera 
-        wasd-controls="acceleration:600;"
+        wasd-controls
         camera-controls="acceleration: 1600;"
         look-controls
-        camera-controls
         cursor="rayOrigin: mouse" raycaster="objects: .clickable">
-          <a-sphere radius="5"></a-sphere>
 
           <!-- Compass -->
           <a-entity id="compassHud"

@@ -127,7 +127,6 @@ AFRAME.registerComponent("add-elevation", {
     if (cameraEl) {
       const location = 3*(segLenW*(segLenH-2));
       const corner = mesh.localToWorld(new THREE.Vector3(positions[location+0], positions[location+1], positions[location+2]));
-      console.log(location);
       cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
     }
     this.el.emit("plane-completed");
@@ -190,19 +189,18 @@ AFRAME.registerComponent('compass-rotate', {
 // must be attached to a-camera entity
 AFRAME.registerComponent('camera-controls', {
   schema: {
-    elevationControls: { type: 'bool',   default: true },
-    acceleration:      { type: 'number', default: 200 },  // meters/sec
+    acceleration:      { type: 'number', default: 200 },  // speed
     elevationSpeed:    { type: 'number', default: 20   },
     moveUpKey:         { type: 'string', default: 'i'   },
     moveDownKey:       { type: 'string', default: 'k'   }
   },
 
   init() {
-    // cache flags
+    // flags
     this.moveUp   = false;
     this.moveDown = false;
 
-    // apply to wasd-controls
+    // modify velocity
     this.el.setAttribute('wasd-controls', {
       acceleration: this.data.acceleration
     });
@@ -222,4 +220,168 @@ AFRAME.registerComponent('camera-controls', {
     if (this.moveUp)   this.el.object3D.position.y += speed;
     if (this.moveDown) this.el.object3D.position.y -= speed;
   }
+});
+
+AFRAME.registerComponent('fire-propagation', {
+  schema: {
+    spreadDelay: { type: 'number', default: 1000 }
+  },
+
+  init: function() {
+    let eventFlag = true;
+    this.el.addEventListener('click', e => {
+      if (!eventFlag) {
+        eventFlag = true;
+      } else {
+        this.burning = true;
+        console.log("this.burning added:", this.burning);
+        this.addHUDButton();
+        this.faceIndex = e.detail.intersection.faceIndex;
+        if (this.faceIndex % 2 !== 0) this.faceIndex--;
+        this.ignite(this.faceIndex);
+        if (this.burning) setTimeout(() => {
+          this.burn();
+        }, this.data.spreadDelay);
+        eventFlag = false;
+      }
+    },{once: true});
+  },
+
+  burn: function() {
+    const width  = this.el.segLenW - 1;
+    const height = this.el.segLenH - 1;
+    const { row: startRow, col: startCol } = this.faceIndexToSquareNumber(this.faceIndex);
+    const dirs = { n: true, s: true, e: true, w: true };
+    this.burnt = Array.from({ length: height },
+      () => Array(width).fill(false)
+    );
+    const maxWaves = Math.max(
+      startRow,             // distance to top edge
+      height - 1 - startRow, // distance to bottom edge
+      startCol,             // distance to left edge
+      width  - 1 - startCol  // distance to right edge
+    );
+    
+    this.wave = 1;
+
+    this.runWave = () => {
+      let currSquare = {row: startRow - this.wave + ( 2 * this.wave) , col: startCol - this.wave};
+      // offsets[i] is the direction fire should move
+      // for side i. side 0 is the top edge, and then CW for others.
+      const NS_offsets = [0,-1,0,1]; 
+      const EW_offsets = [1,0,-1,0];
+
+      if(this.isValidSquare(currSquare, width, height)){
+        this.ignite(
+          this.squareRCtoFaceIndex(currSquare)
+        );
+        this.burnt[currSquare.row][currSquare.col] = true;
+      }
+
+      const numVerticesInSide = 2 * this.wave + 1;
+      for(let side = 0; side < 4 ; side++ ){
+        for( let squareIndex = 0 ; squareIndex < numVerticesInSide - 1; squareIndex++) {
+          currSquare = {row: currSquare.row + NS_offsets[side], col: currSquare.col + EW_offsets[side]};
+          if(this.isValidSquare(currSquare, width, height)) {
+            this.ignite(
+              this.squareRCtoFaceIndex(currSquare)
+            );
+            this.burnt[currSquare.row][currSquare.col] = true;
+          }
+          
+        }
+      }
+
+      this.wave++;
+
+      if (this.burning && this.wave <= maxWaves) {
+        setTimeout(this.runWave, this.data.spreadDelay);
+      }
+    };
+
+    this.runWave();
+  },
+
+  isValidSquare: function(square, width, height) {
+    const r = square.row;
+    const c = square.col;
+    return (
+      r >= 0 &&
+      r < height &&
+      c >= 0 &&
+      c < width &&
+      !this.burnt[r][c]
+    );
+  },  
+
+  faceIndexToSquareNumber: function(startingFaceIndex) {
+    const squareIndex = startingFaceIndex / 2;
+    const row = Math.floor(squareIndex / (this.el.segLenW - 1));
+    const col = squareIndex % (this.el.segLenW - 1);
+    return { row, col };
+  },
+
+  squareRCtoFaceIndex: function(square) {
+    const squaresPerRow = this.el.segLenW - 1;
+    const squareNumber = square.row * squaresPerRow + square.col;
+    return squareNumber * 2;
+  },
+
+  ignite: function(faceIndex, pColor = 'red') {
+    const mesh    = this.el.getObject3D('mesh');
+    const geom    = mesh.geometry;
+    const posAttr = geom.attributes.position;
+    const idxAttr = geom.index;
+
+    const i1   = faceIndex * 3;
+    const tri1 = [
+      idxAttr.getX(i1),
+      idxAttr.getX(i1 + 1),
+      idxAttr.getX(i1 + 2)
+    ];
+    const i2   = (faceIndex + 1) * 3;
+    const tri2 = [
+      idxAttr.getX(i2),
+      idxAttr.getX(i2 + 1),
+      idxAttr.getX(i2 + 2)
+    ];
+    const fourth = tri2.find(v => !tri1.includes(v));
+    const vIndices = [...tri1, fourth];
+
+    const center = vIndices.reduce((vec, vIdx) => {
+      const x = posAttr.array[vIdx * 3];
+      const y = posAttr.array[vIdx * 3 + 1];
+      const z = posAttr.array[vIdx * 3 + 2];
+      return vec.add(new THREE.Vector3(x, -z, y));
+    }, new THREE.Vector3()).divideScalar(4);
+
+    const sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 32, 16),
+      new THREE.MeshBasicMaterial({ color: pColor })
+    );
+    sphere.position.copy(center);
+    this.el.sceneEl.object3D.add(sphere);
+  },
+  
+  addHUDButton: function() {
+    console.log("Button Added!");
+    const component = this;
+    const btn = document.createElement('button');
+    btn.id = 'pause-resume-btn';
+    btn.innerText = 'Pause';
+    btn.style.position = 'absolute';
+    btn.style.top = '10px';
+    btn.style.right = '10px';
+    btn.style.zIndex = '999';
+    btn.addEventListener('click', function() {
+      if(!component.burning) {
+        setTimeout(component.runWave, component.data.spreadDelay);
+      }
+      component.burning = !component.burning;
+      this.innerText = !component.burning ? 'Resume Fire' : 'Pause Fire';
+    });
+    document.body.appendChild(btn);
+    this.pauseButton = btn;
+  }
+  
 });
