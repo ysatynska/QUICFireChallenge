@@ -94,11 +94,10 @@ AFRAME.registerComponent("add-elevation", {
     this.el.remainingElevationData = elevationData;
     const newGeo = new THREE.BufferGeometry();
     const positions = [];
-    // for (let r = segLenH - 1; r >= 0; r--) {
     for (let r = 0; r < segLenH; r++) {
       for (let c = 0; c < segLenW; c++) {
         const h = elevationData[r * segLenW + c];
-        const worldPos = new THREE.Vector3(c, h, r);
+        const worldPos = new THREE.Vector3(c, h, r - (segLenH - 1));
         const localPos = mesh.worldToLocal(worldPos);
         positions.push(localPos.x, localPos.y, localPos.z);
       }
@@ -128,7 +127,8 @@ AFRAME.registerComponent("add-elevation", {
       const location = 3*(segLenW*(segLenH-2));
       const corner = mesh.localToWorld(new THREE.Vector3(positions[location+0], positions[location+1], positions[location+2]));
       console.log(location);
-      cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 160, z: corner.z });
+      // cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 160, z: corner.z });
+      cameraEl.setAttribute("position", { x: 0, y: corner.y + 160, z: 10 });
     }
     this.el.emit("plane-completed");
     this.hasFinished = true;
@@ -144,10 +144,8 @@ AFRAME.registerComponent("add-second-camera", {
     this.secondaryCamEl = document.querySelector("#secondarycam");
     this.secondaryCam = this.secondaryCamEl.components.camera.camera;
     if (this.el.components["add-elevation"] && this.el.components["add-elevation"].hasFinished) {
-      // console.log("HAPPENED1");
       this.setupSecondCam();
     } else {
-      // console.log("HAPPENED2");
       this.el.addEventListener("plane-completed", () => {
         this.setupSecondCam(); 
       });
@@ -163,7 +161,6 @@ AFRAME.registerComponent("add-second-camera", {
       y: max + 125,
       z: -1 * h_mid
     });
-    // console.log("position changed: ",this.secondaryCamEl.getAttribute('position'));
   },
 
   tick: function() {

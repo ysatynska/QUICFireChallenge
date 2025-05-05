@@ -21,17 +21,19 @@ with open("../public/tests/dem.csv", "w") as f:
 
 print("DEM export complete ✅")
 
-# Set up transformer from lat/lon to UTM zone 10N (EPSG:32610)
-transformer = Transformer.from_crs("EPSG:4326", "EPSG:32610", always_xy=True)
+from pyproj import Proj, transform
 
-# SW corner of your bounding box (in degrees)
-sw_lon = -121.450946
-sw_lat = 36.007526
+# WGS84 coordinates (longitude, latitude)
+lon, lat = -121.451506, 36.007076
 
-# Convert to UTM (in meters)
-x0, y0 = transformer.transform(sw_lon, sw_lat)
+# Define projections
+wgs84 = Proj(proj="latlong", datum="WGS84")
+utm = Proj(proj="utm", zone=10, datum="WGS84", south=False)  # Zone 10N
+
+# Convert to UTM
+easting, northing = transform(wgs84, utm, lon, lat)
 
 with open("../public/tests/sw_corner_utm.txt", "w") as f:
-    f.write(f"{x0}, {y0}\n")
+    f.write(f"{easting}, {northing}\n")
 
 print("Coordinates written to sw_corner_utm.txt")

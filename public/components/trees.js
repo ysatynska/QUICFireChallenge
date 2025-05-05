@@ -60,10 +60,10 @@ AFRAME.registerComponent("tree-terrain", {
       2: "orange",
       3: "green",
     };
-    const sw_corner = await this.readData("tests/sw_corner_utm.txt");
-    const x0_y0 = sw_corner.trim().split(',').map(Number);
-    const x0 = x0_y0[0];
-    const y0 = x0_y0[1];
+    // const sw_corner = await this.readData("tests/sw_corner_utm.txt");
+    // const x0_y0 = sw_corner.trim().split(',').map(Number);
+    // const x0 = x0_y0[0];
+    // const y0 = x0_y0[1];
 
     let elevation_arrays = [];
     if (this.data.elevation) {
@@ -74,12 +74,43 @@ AFRAME.registerComponent("tree-terrain", {
     const data = await this.readData(`tests/${this.data.filename}`);
     const rows = data.trim().split('\n');
 
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (let i = 1; i < rows.length; i++) {
+        const val8 = parseFloat(rows[i].split(',')[8]);
+        const val9 = parseFloat(rows[i].split(',')[9]);
+        if (!isNaN(val8) && val8 < x0) {
+          x0 = val8;
+        }
+        if (!isNaN(val8) && val8 > x1) {
+          x1 = val8;
+        }
+        if (!isNaN(val9) && val9 < y0) {
+          y0 = val9;
+        }
+        if (!isNaN(val9) && val9 > y1) {
+          y1 = val9;
+        }
+    }
+    console.log(x1)
+    console.log(y1)
+    console.log(x0)
+    console.log(y0)
+
     const sceneEl = document.querySelector('a-scene');
     for (let i = 1; i < rows.length; i++) {
         const tree_data = rows[i].split(',');
         const entityEl = document.createElement('a-entity');
         // const speciesCode = parseInt(tree_data[6]);
-        const speciesCode = 3;
+        let speciesCode = 3;
+        if (parseFloat(tree_data[8]) - x0 < .01) {
+          speciesCode = 2;
+        }
+        if (parseFloat(tree_data[9]) - y0 < .01) {
+          speciesCode = 1;
+        }
         const height = parseFloat(tree_data[6]);
         const color = this.data.species_colors[speciesCode] || "white";
         entityEl.setAttribute("tree", {
@@ -139,7 +170,7 @@ AFRAME.registerComponent("tree-terrain", {
     // Convert grid into points with implied x and y
     for (let row = 0; row < dataGrid.length; row++) {
       for (let col = 0; col < dataGrid[row].length; col++) {
-        const value = dataGrid[row][col];
+        const value = dataGrid[dataGrid.length - 1 - row][col];
         const distance = Math.sqrt((row - targetY) ** 2 + (col - targetX) ** 2);
         points.push({ x: col, y: row, value: -value, distance });
       }

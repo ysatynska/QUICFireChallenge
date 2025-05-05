@@ -40,15 +40,14 @@
       ></a-sky>
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <a-sphere test-sphere-pos position="20 8.230008544921875000e+02 0" radius="0.1" color="red"></a-sphere>
-
+      <a-sphere test-sphere-pos position="0 8.564187622070312500e+02 -20" radius="1" color="red"></a-sphere>
 
       <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false">
       </a-entity>
 
       <a-camera 
-        wasd-controls="acceleration:600;"
-        camera-boost="acceleration: 1600;"
+        wasd-controls="acceleration:800;"
+        camera-boost="acceleration:500;"
         simple-navmesh-constraint
         look-controls>
           <a-sphere radius="5"></a-sphere>
