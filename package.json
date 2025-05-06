@@ -10,6 +10,11 @@
   "license": "ISC",
   "description": "A-Frame Practice for USDA Forest Service Internship",
   "dependencies": {
+    "@dgreenheck/ez-tree": "^1.0.0",
+    "aframe": "^1.7.1",
     "cannon": "github:schteppe/cannon.js"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
   }
 }

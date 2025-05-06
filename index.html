@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+  <head>
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <!--comment out this canvas and add-second-camera component from 
+    a-scene to get rid of the second camera-->
+    <!-- <canvas id="cam"
+      width="1024"  
+      height="1024"
+      style="
+        border: 4px solid #ffffff;
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 9999;
+        width: 50vw;  
+        height: 50vh; 
+      "
+    ></canvas> -->
+    <a-scene stats background="color: black" >
+      <a-entity
+        input-data-from-file="filename:dem.csv"
+        add-elevation
+        id="segmented-plane"
+        geometry="primitive:plane; height:5 ;width:5"
+        position="0 0 0"
+        rotation="90 0 0"
+        material="wireframe: true; color: #FF5733; side:double"
+        class="clickable"
+        fire-propagation
+      >
+
+      </a-entity>
+
+      <!-- SKY lol -->
+      <!-- <a-sky
+      color="#000000"
+      ></a-sky> -->
+
+      <!-- add the sphere to test the 0 0 0 coordinate -->
+      <a-sphere test-sphere-pos position="0 8.259758911132812500e+02 0" radius="1" color="red"></a-sphere>
+
+
+      <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
+
+
+      <a-assets>
+        <img id="compass" src="compass_new.png">
+      </a-assets>
+
+      <a-camera 
+        
+        wasd-controls
+        camera-controls="acceleration: 150;"
+        look-controls
+        cursor="rayOrigin: mouse" raycaster="interval: 100; objects: .clickable">
+
+          <!-- Compass -->
+          <a-entity id="compassHud"
+          position="1.15 -0.55 -1"
+          compass-rotate
+          >
+            <a-circle src="#compass" radius="0.12" rotation="0 0 0"></a-circle>
+          </a-entity>
+
+      </a-camera>
+      
+      <a-entity 
+        tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
+      </a-entity>
+
+    </a-scene>
+  </body>
+
