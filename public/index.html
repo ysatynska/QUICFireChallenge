@@ -22,17 +22,33 @@
       "
     ></canvas> -->
     <a-scene stats background="color: black" >
+
+      <a-assets>
+        <img id="compass" src="compass_new.png">
+        <img id="diff"  src="diff2.jpg">
+        <img id="disp"  src="disp2.png">
+      </a-assets>
+
       <a-entity
         input-data-from-file="filename:dem.csv"
         add-elevation
         id="segmented-plane"
-        geometry="primitive:plane; height:5 ;width:5"
+        geometry="primitive: plane; width: 5; height: 5"
         position="0 0 0"
         rotation="90 0 0"
-        material="wireframe: true; color: #FF5733; side:double"
         class="clickable"
-        fire-propagation
-      >
+
+        material="
+        shader: standard;          
+        src: #diff;             
+        displacement-map: #disp;  
+        displacement-scale: 0.2;
+        roughness: 1;
+        metalness: 0;
+        repeat: 10 10;        
+        side: double
+      ">
+      </a-entity>
 
       </a-entity>
 
@@ -48,14 +64,10 @@
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
 
 
-      <a-assets>
-        <img id="compass" src="compass_new.png">
-      </a-assets>
 
       <a-camera 
-        simple-navmesh-constraint
         wasd-controls
-        camera-controls="acceleration: 150;"
+        camera-controls="acceleration: 2000;"
         look-controls
         cursor="rayOrigin: mouse" raycaster="interval: 100; objects: .clickable">
 
