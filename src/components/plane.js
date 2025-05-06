@@ -131,6 +131,26 @@ AFRAME.registerComponent("add-elevation", {
     }
     this.el.emit("plane-completed");
     this.hasFinished = true;
+
+    //ADD UVS
+    
+
+    const segW = this.el.segLenW;
+    const segH = this.el.segLenH;
+
+    // total vertices = (segW+1)*(segH+1)
+    const vertCount = (segW + 1) * (segH + 1);
+    const uvs = new Float32Array(vertCount * 2);
+
+    let ptr = 0;
+    for (let y = 0; y <= segH; y++) {
+      for (let x = 0; x <= segW; x++) {
+        uvs[ptr++] = x / segW;   // U
+        uvs[ptr++] = y / segH;   // V
+      }
+    }
+    mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
   },
 });
 

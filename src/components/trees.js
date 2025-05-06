@@ -81,6 +81,9 @@ AFRAME.registerComponent("tree-terrain", {
     
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
+      if (tree_data[1] % 4 == 0) {
+        continue;
+      }
   
       const speciesCode = 3; // or parseInt(tree_data[6]) if speciesCode is stored in the data
       const diameter = parseFloat(tree_data[5]) * 0.01;
@@ -89,6 +92,9 @@ AFRAME.registerComponent("tree-terrain", {
       const crownHeight = height * crownRatio;
       const crownDiameter = parseFloat(tree_data[5]) * 0.1;
       const color = this.data.species_colors[speciesCode] || "white";
+      const species = tree_data[1] % 4 == 0 ? 'pine' : (tree_data[1] % 4 == 1 ? 'oak' : (tree_data[1] % 4 == 2 ? 'ash' : 'aspen'));
+      const size = height > 28 ? 'medium' : 'small';
+      const json_file = `${size}_${species}.json`;
   
       const x = parseFloat(tree_data[8]) - x0;
       const y = parseFloat(tree_data[9]) - y0;
@@ -97,12 +103,12 @@ AFRAME.registerComponent("tree-terrain", {
           : 0;
   
       const tree = new Tree();
-      const tree_json = await this.readData(`public/tree_jsons/default.json`);
+      const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
       
-      tree.options.branch.length["0"] = height;
-      tree.options.branch.length["1"] = crownDiameter * 2;
-      tree.options.branch.radius["0"] = diameter;
+      // tree.options.branch.length["0"] = height;
+      tree.options.branch.length["1"] = crownDiameter;
+      tree.options.branch.radius["0"] = diameter / 2;
 
       tree.generate();
   
@@ -114,6 +120,7 @@ AFRAME.registerComponent("tree-terrain", {
       
       sceneEl.object3D.add(tree);
     }
+    console.log("finished trees")
   },
 
   readData: function(filename) {
