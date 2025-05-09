@@ -99,7 +99,7 @@ AFRAME.registerComponent("tree-terrain", {
       const x = parseFloat(tree_data[8]) - x0;
       const y = parseFloat(tree_data[9]) - y0;
       const elevation = this.data.elevation
-          ? this.getElevation(x, y, elevation_arrays)
+          ? this.getElevation(x, y, elevation_arrays) -1
           : 0;
   
       const tree = new Tree();

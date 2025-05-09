@@ -33,7 +33,6 @@
         position="0 0 0"
         rotation="90 0 0"
         class="clickable"
-        fire-propagation
         material="
         shader: standard;          
         src: #diff;             
@@ -60,10 +59,10 @@
       <a-camera 
         
         wasd-controls
-        camera-controls="acceleration: 150;"
+        camera-controls="acceleration: 15;"
         look-controls
+        simple-navmesh-constraint
         cursor="rayOrigin: mouse" raycaster="interval: 100; objects: .clickable">
-
           <!-- Compass -->
           <a-entity id="compassHud"
           position="1.15 -0.55 -1"
@@ -74,9 +73,9 @@
 
       </a-camera>
       
-      <!-- <a-entity 
+      <a-entity 
         tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
-      </a-entity> -->
+      </a-entity>
 
     </a-scene>
   </body>
