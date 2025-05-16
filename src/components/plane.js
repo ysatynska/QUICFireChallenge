@@ -92,64 +92,76 @@ AFRAME.registerComponent("add-elevation", {
     const segLenW = this.el.segLenW;
     const elevationData = this.el.remainingElevationData.split(/[\n,]+/).map(x => parseFloat(x));
     this.el.remainingElevationData = elevationData;
-    const newGeo = new THREE.BufferGeometry();
-    const positions = [];
-    // for (let r = segLenH - 1; r >= 0; r--) {
+
+    //loading positions
+    const positions = new Float32Array(segLenH * segLenW * 3);
+    let p = 0;
     for (let r = 0; r < segLenH; r++) {
       for (let c = 0; c < segLenW; c++) {
         const h = elevationData[r * segLenW + c];
-        const worldPos = new THREE.Vector3(c, h, r);
-        const localPos = mesh.worldToLocal(worldPos);
-        positions.push(localPos.x, localPos.y, localPos.z);
+        positions[p++] = c;   // x
+        positions[p++] = h;   // y (height)
+        positions[p++] = r;   // z
       }
     }
-    const positionAttr = new THREE.Float32BufferAttribute(new Float32Array(positions), 3);
-    newGeo.setAttribute("position", positionAttr);
-    const indices = [];
+
+    //setting indices
+    const indices = new Uint32Array((segLenH - 1) * (segLenW - 1) * 6);
+    let k = 0;
     for (let r = 0; r < segLenH - 1; r++) {
       for (let c = 0; c < segLenW - 1; c++) {
-        const i1 = r * segLenW + c;
-        const i2 = i1 + 1;
-        const i3 = (r + 1) * segLenW + c;
-        const i4 = i3 + 1;
-        indices.push(i1, i2, i3, i3, i2, i4);
+        const i00 = r * segLenW + c;      
+        const i10 = i00 + 1;
+        const i01 = (r + 1) * segLenW + c;
+        const i11 = i01 + 1;
+        indices[k++] = i00; indices[k++] = i01; indices[k++] = i10;
+        indices[k++] = i10; indices[k++] = i01; indices[k++] = i11;
       }
     }
-    newGeo.setIndex(new THREE.Uint32BufferAttribute(new Uint32Array(indices), 1));
+
+    // adding UVs for texture
+    const uvs = new Float32Array(segLenH * segLenW * 2);
+    let u = 0;
+    for (let r = 0; r < segLenH; r++) {
+      for (let c = 0; c < segLenW; c++) {
+        uvs[u++] = c / (segLenW - 1);   // U
+        uvs[u++] = r / (segLenH - 1);   // V
+      }
+    }
+
+    // adding everything together into a new geometry
+    const newGeo = new THREE.BufferGeometry();
+    newGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    newGeo.setAttribute('uv',       new THREE.BufferAttribute(uvs, 2));
+    newGeo.setIndex(new THREE.BufferAttribute(indices, 1));
     newGeo.computeVertexNormals();
+
+    // assign new geometry to mesh
+    mesh.geometry?.dispose?.();        // free previous geometry if present
     mesh.geometry = newGeo;
     mesh.geometry.attributes.position.needsUpdate = true;
+    mesh.rotation.x = -Math.PI / 2;   // rotate plane
     mesh.updateMatrixWorld(true);
-    const cameraEl = document.querySelector("a-camera");
-	    if (!cameraEl) {
-	      return;
-	    } 
-    if (cameraEl) {
-      const location = 3*(segLenW*(segLenH-2));
-      const corner = mesh.localToWorld(new THREE.Vector3(positions[location+0], positions[location+1], positions[location+2]));
-      cameraEl.setAttribute("position", { x: corner.x, y: corner.y + 1.6, z: corner.z });
+
+    // move camera up to the plane
+    const camEl = document.querySelector('a-camera');
+    if (camEl) {
+      const cornerIdx = (segLenW * (segLenH - 1)) * 3;   
+      const localCorner = new THREE.Vector3(
+        positions[cornerIdx + 0],
+        positions[cornerIdx + 1],
+        positions[cornerIdx + 2]
+      );
+      const worldCorner = mesh.localToWorld(localCorner);
+      camEl.setAttribute('position', {
+        x: worldCorner.x,
+        y: worldCorner.y + 1.6,
+        z: worldCorner.z
+      });
     }
-    this.el.emit("plane-completed");
+
+    this.el.emit('plane-completed');
     this.hasFinished = true;
-
-    //ADD UVS
-    
-
-    const segW = this.el.segLenW;
-    const segH = this.el.segLenH;
-
-    // total vertices = (segW+1)*(segH+1)
-    const vertCount = (segW + 1) * (segH + 1);
-    const uvs = new Float32Array(vertCount * 2);
-
-    let ptr = 0;
-    for (let y = 0; y <= segH; y++) {
-      for (let x = 0; x <= segW; x++) {
-        uvs[ptr++] = x / segW;   // U
-        uvs[ptr++] = y / segH;   // V
-      }
-    }
-    mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
 
   },
 });
