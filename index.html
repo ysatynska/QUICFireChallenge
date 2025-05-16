@@ -36,13 +36,12 @@
         material="
         shader: standard;          
         src: #diff;             
-        displacement-map: #disp;  
-        displacement-scale: 0.2;
         roughness: 1;
         metalness: 0;
         repeat: 10 10;        
         side: double
-      ">
+      "
+      >
       </a-entity>
 
       <!-- SKY lol -->
@@ -51,7 +50,7 @@
       ></a-sky> -->
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <!-- <a-sphere test-sphere-pos position="0 8.259758911132812500e+02 0" radius="1" color="red"></a-sphere> -->
+      <a-sphere test-sphere-pos position="0 8.259758911132812500e+02 0" radius="0.1" color="red"></a-sphere>
 
 
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
@@ -59,7 +58,7 @@
       <a-camera 
         
         wasd-controls
-        camera-controls="acceleration: 15;"
+        camera-controls="acceleration: 150;"
         look-controls
         simple-navmesh-constraint
         cursor="rayOrigin: mouse" raycaster="interval: 100; objects: .clickable">
@@ -73,9 +72,9 @@
 
       </a-camera>
       
-      <a-entity 
+      <!-- <a-entity 
         tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
-      </a-entity>
+      </a-entity> -->
 
     </a-scene>
   </body>
