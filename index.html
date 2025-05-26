@@ -50,13 +50,65 @@
       ></a-sky> -->
 
       <!-- add the sphere to test the 0 0 0 coordinate -->
-      <a-sphere test-sphere-pos position="0 8.259758911132812500e+02 0" radius="0.1" color="red"></a-sphere>
+       <script>
+        // [x, y, z] from your logs
+        const coords = [
+          [  1, 860.9183959960938, 179 ],
+          [  3, 865.119873046875 , 179 ],
+          [  6, 870.3949584960938 , 179 ],
+          [ 10, 875.9774169921875 , 179 ],
+          [ 15, 882.0062866210938 , 179 ],
+          [ 21, 888.628662109375  , 179 ],
+          [ 28, 895.629150390625  , 179 ],
+          [ 36, 902.4903564453125 , 179 ],
+          [ 45, 908.0979614257812 , 179 ],
+          
+          [  1, 852.119140625     , 131 ],
+          [  3, 851.59326171875   , 131 ],
+          [  6, 850.720947265625  , 131 ],
+          [ 10, 849.8919677734375 , 131 ],
+          [ 15, 849.257080078125  , 131 ],
+          [ 21, 849.0023803710938 , 131 ],
+          [ 28, 849.0224609375    , 131 ],
+          [ 36, 849.3868408203125 , 131 ],
+          [ 45, 849.6708984375    , 131 ],
 
+          [  1, 845.006591796875  ,  83 ],
+          [  3, 844.1005249023438 ,  83 ],
+          [  6, 842.7406616210938 ,  83 ],
+          [ 10, 840.9093627929688 ,  83 ],
+          [ 15, 838.3764038085938 ,  83 ],
+          [ 21, 835.586181640625  ,  83 ],
+          [ 28, 831.5203857421875 ,  83 ],
+          [ 36, 830.9456176757812 ,  83 ],
+          [ 45, 830.4505615234375 ,  83 ],
 
+          [  1, 835.0084838867188 ,  34 ],
+          [  3, 834.98876953125   ,  34 ],
+          [  6, 834.7654418945312 ,  34 ],
+          [ 10, 833.1517944335938 ,  34 ],
+          [ 15, 830.1651611328125 ,  34 ],
+          [ 21, 827.6718139648438 ,  34 ],
+          [ 28, 825.0054321289062 ,  34 ],
+          [ 36, 821.9970092773438 ,  34 ],
+          [ 45, 823.743896484375  ,  34 ]
+        ];
+
+        const scene = document.querySelector('a-scene');
+
+        coords.forEach(( [ x, y, z ], i ) => {
+          const sphere = document.createElement('a-sphere');
+          sphere.setAttribute('test-sphere-pos', '');
+          sphere.setAttribute('position', `${x} ${y} ${z}`);
+          // pick whatever radius/color logic you like––here's a simple example:
+          sphere.setAttribute('radius', (0.05 + 0.1 * (i % 9)).toFixed(3));
+          sphere.setAttribute('color', ['red','green','blue','yellow','purple'][i % 5]);
+          scene.appendChild(sphere);
+        });
+      </script>
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
 
       <a-camera 
-        
         wasd-controls
         camera-controls="acceleration: 150;"
         look-controls
@@ -72,9 +124,9 @@
 
       </a-camera>
       
-      <!-- <a-entity 
-        tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
-      </a-entity> -->
+      <a-entity 
+        tree-terrain="filename: tree_samples.csv; elevation: true; elevation_data: dem.csv">
+      </a-entity>
 
     </a-scene>
   </body>
