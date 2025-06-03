@@ -27,19 +27,17 @@ AFRAME.registerComponent("tree-terrain", {
       numRows = elevation_arrays.length;
       const numCols = elevation_arrays[0].length;
 
-      // 2) initialize column-major matrix: elevation_matrix[x][y]
       elevation_matrix = Array.from(
         { length: numCols },
         () => new Array(numRows).fill(0)
       );
 
-      // 3) fill it, flipping Y so that row=0 ⇒ y = (numRows-1)
       for (let row = 0; row < numRows; row++) {
         for (let col = 0; col < numCols; col++) {
           const value = elevation_arrays[row][col];
           const x = col;
-          const y = (numRows - 1) - row;    // flip origin to bottom
-          elevation_matrix[x][y] = value;  // or just value, depending on your sign convention
+          const y = (numRows - 1) - row;
+          elevation_matrix[x][y] = value;
         }
       }
     }
@@ -52,16 +50,15 @@ AFRAME.registerComponent("tree-terrain", {
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
   
-      const diameter = parseFloat(tree_data[5]) * .01 / 2;
+      const radius = parseFloat(tree_data[5]) * .01 / 2;
       const height = parseFloat(tree_data[6]);
-      const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .23;
+      const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
       const crownDiameter = parseFloat(tree_data[5]) * 0.1;
-      const species = 'aspen';
-      // tree_data[1] % 4 == 0 ? 'pine' : (tree_data[1] % 4 == 1 ? 'oak' : (tree_data[1] % 4 == 2 ? 'ash' : 'aspen'))
-
-      const size = 'small';
-      //(height > 28 ? 'large' : height > 15 ? 'medium' : 'small')
+      // const species = tree_data[3] == 202 ? 'oak' : (tree_data[3] == 118 ? 'pine' : (tree_data[3] == 122 ? 'oak' : 'aspen'))
+      const species = 'oak';
+      const size = height < 3 ? 'xxs' : height < 9 ? 'xs' : height < 14 ? 's' : height < 19 ? 'm' : height < 31 ? 'l' : 'xl';
       const json_file = `${size}_${species}.json`;
+      console.log(json_file)
   
       const x = parseFloat(tree_data[8]) - x0;
       const y = parseFloat(tree_data[9]) - y0;
@@ -74,10 +71,16 @@ AFRAME.registerComponent("tree-terrain", {
       const tree = new Tree();
       const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
-      console.log(tree.options.branch.length["1"], tree.options.branch.length["2"])
-      tree.options.branch.length["0"] = height;
-      tree.options.branch.radius["0"] = diameter;
-      tree.options.branch.start["1"] = crownRatio;
+      tree.options.branch.length["0"] = height - tree.options.branch.length["1"];
+      console.log(height, tree.options.branch.length["1"])
+      tree.options.branch.radius["0"] = radius;
+      const start = 1 - (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height;
+      if (start < 0) {
+        tree.options.branch.start["1"] = 0;
+      } else {
+        tree.options.branch.start["1"] = start;
+      }
+      console.log(crownRatio, (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height, tree.options.branch.length["1"], height)
       
 
       tree.generate();
