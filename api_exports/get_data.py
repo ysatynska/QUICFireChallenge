@@ -27,11 +27,11 @@ coordinates = [
     # [ -121.448784685772992, 36.009739867043372 ],
     # [ -121.448192276254005, 36.008017544933423 ],
     # [ -121.450351362112102, 36.007544967893743 ][
-    [ -121.450946, 36.007526 ],
-    [ -121.450946, 36.009758 ],
-    [ -121.448190, 36.009758 ],
-    [ -121.448190, 36.007526 ],
-    [ -121.450946, 36.007526 ] 
+    [ -121.450679, 36.007744 ],
+  [ -121.450679, 36.009539 ],
+  [ -121.448457, 36.009539 ],
+  [ -121.448457, 36.007744 ],
+  [ -121.450679, 36.007744 ]
 ]
 polygon = Polygon(coordinates)
 roi = gpd.GeoDataFrame(
@@ -79,7 +79,8 @@ tree_inventory = Inventories.from_domain_id(
     domain.id
 ).create_tree_inventory_from_treemap(
     feature_masks=["road", "water"],
-    seed=42
+    seed=42,
+    canopy_height_map_source="Meta2020"
 )
 tree_inventory.wait_until_completed()
 
