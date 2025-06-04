@@ -108,17 +108,20 @@ AFRAME.registerComponent("tree-terrain", {
 
       
       // sceneEl.object3D.add(tree);
-      const treeMesh = tree.generate(); 
-
       const treeEntity = document.createElement('a-entity');
-      treeEntity.setObject3D('mesh', treeMesh);
-      sceneEl.appendChild(treeEntity);
 
+      const wrapper = new THREE.Group();    
+      wrapper.add(tree);                   
+
+      treeEntity.setObject3D('mesh', wrapper); 
+      sceneEl.appendChild(treeEntity);
       treeEntity.setAttribute('id', 'tree' + treeCounter);
       ++treeCounter;
 
+
     }
     console.log("finished trees")
+    console.log(document.getElementById('tree4').getObject3D('mesh'));
   },
 
   readData: function(filename) {
