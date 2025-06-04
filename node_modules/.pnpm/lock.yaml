@@ -17,6 +17,9 @@ importers:
       aframe:
         specifier: ^1.7.1
         version: 1.7.1
+      aframe-look-at-component:
+        specifier: ^1.0.0
+        version: 1.0.0
       cannon:
         specifier: github:schteppe/cannon.js
         version: https://codeload.github.com/schteppe/cannon.js/tar.gz/569730f94a1d9da47967a24fad0323ef7d5b4119
@@ -304,6 +307,9 @@ packages:
 
   '@types/responselike@1.0.3':
     resolution: {integrity: sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw==}
+
+  aframe-look-at-component@1.0.0:
+    resolution: {integrity: sha512-urbsU4qaKg3drIShNDIrNQyuVh+yiFCbP50FMig7uDbVOlMZU3Tcj4oWbjxx3neD07Rn8atjpwBeqc6lceKGTw==}
 
   aframe@1.7.1:
     resolution: {integrity: sha512-dcc7PWI5z8pyJ0s2W0mUd8d83339frgMXhUvWr1yxkdgg6zSExkuQwsSJjiNn7XWKMUUqKYDvV/WzQQRA+OBXA==}
@@ -817,6 +823,8 @@ snapshots:
   '@types/responselike@1.0.3':
     dependencies:
       '@types/node': 22.15.9
+
+  aframe-look-at-component@1.0.0: {}
 
   aframe@1.7.1:
     dependencies:
