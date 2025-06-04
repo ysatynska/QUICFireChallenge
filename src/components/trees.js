@@ -50,14 +50,14 @@ AFRAME.registerComponent("tree-terrain", {
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
   
-      const radius = parseFloat(tree_data[5]) * .01 / 2;
+      const radius = parseFloat(tree_data[5]) * .01;
       const height = parseFloat(tree_data[6]);
       const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
       const crownDiameter = parseFloat(tree_data[5]) * 0.1;
-      // const species = tree_data[3] == 202 ? 'oak' : (tree_data[3] == 118 ? 'pine' : (tree_data[3] == 122 ? 'oak' : 'aspen'))
-      const species = 'oak';
-      const size = height < 3 ? 'xxs' : height < 9 ? 'xs' : height < 14 ? 's' : height < 19 ? 'm' : height < 31 ? 'l' : 'xl';
-      const json_file = `${size}_${species}.json`;
+      const species = tree_data[3] == 202 ? 'oak' : (tree_data[3] == 118 ? 'oak' : (tree_data[3] == 122 ? 'ash' : 'aspen'))
+      // const species = 'oak';
+      const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 19 ? 'medium' : height < 31 ? 'large' : 'xlarge';
+      const json_file = `${species}/${size}.json`;
       console.log(json_file)
   
       const x = parseFloat(tree_data[8]) - x0;
