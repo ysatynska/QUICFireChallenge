@@ -7,7 +7,24 @@ AFRAME.registerComponent("tree-terrain", {
     elevation_data: { type: "string" },
   },
   init: async function () {
-
+    this.data.spcdToCategory = {
+      15:  "pine",
+      81:  "pine",
+      117: "pine",
+      119: "pine",
+      122: "pine",
+      127: "pine",
+      202: "pine",
+      801: "pine",
+      805: "pine",
+      815: "pine",
+      312: "aspen",
+      361: "aspen",
+      542: "aspen",
+      818: "oak",
+      821: "oak",
+      981: "oak"
+    };
     this.data.species_colors = {
       1: "magenta",
       2: "orange",
@@ -54,8 +71,7 @@ AFRAME.registerComponent("tree-terrain", {
       const height = parseFloat(tree_data[6]);
       const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
       const crownDiameter = parseFloat(tree_data[5]) * 0.1;
-      const species = tree_data[3] == 202 ? 'oak' : (tree_data[3] == 118 ? 'oak' : (tree_data[3] == 122 ? 'ash' : 'aspen'))
-      // const species = 'oak';
+      const species = this.data.spcdToCategory[tree_data[3]] || "whiteout";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 19 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
       console.log(json_file)

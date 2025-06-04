@@ -1,5 +1,5 @@
 {
-  "seed": 55678,
+  "seed": 43453,
   "type": "deciduous",
   "bark": {
     "type": "birch",
@@ -7,8 +7,8 @@
     "flatShading": false,
     "textured": true,
     "textureScale": {
-      "x": 1,
-      "y": 1
+      "x": 0.5,
+      "y": 5
     }
   },
   "branch": {
@@ -19,7 +19,7 @@
       "3": 0
     },
     "children": {
-      "0": 2,
+      "0": 4,
       "1": 1,
       "2": 0
     },
@@ -83,10 +83,10 @@
     "type": "aspen",
     "billboard": "double",
     "angle": 30,
-    "count": 5,
-    "start": 0.2,
-    "size": 1.5,
-    "sizeVariance": 0.5,
+    "count": 3,
+    "start": 0.08695652173913043,
+    "size": 0.6521739130434783,
+    "sizeVariance": 0.4673913043478261,
     "tint": 16775778,
     "alphaTest": 0.5
   }
