@@ -11,6 +11,9 @@ importers:
       '@dgreenheck/ez-tree':
         specifier: ^1.0.0
         version: 1.0.0(three@0.176.0)
+      '@ekolabs/aframe-spritesheet-component':
+        specifier: ^1.2.0
+        version: 1.2.0
       aframe:
         specifier: ^1.7.1
         version: 1.7.1
@@ -28,6 +31,9 @@ packages:
     resolution: {integrity: sha512-5ZOsqiXUdEbPgAxPp8sjWYqtVSGaK9nuN8/H1A/ert3yA5HzPWOFtXT1+VqdJB42bCX0zYbi+N1F4ibg+GXGtg==}
     peerDependencies:
       three: '>=0.167'
+
+  '@ekolabs/aframe-spritesheet-component@1.2.0':
+    resolution: {integrity: sha512-NcKOiudUN6tgW2rBlmWlHU/m+NM6Zntgwn+oLsxlW+MHv97uH2m9nCekmiMZoNYj978MAI2WLg1f//eWY4n/bg==}
 
   '@esbuild/aix-ppc64@0.25.4':
     resolution: {integrity: sha512-1VCICWypeQKhVbE9oW/sJaAmjLxhVqacdkvPLEjwlttjfwENRSClS8EjBz0KzRyFSCPDIkuXW34Je/vk7zdB7Q==}
@@ -652,6 +658,10 @@ snapshots:
     dependencies:
       three: 0.176.0
       tweakpane: 4.0.5
+
+  '@ekolabs/aframe-spritesheet-component@1.2.0':
+    dependencies:
+      global: 4.4.0
 
   '@esbuild/aix-ppc64@0.25.4':
     optional: true

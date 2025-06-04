@@ -78,7 +78,7 @@ AFRAME.registerComponent("tree-terrain", {
     const rows = data.trim().split('\n');
 
     const sceneEl = document.querySelector('a-scene');
-    
+    let treeCounter = 0;
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
       if (tree_data[1] % 4 == 0) {
@@ -118,7 +118,16 @@ AFRAME.registerComponent("tree-terrain", {
           -(y - 252)
       );
       
-      sceneEl.object3D.add(tree);
+      // sceneEl.object3D.add(tree);
+      const treeMesh = tree.generate(); 
+
+      const treeEntity = document.createElement('a-entity');
+      treeEntity.setObject3D('mesh', treeMesh);
+      sceneEl.appendChild(treeEntity);
+
+      treeEntity.setAttribute('id', 'tree' + treeCounter);
+      ++treeCounter;
+
     }
     console.log("finished trees")
   },

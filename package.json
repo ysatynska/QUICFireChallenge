@@ -11,7 +11,9 @@
   "description": "A-Frame Practice for USDA Forest Service Internship",
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.0.0",
+    "@ekolabs/aframe-spritesheet-component": "^1.2.0",
     "aframe": "^1.7.1",
+    "aframe-look-at-component": "^1.0.0",
     "cannon": "github:schteppe/cannon.js"
   },
   "devDependencies": {
