@@ -120,6 +120,7 @@ AFRAME.registerComponent("tree-terrain", {
       sceneEl.appendChild(treeEntity);
       treeEntity.setAttribute('id', 'tree' + treeCounter);
 
+      treeEntity.burnStage = 0; //0 is regular. 1 is black leaves and trunk. 2 is no leaves.
       treeEntity.radius = radius;
       treeEntity.height = height;
       treeEntity.crownRatio = crownRatio;
@@ -133,7 +134,7 @@ AFRAME.registerComponent("tree-terrain", {
       ];
       treeEntity.json_file = json_file;
 
-      sceneEl.treeArray.push(treeEntity);
+      sceneEl.treeArray.push(tree);
       ++treeCounter;
     }
     console.log("finished trees")
@@ -188,6 +189,32 @@ AFRAME.registerComponent("tree-terrain", {
 
 AFRAME.registerComponent('add-fire', {
   init () {
+
+    const burnStage = this.el.burnStage;  if(burnStage >= 3) return;
+
+    const stage1Timer = 5000 - burnStage * 5000;
+    const stage2Timer = 10000 - burnStage * 5000;
+    const stage3Timer = 15000 - burnStage * 5000;
+
+    //setting timers for burnStages
+    if(stage1Timer > 0) this.t1 = setTimeout(() => {
+      this.stage1Burn();
+      console.log("Stage 1 burnt");
+      this.el.burnStage = 1;
+    }, stage1Timer);
+
+    if(stage2Timer > 0) this.t2 = setTimeout(() => {
+      this.stage2Burn();
+      console.log("Stage 2 burnt");
+      this.el.burnStage = 2;
+    }, stage2Timer);
+
+    if(stage3Timer > 0) this.t3 = setTimeout(() => {
+      this.remove();  
+      console.log("Stage 3 burnt");
+      this.el.burnStage = 3;               
+    }, stage3Timer);
+
     const scene = this.el.sceneEl;
     const tree   = this.el;
     const treeId  = tree.getAttribute('id');
@@ -246,11 +273,48 @@ AFRAME.registerComponent('add-fire', {
     parent.appendChild(rot);
     scene.appendChild(parent);
   },
+
+  stage1Burn() {
+    const idNum  = Number(this.el.id.slice(4));         
+    console.log(this.el.sceneEl.treeArray[idNum]);
+
+    // mesh refs
+    const branchesMesh = this.el.sceneEl.treeArray[idNum].branchesMesh;
+    const leavesMesh   = this.el.sceneEl.treeArray[idNum].leavesMesh;
+
+    // burn texture on branches
+    const tex = new THREE.TextureLoader().load('burnt-wood.jpg');
+    tex.center.set(0.5, 0.5);
+    tex.rotation = Math.PI / 2;
+    tex.needsUpdate = true;
+    branchesMesh.material.map = tex;
+    branchesMesh.material.needsUpdate = true;
+
+    // darken leaves
+    leavesMesh.material = leavesMesh.material.clone();
+    leavesMesh.material.color.lerp(new THREE.Color(0x000000), 0.99999999999);
+    leavesMesh.material.needsUpdate = true;
+  },
+
+  stage2Burn() {
+    const idNum  = Number(this.el.id.slice(4));         
+    console.log(this.el.sceneEl.treeArray[idNum]);
+
+    // mesh refs
+    const leavesMesh   = this.el.sceneEl.treeArray[idNum].leavesMesh;
+
+    leavesMesh.visible = false;
+    leavesMesh.material.needsUpdate = true;
+  },
+
   remove () {
     const parent = document.getElementById(this.parentId);
     if (parent) {
       parent.parentNode.removeChild(parent);
     }
+    clearTimeout(this.t1);
+    clearTimeout(this.t2);
+    clearTimeout(this.t3);
   }
 });
 

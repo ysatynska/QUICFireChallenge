@@ -108,40 +108,6 @@
       </script>
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
 
-      <!-- Your existing tree entity: -->
-      <a-entity id="tree" position="0 825.9758911132812 0" scale="10 10 10">
-        <!-- Trunk -->
-        <a-cylinder height="0.6" radius="0.05" color="#8B4513" position="0 0.3 0"></a-cylinder>
-        <!-- Leaves -->
-        <a-cone height="0.4" radius-bottom="0.25" radius-top="0.0" color="black" position="0 0.8 0" material="emissive:#FFD54F; emissiveIntensity:0.6"></a-cone>
-      </a-entity>
-
-      <a-entity look-at="#camera" id="treeflame" position="0 833 0" scale="4 4 4">
-        <a-entity rotation="0 45 0">
-          <!-- Fire plane 1 (faces Z-axis) -->
-          <a-image
-            src="#fireAtlas"
-            sprite-sheet="cols:10; rows:6; progress: 0"
-            position="0 0 0"
-            rotation="0 0 0"
-            scale="7 5 7"
-            transparent="true"
-            animation="property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true">
-          </a-image>
-
-          <!-- Fire plane 2 (faces X-axis) -->
-          <a-image
-            src="#fireAtlas"
-            sprite-sheet="cols:10; rows:6; progress: 0"
-            position="0 0 0"
-            rotation="0 90 0"
-            scale="7 5 7"
-            transparent="true"
-            animation="property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true">
-          </a-image>
-        </a-entity>
-      </a-entity>
-
       <a-camera 
         id="camera"
         wasd-controls
