@@ -64,6 +64,7 @@ AFRAME.registerComponent("tree-terrain", {
 
     const sceneEl = document.querySelector('a-scene');
     let treeCounter = 0;
+    sceneEl.treeArray = [];
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
   
@@ -109,6 +110,8 @@ AFRAME.registerComponent("tree-terrain", {
       
       // sceneEl.object3D.add(tree);
       const treeEntity = document.createElement('a-entity');
+      treeEntity.setAttribute('click-to-toggle-fire', ''); 
+      treeEntity.setAttribute('class', 'clickable');   
 
       const wrapper = new THREE.Group();    
       wrapper.add(tree);                   
@@ -116,9 +119,22 @@ AFRAME.registerComponent("tree-terrain", {
       treeEntity.setObject3D('mesh', wrapper); 
       sceneEl.appendChild(treeEntity);
       treeEntity.setAttribute('id', 'tree' + treeCounter);
+
+      treeEntity.radius = radius;
+      treeEntity.height = height;
+      treeEntity.crownRatio = crownRatio;
+      treeEntity.crownDiameter = crownDiameter;
+      treeEntity.species = species;
+      treeEntity.size = size;
+      treeEntity.pos = [
+        x,
+        elevation,
+        -(y - numRows + 1)
+      ];
+      treeEntity.json_file = json_file;
+
+      sceneEl.treeArray.push(treeEntity);
       ++treeCounter;
-
-
     }
     console.log("finished trees")
     console.log(document.getElementById('tree4').getObject3D('mesh'));
@@ -168,3 +184,90 @@ AFRAME.registerComponent("tree-terrain", {
     return Z;
   },
 });
+
+
+AFRAME.registerComponent('add-fire', {
+  init () {
+    const scene = this.el.sceneEl;
+    const tree   = this.el;
+    const treeId  = tree.getAttribute('id');
+    const pos = this.el.pos;
+    const height = this.el.height;
+
+    if (!pos || height == null) {
+      console.error('[tree-sphere] Missing pos or height on entity:', this.el);
+      return;
+    }
+
+
+    const camera  = scene.querySelector('#camera');
+    if (!camera) {
+      console.error('[tree-sphere] #camera not found');
+      return;
+    }
+
+    const parent = document.createElement('a-entity');
+    this.parentId = 'parent' + treeId.replace(/^tree/, '');
+    parent.setAttribute('id', this.parentId);
+    parent.setAttribute('position', `${pos[0]} ${pos[1] + height / 1.5} ${pos[2]}`);
+    parent.setAttribute('look-at', '#camera');
+
+    const rot = document.createElement('a-entity');
+    rot.setAttribute('rotation', '0 45 0');
+
+    const h = tree.height * 1.5;
+    const cd = tree.crownDiameter * 10;
+    const img1 = document.createElement('a-image');
+    img1.setAttribute('src', '#fireAtlas');
+    img1.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
+    img1.setAttribute('position', '0 0 0');
+    img1.setAttribute('rotation', '0 0 0');
+    img1.setAttribute('scale', `${cd} ${h} ${cd}`);
+    img1.setAttribute('material', 'transparent: true; depthWrite: false');
+    img1.setAttribute(
+      'animation',
+      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
+    );
+
+    const img2 = document.createElement('a-image');
+    img2.setAttribute('src', '#fireAtlas');
+    img2.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
+    img2.setAttribute('position', '0 0 0');
+    img2.setAttribute('rotation', '0 90 0');
+    img2.setAttribute('scale', `${cd} ${h} ${cd}`);
+    img2.setAttribute('material', 'transparent: true; depthWrite: false');
+    img2.setAttribute(
+      'animation',
+      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
+    );
+
+    rot.appendChild(img1);
+    rot.appendChild(img2);
+    parent.appendChild(rot);
+    scene.appendChild(parent);
+  },
+  remove () {
+    const parent = document.getElementById(this.parentId);
+    if (parent) {
+      parent.parentNode.removeChild(parent);
+    }
+  }
+});
+
+
+AFRAME.registerComponent('click-to-toggle-fire', {
+  init() {
+    this.onClick = () => {
+      if (this.el.hasAttribute('add-fire')) {
+        this.el.removeAttribute('add-fire');
+      } else {
+        this.el.setAttribute('add-fire', '');
+      }
+    };
+    this.el.addEventListener('click', this.onClick);
+  },
+  remove() {
+    this.el.removeEventListener('click', this.onClick);
+  }
+});
+
