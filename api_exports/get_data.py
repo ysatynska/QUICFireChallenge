@@ -80,7 +80,7 @@ tree_inventory = Inventories.from_domain_id(
 ).create_tree_inventory_from_treemap(
     feature_masks=["road", "water"],
     seed=42,
-    canopy_height_map_source="Meta2020"
+    canopy_height_map_source="Meta2024"
 )
 tree_inventory.wait_until_completed()
 

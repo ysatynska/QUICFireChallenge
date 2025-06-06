@@ -23,7 +23,8 @@ AFRAME.registerComponent("tree-terrain", {
       542: "aspen",
       818: "oak",
       821: "oak",
-      981: "oak"
+      981: "oak",
+      1000: "ash",
     };
     this.data.species_colors = {
       1: "magenta",
@@ -72,10 +73,9 @@ AFRAME.registerComponent("tree-terrain", {
       const height = parseFloat(tree_data[6]);
       const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
       const crownDiameter = parseFloat(tree_data[5]) * 0.1;
-      const species = this.data.spcdToCategory[tree_data[3]] || "whiteout";
-      const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 19 ? 'medium' : height < 31 ? 'large' : 'xlarge';
+      const species = this.data.spcdToCategory[tree_data[3]] || "ash";
+      const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
-      console.log(json_file)
   
       const x = parseFloat(tree_data[8]) - x0;
       const y = parseFloat(tree_data[9]) - y0;
@@ -88,17 +88,19 @@ AFRAME.registerComponent("tree-terrain", {
       const tree = new Tree();
       const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
-      tree.options.branch.length["0"] = height - tree.options.branch.length["1"];
-      console.log(height, tree.options.branch.length["1"])
       tree.options.branch.radius["0"] = radius;
-      const start = 1 - (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height;
+      let start = crownRatio;
+      if (!species == "pine") {
+        start = (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height;
+        tree.options.branch.length["0"] = height - tree.options.branch.length["1"];
+      } else {
+        tree.options.branch.length["0"] = height;
+      }
       if (start < 0) {
         tree.options.branch.start["1"] = 0;
       } else {
-        tree.options.branch.start["1"] = start;
+        tree.options.branch.start["1"] = 1 - start;
       }
-      console.log(crownRatio, (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height, tree.options.branch.length["1"], height)
-      
 
       tree.generate();
       tree.position.set(
@@ -164,6 +166,7 @@ AFRAME.registerComponent("tree-terrain", {
       i + 1 >= elevationMatrix.length ||
       j + 1 >= elevationMatrix[0].length
     ) {
+      console.log("tree out of bound")
       return null;
     }
 
