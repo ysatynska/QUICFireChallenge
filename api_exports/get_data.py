@@ -160,8 +160,8 @@ print("DEM export complete ✅")
 transformer = Transformer.from_crs("EPSG:4326", "EPSG:32610", always_xy=True)
 
 # SW corner of your bounding box (in degrees)
-sw_lon = -121.450946
-sw_lat = 36.007526
+sw_lon = -121.450679
+sw_lat = 36.007744
 
 # Convert to UTM (in meters)
 x0, y0 = transformer.transform(sw_lon, sw_lat)
