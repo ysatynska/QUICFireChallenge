@@ -242,8 +242,15 @@ AFRAME.registerComponent('add-fire', {
     parent.setAttribute('position', `${pos[0]} ${pos[1] + height / 1.5} ${pos[2]}`);
     parent.setAttribute('look-at', '#camera');
 
+    // const idNum  = Number(this.el.id.slice(4));         
+    // const leavesMesh   = this.el.sceneEl.treeArray[idNum].leavesMesh;
+    // leavesMesh.material.emissive.set('#FFD54F');
+    // leavesMesh.material.emissiveIntensity = 0.6;  //adds yellow glow to the leaves. dunno if we should keep it
+    // leavesMesh.material.needsUpdate = true;    
+
+
     const rot = document.createElement('a-entity');
-    rot.setAttribute('rotation', '0 45 0');
+    rot.setAttribute('rotation', '0 90 0');
 
     const h = tree.height * 1.5;
     const cd = tree.crownDiameter * 10;
