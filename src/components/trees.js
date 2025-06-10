@@ -62,9 +62,10 @@ AFRAME.registerComponent("tree-terrain", {
 
     const data = await this.readData(`tests/${this.data.filename}`);
     const rows = data.trim().split('\n');
+    this.el.totalTrees = rows.length;
 
     const sceneEl = document.querySelector('a-scene');
-    let treeCounter = 0;
+    this.el.treeCounter = 0;
     sceneEl.treeArray = [];
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
@@ -120,7 +121,7 @@ AFRAME.registerComponent("tree-terrain", {
 
       treeEntity.setObject3D('mesh', wrapper); 
       sceneEl.appendChild(treeEntity);
-      treeEntity.setAttribute('id', 'tree' + treeCounter);
+      treeEntity.setAttribute('id', 'tree' + this.el.treeCounter);
 
       treeEntity.burnStage = 0; //0 is regular. 1 is black leaves and trunk. 2 is no leaves.
       treeEntity.radius = radius;
@@ -137,9 +138,11 @@ AFRAME.registerComponent("tree-terrain", {
       treeEntity.json_file = json_file;
 
       sceneEl.treeArray.push(tree);
-      ++treeCounter;
+      
+      ++this.el.treeCounter;
     }
     console.log("finished trees")
+    this.el.emit('all-trees-loaded');
     console.log(document.getElementById('tree4').getObject3D('mesh'));
   },
 
@@ -344,4 +347,56 @@ AFRAME.registerComponent('click-to-toggle-fire', {
     this.el.removeEventListener('click', this.onClick);
   }
 });
+
+AFRAME.registerComponent('loading-screen', {
+  init() {
+    const loadingEl     = document.getElementById('loading-screen');
+    const progressEl    = document.getElementById('load-progress');
+    const imgMaskEl     = document.getElementById('img-mask');
+    const treesEl       = document.getElementById('trees-entity');
+    const loadingTextEl = loadingEl.querySelector('span'); // the "Loading trees" span
+
+    if (!treesEl) {
+      console.warn('#trees-entity not found');
+      return;
+    }
+
+    // Dot animation
+    let dotCount = 0;
+    const dotInterval = setInterval(() => {
+      dotCount = (dotCount + 1) % 4; // cycles 0 → 1 → 2 → 3 → 0
+      loadingTextEl.textContent = 'Loading trees' + '.'.repeat(dotCount);
+    }, 500);
+
+    // --- NEW: get the PNG element & its full height once it has loaded ---
+    const imgEl = imgMaskEl.querySelector('img');
+    const getFullH = () => imgEl.naturalHeight || imgEl.clientHeight || 1;
+    if (!imgEl.complete) {
+      imgEl.addEventListener('load', updateMask);
+    }
+
+    // --- main update loop ---
+    const interval = setInterval(updateMask, 200);
+
+    function updateMask() {
+      const done  = treesEl.treeCounter || 0;
+      const total = treesEl.totalTrees  || 0;
+      progressEl.textContent = `${done}/${total} loaded`;
+
+      if (total > 0) {
+        const pct   = done / (total * 5);       // 0 ➜ 1, 5× slower
+        const fullH = getFullH();               // PNG height in px
+        imgMaskEl.style.height = (pct * fullH) + 'px';
+      }
+    }
+
+    treesEl.addEventListener('all-trees-loaded', () => {
+      clearInterval(interval);
+      clearInterval(dotInterval);
+      imgMaskEl.style.height = getFullH() + 'px'; // show full image
+      loadingEl.style.display = 'none';
+    });
+  }
+});
+
 
