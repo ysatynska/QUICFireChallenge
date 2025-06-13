@@ -225,7 +225,10 @@ AFRAME.registerComponent('add-fire', {
     const tree   = this.el;
     const treeId  = tree.getAttribute('id');
     const pos = this.el.pos;
+  
     const height = this.el.height;
+    const h = tree.height * 1.5;
+    const firePosY = pos[1] + (h / 2) - 0.15 * h;
 
     if (!pos || height == null) {
       console.error('[tree-sphere] Missing pos or height on entity:', this.el);
@@ -240,9 +243,10 @@ AFRAME.registerComponent('add-fire', {
     }
 
     const parent = document.createElement('a-entity');
-    this.parentId = 'parent' + treeId.replace(/^tree/, '');
+    this.parentId = [];
+    this.parentId.push ('parent' + treeId.replace(/^tree/, ''));
     parent.setAttribute('id', this.parentId);
-    parent.setAttribute('position', `${pos[0]} ${pos[1] + height / 1.5} ${pos[2]}`);
+    parent.setAttribute('position', `${pos[0]} ${firePosY} ${pos[2]}`);
     parent.setAttribute('look-at', '#camera');
 
     // const idNum  = Number(this.el.id.slice(4));         
@@ -255,36 +259,45 @@ AFRAME.registerComponent('add-fire', {
     const rot = document.createElement('a-entity');
     rot.setAttribute('rotation', '0 90 0');
 
-    const h = tree.height * 1.5;
+    console.log(this.el.radius,this.el.height,this.el.radius/this.el.height);
+    if (this.el.radius/this.el.height > 0.1) {  //for the tiny but fat trees
+      this.addBillboardFire(h,tree.crownDiameter,rot,parent);
+      rot.setAttribute('rotation', '0 90 10');
+      return;
+    }
+
     const cd = tree.crownDiameter * 10;
-    const img1 = document.createElement('a-image');
-    img1.setAttribute('src', '#fireAtlas');
-    img1.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-    img1.setAttribute('position', '0 0 0');
-    img1.setAttribute('rotation', '0 0 0');
-    img1.setAttribute('scale', `${cd} ${h} ${cd}`);
-    img1.setAttribute('material', 'transparent: true; depthWrite: false');
-    img1.setAttribute(
-      'animation',
-      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-    );
+    this.addBillboardFire(h,cd,rot,parent); //big papa flame
 
-    const img2 = document.createElement('a-image');
-    img2.setAttribute('src', '#fireAtlas');
-    img2.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-    img2.setAttribute('position', '0 0 0');
-    img2.setAttribute('rotation', '0 90 0');
-    img2.setAttribute('scale', `${cd} ${h} ${cd}`);
-    img2.setAttribute('material', 'transparent: true; depthWrite: false');
-    img2.setAttribute(
-      'animation',
-      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-    );
+    // offsets and scale for the two upper flames
+    const yOffset   = h * 0.35;          // halfway up the main flame height
+    const xOffset   = cd * 0.15;         // small side shift
+    const smallH    = h * 0.5;           // half-height billboard
+    const smallCD   = cd * 0.5;          // half-width billboard
 
-    rot.appendChild(img1);
-    rot.appendChild(img2);
-    parent.appendChild(rot);
-    scene.appendChild(parent);
+    // right flame parent / rot
+    const parentR = document.createElement('a-entity');
+    parentR.setAttribute('position', `${pos[0] + xOffset} ${firePosY + yOffset} ${pos[2]}`);
+    const rotR = document.createElement('a-entity');
+    rotR.setAttribute('rotation', '0 90 -10');
+    const parentIdR = 'parent' + treeId.replace(/^tree/, '') + '-r';
+    this.parentId.push(parentIdR);
+    parentR.setAttribute('id', parentIdR);
+
+
+    // left flame parent / rot
+    const parentL = document.createElement('a-entity');
+    parentL.setAttribute('position', `${pos[0] - xOffset} ${firePosY + yOffset} ${pos[2]}`);
+    const rotL = document.createElement('a-entity');
+    rotL.setAttribute('rotation', '0 90 -10');
+    const parentIdL = 'parent' + treeId.replace(/^tree/, '') + '-l';
+    this.parentId.push(parentIdL);
+    parentL.setAttribute('id', parentIdL);
+
+    // two extra billboard fires
+    this.addBillboardFire(smallH, smallCD, rotR, parentR);
+    this.addBillboardFire(smallH, smallCD, rotL, parentL);
+
   },
 
   stage1Burn() {
@@ -320,11 +333,43 @@ AFRAME.registerComponent('add-fire', {
     leavesMesh.material.needsUpdate = true;
   },
 
+  addBillboardFire(h, cd, rot, parent){
+    const scene = this.el.sceneEl;
+    const img1 = document.createElement('a-image');
+    img1.setAttribute('src', '#fireAtlas');
+    img1.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
+    img1.setAttribute('position', '0 0 0');
+    img1.setAttribute('rotation', '0 0 0');
+    img1.setAttribute('scale', `${cd} ${h} ${cd}`);
+    img1.setAttribute('material', 'transparent: true; depthWrite: false');
+    img1.setAttribute(
+      'animation',
+      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
+    );
+
+    const img2 = document.createElement('a-image');
+    img2.setAttribute('src', '#fireAtlas');
+    img2.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
+    img2.setAttribute('position', '0 0 0');
+    img2.setAttribute('rotation', '0 90 0');
+    img2.setAttribute('scale', `${cd} ${h} ${cd}`);
+    img2.setAttribute('material', 'transparent: true; depthWrite: false');
+    img2.setAttribute(
+      'animation',
+      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
+    );
+    rot.appendChild(img1);
+    rot.appendChild(img2);
+    parent.appendChild(rot);
+    scene.appendChild(parent);
+  },
+
   remove () {
-    const parent = document.getElementById(this.parentId);
-    if (parent) {
-      parent.parentNode.removeChild(parent);
-    }
+  // remove every spawned fire parent
+  this.parentId.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  });
     clearTimeout(this.t1);
     clearTimeout(this.t2);
     clearTimeout(this.t3);
