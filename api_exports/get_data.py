@@ -55,10 +55,10 @@ roi = gpd.GeoDataFrame(
 
 domain = Domain.from_geodataframe(
     geodataframe=roi,
-    name="Expanded",
+    name="Challenge",
     description="Test area in Blue Mountain Recreation Area",
-    horizontal_resolution=1.0,  # 1-meter horizontal resolution
-    vertical_resolution=1.0     # 1-meter vertical resolution
+    horizontal_resolution=2.0,  # 1-meter horizontal resolution
+    vertical_resolution=2.0     # 1-meter vertical resolution
 )
 
 print(f"Created domain with ID: {domain.id}")

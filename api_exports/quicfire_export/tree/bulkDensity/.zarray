@@ -1,8 +1,8 @@
 {
     "chunks": [
-        45,
-        1000,
-        1000
+        22,
+        500,
+        500
     ],
     "compressor": {
         "blocksize": 0,
@@ -16,9 +16,9 @@
     "filters": null,
     "order": "C",
     "shape": [
-        45,
-        776,
-        747
+        22,
+        388,
+        374
     ],
     "zarr_format": 2
 }

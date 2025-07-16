@@ -4,24 +4,24 @@
   </head>
   <body>
 
-  <div id="loading-screen" style="
+  <!-- <div id="loading-screen" style="
     position:fixed;top:0;left:0;width:100vw;height:100vh;
     background:black;color:white;display:flex;flex-direction:column;
     align-items:center;justify-content:center;z-index:9999;
     font-size:2em;">
     <span>Loading trees...</span>
-    <span id="load-progress" style="font-size:0.6em;margin-top:0.4em;">0/0 loaded</span>
+    <span id="load-progress" style="font-size:0.6em;margin-top:0.4em;">0/0 loaded</span> -->
 
     <!-- PNG reveal -->
-    <div id="img-mask" style="
+    <!-- <div id="img-mask" style="
           width:150px;         /* match your PNG width  */
           height:0;            /* grows with progress   */
           overflow:hidden;
           margin-top:0.8em;
           transition:height 0.2s linear;">
       <img src="loading-img.png" style="width:100%;display:block;">
-    </div>
-  </div>
+    </div> -->
+  <!-- </div> -->
 
     <!--comment out this canvas and add-second-camera component from 
     a-scene to get rid of the second camera-->
@@ -40,7 +40,7 @@
       "
     ></canvas>
     -->
-    <a-scene loading-screen stats background="color: black">
+    <a-scene stats background="color: black">
       <a-assets>
         <img id="compass" src="compass_new.png">
         <img id="diff"  src="diff2.jpg">
@@ -53,8 +53,9 @@
       <!-- <a-entity gltf-model="#my-model" position="63 8.400453369140625000e+02 105" scale="2 2 2"></a-entity> -->
       <!-- <a-box position="113.312 840.0973662500396 135.31429026369005" rotation="0 0 0" width="8" height="6" depth="4" color="black"></a-box>
       <a-box position="112.331 834.6122327393842 73.64954512100667" width="8" height="4" depth="4" rotation="0 0 0" color="brown"></a-box> -->
-      <a-box position="82.312 844.5491792676378 130.31429026369005" rotation="0 -45 0" width="24" height="8" depth="14" color="black"></a-box>
-      <a-box position="81.331 834.9838480755961 65.64954512100667" width="14" height="8" depth="10" rotation="0 0 0" color="brown"></a-box>
+      <!-- <a-box position="82.312 844.5491792676378 130.31429026369005" rotation="0 -45 0" width="24" height="8" depth="14" color="black"></a-box>
+      <a-box position="81.331 834.9838480755961 65.64954512100667" width="14" height="8" depth="10" rotation="0 0 0" color="brown"></a-box> -->
+      <a-sphere position="0 2.229864013671875000e+03 0" radius="5" color="brown"></a-sphere>
 
       <a-entity
         input-data-from-file="filename:dem.csv"
@@ -82,7 +83,6 @@
         id="camera"
         wasd-controls
         camera-controls="acceleration: 150;"
-        simple-navmesh-constraint
         look-controls
         cursor="rayOrigin: mouse"
         raycaster="interval: 100; objects: .clickable">
@@ -94,7 +94,7 @@
       
       <a-entity 
         id = "trees-entity"   
-        tree-terrain="filename: tree_samples.csv; elevation: true; elevation_data: dem.csv">
+        tree-terrain="filename: test_quic.csv; elevation: true; elevation_data: dem.csv">
       </a-entity>
 
     </a-scene>
