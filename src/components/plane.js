@@ -248,7 +248,7 @@ AFRAME.registerComponent('camera-controls', {
   },
 
   tick(time, delta) {
-    const speed = this.data.elevationSpeed * (delta / 1000); 
+    const speed = this.data.elevationSpeed * (delta / 1000) + 50; 
     if (this.moveUp)   this.el.object3D.position.y += speed;
     if (this.moveDown) this.el.object3D.position.y -= speed;
   }

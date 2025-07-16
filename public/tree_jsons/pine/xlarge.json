@@ -81,7 +81,7 @@
   },
   "leaves": {
     "type": "pine",
-    "billboard": "double",
+    "billboard": "single",
     "angle": 10,
     "count": 21,
     "start": 0,

@@ -102,7 +102,7 @@ AFRAME.registerComponent("tree-terrain", {
       } else {
         tree.options.branch.start["1"] = 1 - start;
       }
-
+console.log(elevation)
       tree.generate();
       tree.position.set(
           x,

@@ -81,7 +81,7 @@
   },
   "leaves": {
     "type": "aspen",
-    "billboard": "double",
+    "billboard": "single",
     "angle": 30,
     "count": 17,
     "start": 0.2,

@@ -81,7 +81,7 @@
   },
   "leaves": {
     "type": "oak",
-    "billboard": "double",
+    "billboard": "single",
     "angle": 62,
     "count": 30,
     "start": 0,

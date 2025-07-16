@@ -47,7 +47,14 @@
         <img id="disp"  src="disp2.png">
         <img id="fireAtlas" src="flame_10x6.png">
         <img id="smokeSprite" src="smoke_8x8.png">
+        <a-asset-item id="my-model" src="/StartDolanBuildings.glb"></a-asset-item>
       </a-assets>
+
+      <!-- <a-entity gltf-model="#my-model" position="63 8.400453369140625000e+02 105" scale="2 2 2"></a-entity> -->
+      <!-- <a-box position="113.312 840.0973662500396 135.31429026369005" rotation="0 0 0" width="8" height="6" depth="4" color="black"></a-box>
+      <a-box position="112.331 834.6122327393842 73.64954512100667" width="8" height="4" depth="4" rotation="0 0 0" color="brown"></a-box> -->
+      <a-box position="82.312 844.5491792676378 130.31429026369005" rotation="0 -45 0" width="24" height="8" depth="14" color="black"></a-box>
+      <a-box position="81.331 834.9838480755961 65.64954512100667" width="14" height="8" depth="10" rotation="0 0 0" color="brown"></a-box>
 
       <a-entity
         input-data-from-file="filename:dem.csv"
@@ -69,33 +76,6 @@
       <!-- SKY lol -->
       <!-- <a-sky color="#000000"></a-sky> -->
 
-      <!-- add the sphere to test the 0 0 0 coordinate -->
-       <script>
-        // [x, y, z] from your logs
-        const coords = [
-          [  1, 860.8183959960938, 179 ],
-          [  3, 865.119873046875 , 179 ],
-          [  6, 870.3949584960938 , 179 ],
-          [ 10, 875.9774169921875 , 179 ],
-          [ 15, 882.0062866210938 , 179 ],
-          [ 21, 888.628662109375  , 179 ],
-          [ 28, 895.629150390625  , 179 ],
-          [ 36, 902.4903564453125 , 179 ],
-          [ 45, 908.0979614257812 , 179 ],
-        ];
-
-        const scene = document.querySelector('a-scene');
-
-        coords.forEach(( [ x, y, z ], i ) => {
-          const sphere = document.createElement('a-sphere');
-          sphere.setAttribute('test-sphere-pos', '');
-          sphere.setAttribute('position', `${x} ${y} ${z}`);
-          // pick whatever radius/color logic you like––here's a simple example:
-          sphere.setAttribute('radius', (0.05 + 0.1 * (i % 9)).toFixed(3));
-          sphere.setAttribute('color', ['red','green','blue','yellow','purple'][i % 5]);
-          scene.appendChild(sphere);
-        });
-      </script>
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
 
       <a-camera 
