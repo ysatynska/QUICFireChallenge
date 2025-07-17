@@ -1,5 +1,5 @@
 import os
-os.environ["FASTFUELS_API_KEY"] = "13dce4e5e7894cecb744b57f2e63e35f"
+os.environ["FASTFUELS_API_KEY"] = "b7690df04f7e42ecb556c4df60eb0f92"
 
 from fastfuels_sdk import api
 import geopandas as gpd
@@ -13,26 +13,40 @@ from fastfuels_sdk.grids import TreeGridBuilder
 from fastfuels_sdk.grids import SurfaceGridBuilder
 
 # Configure the API key
-api.set_api_key("13dce4e5e7894cecb744b57f2e63e35f")
+api.set_api_key("b7690df04f7e42ecb556c4df60eb0f92")
 
 # Region of Interest
-coordinates = [
-    # [-121.451234, 36.007890],
-    # [-121.450456, 36.007891],
-    # [-121.450457, 36.008223],
-    # [-121.451235, 36.008222],
-    # [-121.451234, 36.007890],
-    # [ -121.450351362112102, 36.007544967893743 ],
-    # [ -121.450943816991796, 36.009267279860559 ],
-    # [ -121.448784685772992, 36.009739867043372 ],
-    # [ -121.448192276254005, 36.008017544933423 ],
-    # [ -121.450351362112102, 36.007544967893743 ][
-    [ -121.450679, 36.007744 ],
-  [ -121.450679, 36.009539 ],
-  [ -121.448457, 36.009539 ],
-  [ -121.448457, 36.007744 ],
-  [ -121.450679, 36.007744 ]
-]
+# coordinates = [
+#     # [-121.451234, 36.007890],
+#     # [-121.450456, 36.007891],
+#     # [-121.450457, 36.008223],
+#     # [-121.451235, 36.008222],
+#     # [-121.451234, 36.007890],
+#     # [ -121.450351362112102, 36.007544967893743 ],
+#     # [ -121.450943816991796, 36.009267279860559 ],
+#     # [ -121.448784685772992, 36.009739867043372 ],
+#     # [ -121.448192276254005, 36.008017544933423 ],
+#     # [ -121.450351362112102, 36.007544967893743 ][
+    
+#     [ -121.450679, 36.007744 ],
+#   [ -121.450679, 36.009539 ],
+#   [ -121.448457, 36.009539 ],
+#   [ -121.448457, 36.007744 ],
+#   [ -121.450679, 36.007744 ]
+# ]
+
+coordinates = [ 
+    [ -110.342903659959, 31.450877648321 ],   # SW corner
+    [ -110.342903659959, 31.458691177613 ],   # NW corner
+    [ -110.335090130667, 31.458691177613 ],   # NE corner
+    [ -110.335090130667, 31.450877648321 ],   # SE corner
+    [ -110.342903659959, 31.450877648321 ]  ]
+
+
+# SW corner of the bounding box (in degrees)
+sw_lon = -110.335090130666842
+sw_lat = 31.452172652515209
+
 polygon = Polygon(coordinates)
 roi = gpd.GeoDataFrame(
     geometry=[polygon],
@@ -41,7 +55,7 @@ roi = gpd.GeoDataFrame(
 
 domain = Domain.from_geodataframe(
     geodataframe=roi,
-    name="Expanded",
+    name="Challenge",
     description="Test area in Blue Mountain Recreation Area",
     horizontal_resolution=1.0,  # 1-meter horizontal resolution
     vertical_resolution=1.0     # 1-meter vertical resolution
@@ -156,12 +170,11 @@ with open("public/tests/dem.csv", "w") as f:
 
 print("DEM export complete ✅")
 
+# This approximation is good but not perfect so I am adding the values to sw_corner_utm.txt manually!
+
 # Set up transformer from lat/lon to UTM zone 10N (EPSG:32610)
 transformer = Transformer.from_crs("EPSG:4326", "EPSG:32610", always_xy=True)
 
-# SW corner of your bounding box (in degrees)
-sw_lon = -121.450679
-sw_lat = 36.007744
 
 # Convert to UTM (in meters)
 x0, y0 = transformer.transform(sw_lon, sw_lat)
