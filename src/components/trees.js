@@ -116,6 +116,19 @@ AFRAME.registerComponent("tree-terrain", {
       treeEntity.setAttribute('click-to-toggle-fire', ''); 
       treeEntity.setAttribute('class', 'clickable');   
 
+      //adding tree to the planes' squareFaces
+      const sf_x = Math.floor(x);                       // column
+      const sf_y = Math.floor(-(y - numRows + 1));      // row
+
+      const planeEl = document.querySelector('#segmented-plane');
+      const square  = planeEl.squareFaces[sf_y]?.[sf_x];  // row, then col
+
+      if (square) {
+        square.trees.push(treeEntity);
+      }
+
+      console.log(planeEl.squareFaces[sf_y][sf_x]);
+
       const wrapper = new THREE.Group();    
       wrapper.add(tree);                   
 
@@ -123,7 +136,7 @@ AFRAME.registerComponent("tree-terrain", {
       sceneEl.appendChild(treeEntity);
       treeEntity.setAttribute('id', 'tree' + this.el.treeCounter);
 
-      treeEntity.burnStage = 0; //0 is regular. 1 is black leaves and trunk. 2 is no leaves.
+      treeEntity.burnStage = -1; //-1 is no fire. 0 is regular. 1 is black leaves and trunk. 2 is no leaves.
       treeEntity.radius = radius;
       treeEntity.height = height;
       treeEntity.crownRatio = crownRatio;
@@ -202,15 +215,19 @@ AFRAME.registerComponent('add-fire', {
     const stage2Timer = 10000 - burnStage * 5000;
     const stage3Timer = 15000 - burnStage * 5000;
 
+    const planeEl = document.querySelector('#segmented-plane');
+    const this_sf = planeEl.squareFaces[ Math.floor(this.el.pos[0]) ] [ Math.floor(this.el.pos[2]) ];
+    console.log(this_sf);
+
     //setting timers for burnStages
     if(stage1Timer > 0) this.t1 = setTimeout(() => {
-      this.stage1Burn();
+      this.stage1Burn(this_sf, planeEl);
       console.log("Stage 1 burnt");
       this.el.burnStage = 1;
     }, stage1Timer);
 
     if(stage2Timer > 0) this.t2 = setTimeout(() => {
-      this.stage2Burn();
+      this.stage2Burn(this_sf, planeEl);
       console.log("Stage 2 burnt");
       this.el.burnStage = 2;
     }, stage2Timer);
@@ -249,15 +266,8 @@ AFRAME.registerComponent('add-fire', {
     parent.setAttribute('position', `${pos[0]} ${firePosY} ${pos[2]}`);
     parent.setAttribute('look-at', '#camera');
 
-    // const idNum  = Number(this.el.id.slice(4));         
-    // const leavesMesh   = this.el.sceneEl.treeArray[idNum].leavesMesh;
-    // leavesMesh.material.emissive.set('#FFD54F');
-    // leavesMesh.material.emissiveIntensity = 0.6;  //adds yellow glow to the leaves. dunno if we should keep it
-    // leavesMesh.material.needsUpdate = true;    
-
-
     const rot = document.createElement('a-entity');
-    rot.setAttribute('rotation', '0 90 0');
+    rot.setAttribute('rotation', '0 90 -10');
 
     console.log(this.el.radius,this.el.height,this.el.radius/this.el.height);
     if (this.el.radius/this.el.height > 0.1) {  //for the tiny but fat trees
@@ -271,7 +281,7 @@ AFRAME.registerComponent('add-fire', {
 
     // offsets and scale for the two upper flames
     const yOffset   = h * 0.35;          // halfway up the main flame height
-    const xOffset   = cd * 0.15;         // small side shift
+    const xOffset   = cd * 0.01;         // small side shift
     const smallH    = h * 0.5;           // half-height billboard
     const smallCD   = cd * 0.5;          // half-width billboard
 
@@ -298,9 +308,37 @@ AFRAME.registerComponent('add-fire', {
     this.addBillboardFire(smallH, smallCD, rotR, parentR);
     this.addBillboardFire(smallH, smallCD, rotL, parentL);
 
+    this.stage0Burn(this_sf, planeEl);
+    console.log("Stage 0 burnt");
+    this.el.burnStage = 0;
   },
 
-  stage1Burn() {
+  stage0Burn(this_sf, planeEl) {
+
+    setTimeout(() => {
+
+      if (!this_sf.onFire) {
+        this_sf.trees.forEach(treeEl => {
+          if (!treeEl.hasAttribute('add-fire')) {
+            treeEl.setAttribute('add-fire', ''); // attach the fire component to each tree in square
+            console.log("burnt", treeEl.id)
+          }
+        });
+
+        this_sf.onFire = true;
+      }
+    }, 1000);
+
+    // --- Neighbor interaction disabled ---
+    // const firstRing  = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 1);
+    // const secondRing = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 2);
+
+    // firstRing.forEach(([nr, nc])  => this.addHeat(planeEl.squareFaces, nr, nc, 10));
+    // secondRing.forEach(([nr, nc]) => this.addHeat(planeEl.squareFaces, nr, nc,  6));
+    // console.log(planeEl.squareFaces);
+  },
+
+  stage1Burn(this_sf, planeEl) {
     const idNum  = Number(this.el.id.slice(4));         
     console.log(this.el.sceneEl.treeArray[idNum]);
 
@@ -314,16 +352,25 @@ AFRAME.registerComponent('add-fire', {
     tex.rotation = Math.PI / 2;
     tex.needsUpdate = true;
     branchesMesh.material.map = tex;
+    branchesMesh.material.color.multiplyScalar(0.5); 
     branchesMesh.material.needsUpdate = true;
 
     // darken leaves
     leavesMesh.material = leavesMesh.material.clone();
     leavesMesh.material.color.lerp(new THREE.Color(0x000000), 0.99999999999);
     leavesMesh.material.needsUpdate = true;
+
+    // --- Neighbor interaction disabled ---
+    // const firstRing  = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 1);
+    // const secondRing = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 2);
+
+    // firstRing.forEach(([nr, nc])  => this.addHeat(planeEl.squareFaces, nr, nc, 8));
+    // secondRing.forEach(([nr, nc]) => this.addHeat(planeEl.squareFaces, nr, nc, 5));
+    // console.log(planeEl.squareFaces);
   },
 
-  stage2Burn() {
-    const idNum  = Number(this.el.id.slice(4));         
+  stage2Burn(this_sf, planeEl) {
+    const idNum  = Number(this.el.id.slice(4));    
     console.log(this.el.sceneEl.treeArray[idNum]);
 
     // mesh refs
@@ -331,6 +378,15 @@ AFRAME.registerComponent('add-fire', {
 
     leavesMesh.visible = false;
     leavesMesh.material.needsUpdate = true;
+
+    // --- Neighbor interaction disabled ---
+    // const firstRing  = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 1);
+    // const secondRing = this.getRing(this_sf.row, this_sf.col, planeEl.squareFaces, 2);
+
+    // firstRing.forEach(([nr, nc])  => this.addHeat(planeEl.squareFaces, nr, nc, 5));
+    // secondRing.forEach(([nr, nc]) => this.addHeat(planeEl.squareFaces, nr, nc, 1));
+    // console.log(planeEl.squareFaces);
+
   },
 
   addBillboardFire(h, cd, rot, parent){
@@ -364,18 +420,57 @@ AFRAME.registerComponent('add-fire', {
     scene.appendChild(parent);
   },
 
+  getRing(r, c, grid, distGroup) {
+    const RING_SPAN = 5;
+    const minRing = (distGroup - 1) * RING_SPAN + 1;
+    const maxRing =  distGroup      * RING_SPAN;
+
+    const out = [];
+    for (let dr = -maxRing; dr <= maxRing; dr++) {
+      for (let dc = -maxRing; dc <= maxRing; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const ring = Math.max(Math.abs(dr), Math.abs(dc));
+        if (ring < minRing || ring > maxRing) continue;
+
+        const nr = r + dr, nc = c + dc;
+        if (grid[nr] && grid[nr][nc]) out.push([nr, nc]);
+      }
+    }
+    return out;
+  },
+
+  addHeat(grid, r, c, delta, thresh = 20) {
+    const sq = grid[r][c];
+    if (!sq) return;
+    sq.temp += delta;
+
+    // --- Auto‑ignite disabled ---
+    // if (!sq.onFire && sq.temp >= thresh) {
+    //   if(sq.trees.length <= 0) return;
+    //   sq.trees[0].setAttribute('add-fire', '');
+    //   sq.onFire = true;
+    //   sq.burnStage = 0;
+    // }
+  },
+
   remove () {
-  // remove every spawned fire parent
-  this.parentId.forEach(id => {
-    const el = document.getElementById(id);
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-  });
+    // remove every spawned fire parent
+    this.parentId.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    });
     clearTimeout(this.t1);
     clearTimeout(this.t2);
     clearTimeout(this.t3);
+    const this_sf = document.querySelector('#segmented-plane').squareFaces[Math.floor(this.el.pos[0])][Math.floor(this.el.pos[2])];
+    // check if any other tree in square on fire, if no then set onfire to false
+    const burning = this_sf.trees.reduce((n, t) =>
+      n + (t.hasAttribute('add-fire') ? 1 : 0), 0);
+    if (burning <= 1) {
+      this_sf.onFire = false;
+    }
   }
 });
-
 
 AFRAME.registerComponent('click-to-toggle-fire', {
   init() {
@@ -444,4 +539,81 @@ AFRAME.registerComponent('loading-screen', {
   }
 });
 
+AFRAME.registerComponent('fire-from-logs', {
+  schema: {
+    src: {type: 'string', default: 'fire_logs'}   // path or URL to the log
+  },
 
+  init () {
+    
+    // const planeEl = document.querySelector('#segmented-plane');
+    // wait until the segmented‑plane component signals it is ready
+    this.el.addEventListener('all-trees-loaded', () => {
+      this.loadFile();           // run once, then done
+    });
+  },
+
+  loadFile () {
+    console.log("STARTING FROM LOGS");
+    const scene = this.el.sceneEl;
+
+    fetch(this.data.src)
+      .then(r => r.text())
+      .then(txt => {
+        const burnMap = new Map();                        // t  →  [[x,y]…]
+        txt.split(/\r?\n/).forEach(line => {
+          line = line.trim();
+          if (!line) return;                              // skip blanks
+
+          const nums = line.split(/\s+/).map(Number);     // [t, x1, y1, …]
+          const t = nums[0];
+          this.END_TIME = t;  // the final timestamp 
+          const coords = [];
+
+          for (let i = 1; i < nums.length; i += 2) {
+            const x = nums[i] * 2, y = nums[i + 1] * 2;
+            if (!isNaN(x) && !isNaN(y)) coords.push([x, y]);
+          }
+          if (coords.length) burnMap.set(t, coords);
+        });
+
+        scene.fireLogMap = burnMap;                       // connect it to scene
+        this.startReplay();
+        console.log('[fire-from-logs] loaded', burnMap);
+        console.log(scene.fireLogMap.get(6));
+      })
+      .catch(err => console.error('[fire-from-logs] load failed:', err));
+  },
+
+  startReplay () {
+  const scene     = this.el.sceneEl;
+  const burnMap   = scene.fireLogMap;
+  const planeEl   = document.querySelector('#segmented-plane');
+  const treeArray = scene.treeArray;
+
+  if (!burnMap || !planeEl || !treeArray) {
+    console.error('[fire-from-logs] prerequisites missing'); return;
+  }
+
+  let currTime   = 0;
+
+  const timer = setInterval(() => {
+    console.log(`CurrTime: ${currTime} seconds.`);
+    const coords = burnMap.get(currTime);      // all new burns at t = currTime
+    console.log(coords);
+    if (coords) {
+      coords.forEach(([x, y]) => {
+        const square = planeEl.squareFaces[y]?.[x];
+        console.log(square.trees);
+        if (!square) return;                   // out of bounds guard
+        square.trees.forEach(treeEl => {       // ignite *all* trees in square
+          treeEl.setAttribute('add-fire', '');
+        });
+      });
+    }
+    currTime += 1;
+    if (currTime > this.END_TIME) clearInterval(timer);
+  }, 1000);  // run every second
+}
+
+});

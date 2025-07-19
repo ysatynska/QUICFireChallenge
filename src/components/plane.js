@@ -107,15 +107,30 @@ AFRAME.registerComponent("add-elevation", {
 
     //setting indices
     const indices = new Uint32Array((segLenH - 1) * (segLenW - 1) * 6);
+    this.el.squareFaces = Array.from({ length: segLenH - 1 }, () =>
+      Array.from({ length: segLenW - 1 }, () => null)
+    ); //array for squareFaces
     let k = 0;
     for (let r = 0; r < segLenH - 1; r++) {
       for (let c = 0; c < segLenW - 1; c++) {
+        //for actual triangle faces
         const i00 = r * segLenW + c;      
         const i10 = i00 + 1;
         const i01 = (r + 1) * segLenW + c;
         const i11 = i01 + 1;
         indices[k++] = i00; indices[k++] = i01; indices[k++] = i10;
         indices[k++] = i10; indices[k++] = i01; indices[k++] = i11;
+
+        //for square faces
+        const face = {
+          id:   `squareFace_${r}_${c}`, // e.g. squareFace_0_0
+          row:  r,
+          col:  c,
+          trees:  [],                   // tree IDs here later
+          temp:   0,
+          onFire: false
+        };
+        this.el.squareFaces[r][c] = face;   // store in the 2-D array     
       }
     }
 

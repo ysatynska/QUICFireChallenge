@@ -50,7 +50,7 @@
       </a-assets>
 
       <a-entity
-        input-data-from-file="filename:dem.csv"
+        input-data-from-file="filename:dem_rx.csv"
         add-elevation
         id="segmented-plane"
         geometry="primitive: plane; width: 5; height: 5"
@@ -113,7 +113,8 @@
       
       <a-entity 
         id = "trees-entity"   
-        tree-terrain="filename: api_trees.csv; elevation: true; elevation_data: dem.csv">
+        tree-terrain="filename: api_trees_rx.csv; elevation: true; elevation_data: dem_rx.csv"
+        fire-from-logs>
       </a-entity>
 
     </a-scene>
