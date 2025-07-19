@@ -114,7 +114,10 @@
       <a-entity 
         id = "trees-entity"   
         tree-terrain="filename: api_trees_rx.csv; elevation: true; elevation_data: dem_rx.csv"
-        fire-from-logs>
+        tree-raycaster
+        fire-manager
+        fire-from-logs
+      >
       </a-entity>
 
     </a-scene>
