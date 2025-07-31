@@ -121,6 +121,7 @@ AFRAME.registerComponent("tree-terrain", {
       if (!elevation) {
         continue;
       }
+      console.log(elevation)
       const tree = new Tree();
       const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
@@ -139,6 +140,7 @@ AFRAME.registerComponent("tree-terrain", {
       }
 
       tree.generate();
+      console.log("planting tree", x, elevation, -(y - numRows + 1))
       tree.position.set(
           x,
           elevation,
