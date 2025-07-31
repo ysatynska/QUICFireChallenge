@@ -15,8 +15,8 @@
     "filters": null,
     "order": "C",
     "shape": [
-        871,
-        749
+        374,
+        381
     ],
     "zarr_format": 2
 }
