@@ -70,17 +70,17 @@ AFRAME.registerComponent("tree-terrain", {
     for (let i = 1; i < rows.length; i++) {
       const tree_data = rows[i].split(',');
   
-      const radius = parseFloat(tree_data[6]) * .01;
-      const height = parseFloat(tree_data[4]);
+      const radius = parseFloat(tree_data[2]) * .01 / 2;
+      const height = parseFloat(tree_data[3]);
       // const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
-      const crownRatio = (height - parseFloat(tree_data[5])) / height;
-      const crownDiameter = parseFloat(tree_data[6]);
+      const crownRatio = parseFloat(tree_data[5]) / height;
+      const crownDiameter = parseFloat(tree_data[6]) * 2;
       const species = "aspen";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
   
-      const x = parseFloat(tree_data[2]);
-      const y = parseFloat(tree_data[3]);
+      const x = parseFloat(tree_data[7])-x0;
+      const y = parseFloat(tree_data[8])-y0;
       const elevation = this.data.elevation
         ? this.getElevation(x, y, elevation_matrix)
         : 0;
@@ -103,7 +103,12 @@ AFRAME.registerComponent("tree-terrain", {
       } else {
         tree.options.branch.start["1"] = 1 - start;
       }
-      tree.generate();
+       try {
+        tree.generate();
+      } catch (err) {
+        console.warn("Skipping tree due to generate() error:", err);
+        continue; // go to next item
+      }
       tree.position.set(
           x,
           elevation,
