@@ -99,9 +99,9 @@ AFRAME.registerComponent("add-elevation", {
     for (let r = 0; r < segLenH; r++) {
       for (let c = 0; c < segLenW; c++) {
         const h = elevationData[r * segLenW + c];
-        positions[p++] = c;   // x
-        positions[p++] = h;   // y (height)
-        positions[p++] = r;   // z
+        positions[p++] = c;
+        positions[p++] = h;
+        positions[p++] = r;
       }
     }
 
@@ -109,11 +109,10 @@ AFRAME.registerComponent("add-elevation", {
     const indices = new Uint32Array((segLenH - 1) * (segLenW - 1) * 6);
     this.el.squareFaces = Array.from({ length: segLenH - 1 }, () =>
       Array.from({ length: segLenW - 1 }, () => null)
-    ); //array for squareFaces
+    );
     let k = 0;
     for (let r = 0; r < segLenH - 1; r++) {
       for (let c = 0; c < segLenW - 1; c++) {
-        //for actual triangle faces
         const i00 = r * segLenW + c;      
         const i10 = i00 + 1;
         const i01 = (r + 1) * segLenW + c;
@@ -121,16 +120,26 @@ AFRAME.registerComponent("add-elevation", {
         indices[k++] = i00; indices[k++] = i01; indices[k++] = i10;
         indices[k++] = i10; indices[k++] = i01; indices[k++] = i11;
 
-        //for square faces
+        const h00 = elevationData[r * segLenW + c];
+        const h10 = elevationData[r * segLenW + (c + 1)];
+        const h01 = elevationData[(r + 1) * segLenW + c];
+        const h11 = elevationData[(r + 1) * segLenW + (c + 1)];
+        const centerHeight = (h00 + h10 + h01 + h11) / 4;
+
         const face = {
-          id:   `squareFace_${r}_${c}`, // e.g. squareFace_0_0
+          id:   `squareFace_${r}_${c}`,
           row:  r,
           col:  c,
-          trees:  [],                   // tree IDs here later
+          pos:  [c + 0.5, centerHeight, r + 0.5],
+          trees:  [],
           temp:   0,
-          onFire: false
+          onFire: false,
+          isBurning: false,
+          burnStage: -1,
+          fireEntities: [],
+          burnTimers: {}
         };
-        this.el.squareFaces[r][c] = face;   // store in the 2-D array     
+        this.el.squareFaces[r][c] = face;
       }
     }
 
