@@ -68,13 +68,18 @@ AFRAME.registerComponent("tree-terrain", {
     this.el.treeCounter = 0;
     sceneEl.treeArray = [];
     for (let i = 1; i < rows.length; i++) {
+      if(i % 10 !== 0) continue;
       const tree_data = rows[i].split(',');
-  
-      const radius = tree_data[2] ? parseFloat(tree_data[2]) * .01 / 2 : .3;
-      const height = tree_data[3] ? parseFloat(tree_data[3]) : 20;
+      const tree_id = tree_data[0];
+      let radius = tree_data[2] ? parseFloat(tree_data[2]) * .01 / 2 : .3;
+      radius /= 2;
+      let height = tree_data[3] ? parseFloat(tree_data[3]) : 20;
+      height /= 2;
       // const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
-      const crownRatio = tree_data[5] ? parseFloat(tree_data[5]) / height : .7;
-      const crownDiameter = tree_data[6] ? parseFloat(tree_data[6]) * 2 : height * .35;
+      let crownRatio = tree_data[5] ? parseFloat(tree_data[5]) / height : .7;
+      crownRatio /= 2;
+      let crownDiameter = tree_data[6] ? parseFloat(tree_data[6]) * 2 : height * .35;
+      crownDiameter /= 2;
       const species = "aspen";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
@@ -129,6 +134,8 @@ AFRAME.registerComponent("tree-terrain", {
       treeEntity.setAttribute('id', 'tree' + this.el.treeCounter);
 
       treeEntity.burnStage = 0; //0 is regular. 1 is black leaves and trunk. 2 is no leaves.
+      treeEntity.tree_ID = tree_id;
+      tree.tree_ID = tree_id;
       treeEntity.radius = radius;
       treeEntity.height = height;
       treeEntity.crownRatio = crownRatio;
@@ -310,6 +317,7 @@ AFRAME.registerComponent('add-fire', {
   stage1Burn() {
     const idNum  = Number(this.el.id.slice(4));         
     console.log(this.el.sceneEl.treeArray[idNum]);
+    console.log(this.el.sceneEl.treeArray[idNum].tree_ID);
 
     // mesh refs
     const branchesMesh = this.el.sceneEl.treeArray[idNum].branchesMesh;
