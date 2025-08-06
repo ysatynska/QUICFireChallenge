@@ -12,8 +12,8 @@ with open(csv_path, newline="") as f:
     reader = csv.DictReader(f)
     for row in reader:
         try:
-            x = float(row["X"])
-            y = float(row["Y"])
+            x = float(row["X_m"])
+            y = float(row["Y_m"])
         except (KeyError, ValueError):
             # skip rows with missing or non-numeric coords
             continue

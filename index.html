@@ -69,35 +69,14 @@
       <!-- SKY lol -->
       <!-- <a-sky color="#000000"></a-sky> -->
 
-      <!-- add the sphere to test the 0 0 0 coordinate -->
-       <script>
-        // [x, y, z] from your logs
-        const coords = [
-          [  1, 860.8183959960938, 179 ],
-          [  3, 865.119873046875 , 179 ],
-          [  6, 870.3949584960938 , 179 ],
-          [ 10, 875.9774169921875 , 179 ],
-          [ 15, 882.0062866210938 , 179 ],
-          [ 21, 888.628662109375  , 179 ],
-          [ 28, 895.629150390625  , 179 ],
-          [ 36, 902.4903564453125 , 179 ],
-          [ 45, 908.0979614257812 , 179 ],
-        ];
-
-        const scene = document.querySelector('a-scene');
-
-        coords.forEach(( [ x, y, z ], i ) => {
-          const sphere = document.createElement('a-sphere');
-          sphere.setAttribute('test-sphere-pos', '');
-          sphere.setAttribute('position', `${x} ${y} ${z}`);
-          // pick whatever radius/color logic you like––here's a simple example:
-          sphere.setAttribute('radius', (0.05 + 0.1 * (i % 9)).toFixed(3));
-          sphere.setAttribute('color', ['red','green','blue','yellow','purple'][i % 5]);
-          scene.appendChild(sphere);
-        });
-      </script>
       <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
 
+      <!-- Sheds -->
+      <!-- <a-entity gltf-model="#my-model" position="63 8.400453369140625000e+02 105" scale="2 2 2"></a-entity> -->
+      <!-- <a-box position="113.312 840.0973662500396 135.31429026369005" rotation="0 0 0" width="8" height="6" depth="4" color="black"></a-box> -->
+      <a-box position="75 831.2 66.5" width="5" height="5" depth="4.5" rotation="0 45 0" color="brown"></a-box>
+      <a-box position="60.5 821.3 89" rotation="0 -55 -30" width="12" height="5" depth="7.7" color="black"></a-box>
+      
       <a-camera 
         id="camera"
         wasd-controls
