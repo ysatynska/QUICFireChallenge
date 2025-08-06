@@ -45,17 +45,17 @@ AFRAME.registerComponent("tree-terrain", {
 
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
-      // if(i%10!==0) continue;
+      if(i%10!==0) continue;
       const tree_id = tree_csv_data[0];
       console.log(`Adding Tree: tree_${tree_id}`)
 
       const x = (parseFloat(tree_csv_data[7]) - x0) / 2;
       const y = (parseFloat(tree_csv_data[8]) - y0) / 2;
       const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
+      
       if (elevation === null) {
         continue;
       }
-      
       const radius = tree_csv_data[2] ? parseFloat(tree_csv_data[2]) * .01 / 2 : .3;
       const height = (tree_csv_data[3] ? parseFloat(tree_csv_data[3]) : 20) / 2;
       const species = "aspen";
