@@ -7,156 +7,112 @@ AFRAME.registerComponent("tree-terrain", {
     elevation_data: { type: "string" },
   },
   init: async function () {
-    this.data.spcdToCategory = {
-      15:  "pine",
-      81:  "pine",
-      117: "pine",
-      119: "pine",
-      122: "pine",
-      127: "pine",
-      202: "pine",
-      801: "pine",
-      805: "pine",
-      815: "pine",
-      312: "aspen",
-      361: "aspen",
-      542: "aspen",
-      818: "oak",
-      821: "oak",
-      981: "oak",
-      1000: "ash",
-    };
-    this.data.species_colors = {
-      1: "magenta",
-      2: "orange",
-      3: "green",
-    };
-    const sw_corner = await this.readData("tests/sw_corner_utm.txt");
-    const x0_y0 = sw_corner.trim().split(',').map(Number);
-    const x0 = x0_y0[0];
-    const y0 = x0_y0[1];
+    // FIX: An A-Frame component operates on the entity it's attached to.
+    // We will use 'this.el' as the container for the trees and their data.
+    const treesContainer = this.el;
 
-    let elevation_arrays = [];
-    let numRows = 0;
+    this.data.spcdToCategory = {
+      15: "pine", 81: "pine", 117: "pine", 119: "pine", 122: "pine", 127: "pine",
+      202: "pine", 801: "pine", 805: "pine", 815: "pine", 312: "aspen",
+      361: "aspen", 542: "aspen", 818: "oak", 821: "oak", 981: "oak", 1000: "ash",
+    };
+
+    const sw_corner = await this.readData("tests/sw_corner_utm.txt");
+    const [x0, y0] = sw_corner.trim().split(',').map(Number);
+
     let elevation_matrix = [];
+    let numRows = 0;
     if (this.data.elevation) {
       const elevation_data = await this.readData(`tests/${this.data.elevation_data}`);
-      elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
+      const elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
       numRows = elevation_arrays.length;
       const numCols = elevation_arrays[0].length;
 
-      elevation_matrix = Array.from(
-        { length: numCols },
-        () => new Array(numRows).fill(0)
-      );
-
+      elevation_matrix = Array.from({ length: numCols }, () => new Array(numRows).fill(0));
       for (let row = 0; row < numRows; row++) {
         for (let col = 0; col < numCols; col++) {
-          const value = elevation_arrays[row][col];
-          const x = col;
-          const y = (numRows - 1) - row;
-          elevation_matrix[x][y] = value;
+          elevation_matrix[col][(numRows - 1) - row] = elevation_arrays[row][col];
         }
       }
     }
 
     const data = await this.readData(`tests/${this.data.filename}`);
     const rows = data.trim().split('\n');
-    this.el.totalTrees = rows.length;
+    treesContainer.totalTrees = rows.length -1;
+    treesContainer.treeCounter = 0;
 
-    const sceneEl = document.querySelector('a-scene');
-    this.el.treeCounter = 0;
-    sceneEl.treeArray = [];
+    const planeEl = document.querySelector('#segmented-plane');
+
     for (let i = 1; i < rows.length; i++) {
-      if(i % 10 !== 0) continue;
-      const tree_data = rows[i].split(',');
-      const tree_id = tree_data[0];
-      let radius = tree_data[2] ? parseFloat(tree_data[2]) * .01 / 2 : .3;
-      radius /= 2;
-      let height = tree_data[3] ? parseFloat(tree_data[3]) : 20;
-      height /= 2;
-      // const crownRatio = parseFloat(tree_data[7]) ? parseFloat(tree_data[7]) : .5;
-      let crownRatio = tree_data[5] ? parseFloat(tree_data[5]) / height : .7;
-      crownRatio /= 2;
-      let crownDiameter = tree_data[6] ? parseFloat(tree_data[6]) * 2 : height * .35;
-      crownDiameter /= 2;
+      const tree_csv_data = rows[i].split(',');
+      // if(i%10!==0) continue;
+      const tree_id = tree_csv_data[0];
+      console.log(`Adding Tree: tree_${tree_id}`)
+
+      const x = (parseFloat(tree_csv_data[7]) - x0) / 2;
+      const y = (parseFloat(tree_csv_data[8]) - y0) / 2;
+      const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
+      if (elevation === null) {
+        continue;
+      }
+      
+      const radius = tree_csv_data[2] ? parseFloat(tree_csv_data[2]) * .01 / 2 : .3;
+      const height = (tree_csv_data[3] ? parseFloat(tree_csv_data[3]) : 20) / 2;
       const species = "aspen";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
-  
-      const x = (parseFloat(tree_data[7])-x0) / 2; // for 2x2 m resolution
-      const y = (parseFloat(tree_data[8])-y0) / 2;
-      const elevation = this.data.elevation
-        ? this.getElevation(x, y, elevation_matrix)
-        : 0;
-      if (!elevation) {
-        continue;
-      }
+
       const tree = new Tree();
       const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
+      
+      const crownRatio = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) / height : .7;
+      const crownDiameter = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * 2 : height * .35;
+      
       tree.options.branch.radius["0"] = radius;
-      let start = crownRatio;
-      if (!species == "pine") {
-        start = (crownRatio * (height + tree.options.branch.length["1"]) - tree.options.branch.length["1"]) / height;
-        tree.options.branch.length["0"] = height - tree.options.branch.length["1"];
-      } else {
-        tree.options.branch.length["0"] = height;
-      }
-      if (start < 0) {
-        tree.options.branch.start["1"] = 0;
-      } else {
-        tree.options.branch.start["1"] = 1 - start;
-      }
-       try {
+      tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
+      tree.options.branch.start["1"] = Math.max(0, 1 - crownRatio);
+      
+      try {
         tree.generate();
       } catch (err) {
         console.warn("Skipping tree due to generate() error:", err);
-        continue; // go to next item
+        continue;
       }
-      tree.position.set(
-          x,
-          elevation,
-          -(y - numRows + 1)
-      );
-
       
-      // sceneEl.object3D.add(tree);
-      const treeEntity = document.createElement('a-entity');
-      treeEntity.setAttribute('click-to-toggle-fire', ''); 
-      treeEntity.setAttribute('class', 'clickable');   
+      const pos = [x, elevation, -(y - numRows + 1)];
+      tree.position.set(pos[0], pos[1], pos[2]);
 
-      const wrapper = new THREE.Group();    
-      wrapper.add(tree);                   
+      const treeData = {
+        id: `tree_${tree_id}`,
+        isBurning: false,
+        burnStage: 0,
+        fireEntities: [],
+        burnTimers: {},
+        pos: pos,
+        mesh: tree,
+        height: height,
+        crownDiameter: parseFloat(tree_csv_data[6] || height * 0.35) / 2,
+        species: species
+      };
 
-      treeEntity.setObject3D('mesh', wrapper); 
-      sceneEl.appendChild(treeEntity);
-      treeEntity.setAttribute('id', 'tree' + this.el.treeCounter);
+      tree.userData.treeData = treeData;
 
-      treeEntity.burnStage = 0; //0 is regular. 1 is black leaves and trunk. 2 is no leaves.
-      treeEntity.tree_ID = tree_id;
-      tree.tree_ID = tree_id;
-      treeEntity.radius = radius;
-      treeEntity.height = height;
-      treeEntity.crownRatio = crownRatio;
-      treeEntity.crownDiameter = crownDiameter;
-      treeEntity.species = species;
-      treeEntity.size = size;
-      treeEntity.pos = [
-        x,
-        elevation,
-        -(y - numRows + 1)
-      ];
-      treeEntity.json_file = json_file;
+      if (planeEl && planeEl.squareFaces) {
+        const sf_z = Math.floor(pos[2]);
+        const sf_x = Math.floor(pos[0]);
+        const squareFace = planeEl.squareFaces[sf_z]?.[sf_x];
+        if (squareFace) {
+          squareFace.trees.push(treeData);
+        }
+      }
 
-      sceneEl.treeArray.push(tree);
-      console.log("added tree")
-      
-      ++this.el.treeCounter;
+      // FIX: Add the tree model directly to this component's entity object
+      treesContainer.object3D.add(tree);
+      ++treesContainer.treeCounter;
     }
-    console.log("finished trees")
-    this.el.emit('all-trees-loaded');
-    console.log(document.getElementById('tree4').getObject3D('mesh'));
+    console.log("finished trees");
+    treesContainer.emit('all-trees-loaded');
   },
 
   readData: function(filename) {
@@ -208,8 +164,6 @@ AFRAME.registerComponent("tree-terrain", {
 
 AFRAME.registerComponent('tree-raycaster', {
   init: function () {
-    // 1. In 'init', we ONLY listen for the event.
-    // We bind 'this' so it has the correct context when 'setup' is called.
     this.el.sceneEl.addEventListener('all-trees-loaded', this.setup.bind(this));
   },
 
@@ -218,34 +172,39 @@ AFRAME.registerComponent('tree-raycaster', {
     this.camera = document.querySelector('#camera');
     this.raycaster = new THREE.Raycaster();
     this.clickPoint = new THREE.Vector2();
-    // Get the fire manager component once at the start
-    this.fireManager = this.el.components['fire-manager'];
     
-    // Find the container with all our tree meshes
-    this.treesContainer = this.el.sceneEl.object3D.getObjectByName('TreesContainer');
+    // FIX: Get the fire manager from the correct entity.
+    this.fireManager = document.querySelector('#trees-entity').components['fire-manager'];
+    
+    // FIX: Find the container with all our tree meshes.
+    this.treesContainer = document.querySelector('#trees-entity').object3D;
     if (!this.treesContainer) {
-        console.error('The "TreesContainer" group was not found in the scene!');
+        console.error('The "#trees-entity" container was not found in the scene!');
         return;
     }
     
-    this.el.sceneEl.canvas.addEventListener('click', this.onClick.bind(this));
+    this.onClick = this.onClick.bind(this);
+    this.el.sceneEl.canvas.addEventListener('click', this.onClick);
   },
 
   onClick: function (event) {
+    if (!this.treesContainer) return;
     this.clickPoint.x = (event.clientX / window.innerWidth) * 2 - 1;
     this.clickPoint.y = -(event.clientY / window.innerHeight) * 2 + 1;
     this.raycaster.setFromCamera(this.clickPoint, this.camera.getObject3D('camera'));
 
+    // Intersect with the children of our container
     const intersects = this.raycaster.intersectObjects(this.treesContainer.children, true);
 
     if (intersects.length > 0) {
       let obj = intersects[0].object;
-      // Traverse up the hierarchy until we find the object with our user data
+      
+      // FIX: Traverse up until we find the object with our treeData in userData.
       while (obj && !obj.userData.treeData) {
           obj = obj.parent;
       }
+
       if (obj && obj.userData.treeData) {
-        // We found a tree! Get its data object.
         const treeData = obj.userData.treeData;
         console.log(`Clicked on ${treeData.id}`);
         // Tell the fire manager to handle it.
@@ -254,273 +213,13 @@ AFRAME.registerComponent('tree-raycaster', {
     }
   },
   remove: function () {
-    // Clean up the listeners when the component is removed.
-    this.el.sceneEl.removeEventListener('all-trees-loaded', this.boundSetup);
+    this.el.sceneEl.removeEventListener('all-trees-loaded', this.setup);
     if (this.el.sceneEl.canvas) {
-      this.el.sceneEl.canvas.removeEventListener('click', this.boundOnClick);
+      this.el.sceneEl.canvas.removeEventListener('click', this.onClick);
     }
   },
 });
 
-//every flame is an entity
-// AFRAME.registerComponent('fire-manager', {
-//   init: function() {
-//     this.sceneEl = this.el.sceneEl;
-//     this.camera = document.querySelector('#camera');
-//     this.activeFires = new Map();
-//   },
-
-//   // ==========================================================
-//   //  PUBLIC API / ADAPTERS
-//   // ==========================================================
-
-//   toggleFire: function(treeData) {
-//     if (this.activeFires.has(treeData.id)) {
-//       this.extinguishTree(treeData);
-//     } else {
-//       this.igniteTree(treeData);
-//     }
-//   },
-
-//   igniteTree: function(treeData) {
-//     const burnable = {
-//       id: treeData.id,
-//       type: 'tree',
-//       pos: treeData.pos,
-//       isBurning: false,
-//       burnStage: treeData.burnStage,
-//       fireEntities: [],
-//       burnTimers: {},
-//       sourceObject: treeData
-//     };
-//     this.ignite(burnable);
-//   },
-  
-//   igniteSquareFace: function(squareFace) {
-//     const burnable = {
-//       id: squareFace.id,
-//       type: 'squareFace',
-//       pos: squareFace.pos,
-//       isBurning: false,
-//       burnStage: squareFace.burnStage,
-//       fireEntities: [],
-//       burnTimers: {},
-//       sourceObject: squareFace
-//     };
-//     this.ignite(burnable);
-//   },
-
-//   extinguishTree: function(treeData, isFullyBurnt = false) {
-//     const burnable = this.activeFires.get(treeData.id);
-//     if (burnable) {
-//       this.extinguish(burnable, isFullyBurnt);
-//     }
-//   },
-
-//   // ==========================================================
-//   //  CORE GENERIC FUNCTIONS
-//   // ==========================================================
-
-//   ignite: function(burnable) {
-//     if (this.activeFires.has(burnable.id) || burnable.burnStage >= 3) return;
-
-//     burnable.isBurning = true;
-//     this.activeFires.set(burnable.id, burnable);
-
-//     const pos = burnable.pos;
-//     let h, cd, firePosY;
-
-//     if (burnable.type === 'tree') {
-//       const tree = burnable.sourceObject;
-//       h = tree.height * 1.5;
-//       cd = tree.crownDiameter * 10;
-//       firePosY = pos[1] + (h / 2) - 0.15 * h;
-//     } else { // It's a squareFace
-//       h = 1.5;
-//       cd = 1.5;
-//       firePosY = pos[1] + h / 2;
-//     }
-
-//     const parent = this._createLookAtParent(`fire-${burnable.id}-main`, pos[0], firePosY, pos[2]);
-//     burnable.fireEntities.push(parent);
-//     const rot = document.createElement('a-entity');
-//     rot.setAttribute('rotation', '0 90 -10');
-//     parent.appendChild(rot);
-//     this._addBillboardFire(h, cd, rot);
-
-//     if (burnable.type === 'tree') {
-//         const yOffset = h * 0.35, xOffset = cd * 0.01, smallH = h * 0.5, smallCD = cd * 0.5;
-//         const parentR = this._createLookAtParent(`fire-${burnable.id}-r`, pos[0] + xOffset, firePosY + yOffset, pos[2]);
-//         const rotR = document.createElement('a-entity');
-//         rotR.setAttribute('rotation', '0 90 -10');
-//         parentR.appendChild(rotR);
-//         this._addBillboardFire(smallH, smallCD, rotR);
-//         burnable.fireEntities.push(parentR);
-//     }
-
-//     const planeEl = document.querySelector('#segmented-plane');
-//     const sf_z = Math.floor(pos[2]);
-//     const sf_x = Math.floor(pos[0]);
-//     const this_sf = planeEl.squareFaces[sf_z]?.[sf_x];
-
-//     if (this_sf) {
-//       this.stage0Burn(burnable, this_sf);
-//     }
-
-//     // --- MODIFIED: Different timer logic for trees vs. ground fires ---
-//     if (burnable.type === 'tree') {
-//       // Tree fire lifecycle (unchanged)
-//       const stage1Timer = 5000 - (burnable.burnStage * 5000);
-//       if (stage1Timer > 0) burnable.burnTimers.t1 = setTimeout(() => this.stage1Burn(burnable), stage1Timer);
-      
-//       const stage2Timer = 10000 - (burnable.burnStage * 5000);
-//       if (stage2Timer > 0) burnable.burnTimers.t2 = setTimeout(() => this.stage2Burn(burnable), stage2Timer);
-      
-//       const stage3Timer = 15000 - (burnable.burnStage * 5000);
-//       if (stage3Timer > 0) burnable.burnTimers.t3 = setTimeout(() => {
-//           this.extinguish(burnable, true);
-//       }, stage3Timer);
-//     } else {
-//       // SquareFace fire lifecycle: just burns for 5 seconds then extinguishes.
-//       burnable.burnTimers.t3 = setTimeout(() => {
-//         this.extinguish(burnable, true);
-//       }, 5000);
-//     }
-//   },
-
-//   extinguish: function(burnable, isFullyBurnt = false) {
-//     if (!burnable || !this.activeFires.has(burnable.id)) return;
-
-//     Object.values(burnable.burnTimers).forEach(clearTimeout);
-//     burnable.burnTimers = {};
-
-//     burnable.fireEntities.forEach(el => el.parentNode?.removeChild(el));
-//     burnable.fireEntities.length = 0;
-    
-//     burnable.isBurning = false;
-//     this.activeFires.delete(burnable.id);
-    
-//     if (!isFullyBurnt) {
-//       burnable.burnStage = -1;
-//       if (burnable.type === 'tree' && burnable.originalMaterial) {
-//         const tree = burnable.sourceObject;
-//         tree.mesh.branchesMesh.material = burnable.originalMaterial;
-//         tree.mesh.leavesMesh.visible = true;
-//         tree.mesh.branchesMesh.material.needsUpdate = true;
-//       }
-//     } else {
-//       burnable.burnStage = 3;
-//     }
-//   },
-
-//   // ==========================================================
-//   //  BURN STAGES & HELPERS
-//   // ==========================================================
-
-//   stage0Burn: function(burnable, squareFace) {
-//     if (!this.activeFires.has(burnable.id)) return;
-//     burnable.burnStage = 0;
-//     setTimeout(() => {
-//       if (squareFace && !squareFace.onFire) {
-//         squareFace.trees.forEach(neighborTreeData => {
-//             this.igniteTree(neighborTreeData);
-//         });
-//         squareFace.onFire = true;
-//       }
-//     }, 1000);
-//   },
-
-//   stage1Burn: function(burnable) {
-//     if (!this.activeFires.has(burnable.id)) return;
-//     burnable.burnStage = 1;
-
-//     if (burnable.type === 'tree') {
-//       const tree = burnable.sourceObject;
-//       if (!tree.mesh || !tree.mesh.branchesMesh || !tree.mesh.leavesMesh) return;
-//       const { branchesMesh, leavesMesh } = tree.mesh;
-      
-//       burnable.originalMaterial = branchesMesh.material;
-
-//       const tex = new THREE.TextureLoader().load('public/assets/burnt-wood.jpg');
-//       tex.center.set(0.5, 0.5);
-//       tex.rotation = Math.PI / 2;
-//       branchesMesh.material = branchesMesh.material.clone();
-//       branchesMesh.material.map = tex;
-//       branchesMesh.material.color.multiplyScalar(0.5);
-//       branchesMesh.material.needsUpdate = true;
-      
-//       leavesMesh.material = leavesMesh.material.clone();
-//       leavesMesh.material.color.lerp(new THREE.Color(0x000000), 1.0);
-//       leavesMesh.material.needsUpdate = true;
-//     }
-//   },
-
-//   stage2Burn: function(burnable) {
-//     if (!this.activeFires.has(burnable.id)) return;
-//     burnable.burnStage = 2;
-//     if (burnable.type === 'tree') {
-//       const tree = burnable.sourceObject;
-//       if (tree.mesh && tree.mesh.leavesMesh) {
-//           tree.mesh.leavesMesh.visible = false;
-//       }
-//     }
-//   },
-
-//   _createLookAtParent: function(id, x, y, z) {
-//     const parent = document.createElement('a-entity');
-//     parent.setAttribute('id', id);
-//     parent.setAttribute('position', `${x} ${y} ${z}`);
-//     parent.setAttribute('look-at', '#camera');
-//     this.sceneEl.appendChild(parent);
-//     return parent;
-//   },
-  
-//   _addBillboardFire: function(h, cd, parentEl) {
-//     const img1 = document.createElement('a-image');
-//     img1.setAttribute('src', '#fireAtlas');
-//     img1.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-//     img1.setAttribute('position', '0 0 0');
-//     img1.setAttribute('rotation', '0 0 0');
-//     img1.setAttribute('scale', `${cd} ${h} ${cd}`);
-//     img1.setAttribute('material', 'transparent: true; depthWrite: false');
-//     img1.setAttribute(
-//       'animation',
-//       'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-//     );
-    
-//     const img2 = document.createElement('a-image');
-//     img2.setAttribute('src', '#fireAtlas');
-//     img2.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-//     img2.setAttribute('position', '0 0 0');
-//     img2.setAttribute('rotation', '0 90 0');
-//     img2.setAttribute('scale', `${cd} ${h} ${cd}`);
-//     img2.setAttribute('material', 'transparent: true; depthWrite: false');
-//     img2.setAttribute(
-//       'animation',
-//       'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-//     );
-    
-//     parentEl.appendChild(img1);
-//     parentEl.appendChild(img2);
-//   }
-// });
-// AFRAME.registerComponent('click-to-toggle-fire', {
-//   init() {
-//     this.onClick = () => {
-//       if (this.el.hasAttribute('add-fire')) {
-//         this.el.removeAttribute('add-fire');
-//       } else {
-//         this.el.setAttribute('add-fire', '');
-//       }
-//     };
-//     this.el.addEventListener('click', this.onClick);
-//   },
-//   remove() {
-//     this.el.removeEventListener('click', this.onClick);
-//   }
-// });
-
-//only tree flames are entities
 AFRAME.registerComponent('fire-manager', {
   init: function() {
     this.sceneEl = this.el.sceneEl;
@@ -630,7 +329,7 @@ AFRAME.registerComponent('fire-manager', {
 
     if (burnable.type === 'tree') {
       const tree = burnable.sourceObject;
-      h = tree.height * 1.5;
+      h = tree.height * 2.5;
       cd = tree.crownDiameter * 10;
       firePosY = pos[1] + (h / 2) - 0.15 * h;
 
@@ -640,15 +339,16 @@ AFRAME.registerComponent('fire-manager', {
       const rot = document.createElement('a-entity');
       rot.setAttribute('rotation', '0 90 -10');
       parent.appendChild(rot);
-      this._addBillboardFire(h, cd, rot); // This adds animated A-Frame entities
+      this._addBillboardFire(h, cd, rot); // big papa flame
 
-      const yOffset = h * 0.35, xOffset = cd * 0.01, smallH = h * 0.5, smallCD = cd * 0.5;
-      const parentR = this._createLookAtParent(`fire-${burnable.id}-r`, pos[0] + xOffset, firePosY + yOffset, pos[2]);
-      const rotR = document.createElement('a-entity');
-      rotR.setAttribute('rotation', '0 90 -10');
-      parentR.appendChild(rotR);
-      this._addBillboardFire(smallH, smallCD, rotR);
-      burnable.fireEntities.push(parentR);
+      //commented out small kiddo flames
+      // const yOffset = h * 0.35, xOffset = cd * 0.01, smallH = h * 0.5, smallCD = cd * 0.5;
+      // const parentR = this._createLookAtParent(`fire-${burnable.id}-r`, pos[0] + xOffset, firePosY + yOffset, pos[2]);
+      // const rotR = document.createElement('a-entity');
+      // rotR.setAttribute('rotation', '0 90 -10');
+      // parentR.appendChild(rotR);
+      // this._addBillboardFire(smallH, smallCD, rotR);
+      // burnable.fireEntities.push(parentR);
 
     } else { // It's a squareFace
       h = 1.5;
@@ -699,12 +399,12 @@ AFRAME.registerComponent('fire-manager', {
       if (stage3Timer > 0) burnable.burnTimers.t3 = setTimeout(() => {
           this.extinguish(burnable, true);
       }, stage3Timer);
-    } 
-    // else {
-    //   burnable.burnTimers.t3 = setTimeout(() => {
-    //     this.extinguish(burnable, true);
-    //   }, 5000);
-    // }
+    } else {
+      // SquareFace fire lifecycle: just burns for 5 seconds then extinguishes.
+      burnable.burnTimers.t3 = setTimeout(() => {
+        this.extinguish(burnable, true);
+      }, 5000);
+    }
   },
 
   extinguish: function(burnable, isFullyBurnt = false) {
@@ -713,7 +413,7 @@ AFRAME.registerComponent('fire-manager', {
     Object.values(burnable.burnTimers).forEach(clearTimeout);
     burnable.burnTimers = {};
 
-    // --- MODIFIED: Handle cleanup for both A-Frame and Three.js objects ---
+    // Handle cleanup for both A-Frame and Three.js objects
     if (burnable.type === 'tree') {
       burnable.fireEntities.forEach(el => el.parentNode?.removeChild(el));
     } else { // It's a Three.js object from a squareFace fire
@@ -904,8 +604,8 @@ AFRAME.registerComponent('fire-from-logs', {
           if (!line) return;
           const nums = line.split(/\s+/).map(Number);
           const t = nums[0];
-          if(t) this.END_TIME = t;
-          console.log(t);
+          // FIX: More robust check for the end time, handles t=0 correctly.
+          if (t !== undefined && !isNaN(t)) this.END_TIME = t;
           const coords = [];
           for (let i = 1; i < nums.length; i += 2) {
             const x = nums[i] * res, y = nums[i + 1] * res;
@@ -930,39 +630,45 @@ AFRAME.registerComponent('fire-from-logs', {
       return;
     }
     
+    // --- STEP 1: Check the parsed data ---
+    console.log('DATA CHECK: Parsed burnMap:', burnMap);
+    console.log('DATA CHECK: Replay END_TIME:', this.END_TIME);
+    console.log(`DATA CHECK: Grid size is: ${planeEl.squareFaces[0].length} cols (x) by ${planeEl.squareFaces.length} rows (z)`);
     console.log(`[fire-from-logs] Starting replay at ${this.data.speed}x speed.`);
 
     let simulationTime = 0;
     let lastProcessedTime = -1;
     let lastTimestamp = 0;
 
-    // The gameLoop function runs on every frame
     const gameLoop = (currentTimestamp) => {
-      // Initialize timestamp on the first frame
       if (!lastTimestamp) {
         lastTimestamp = currentTimestamp;
       }
-
-      // Calculate delta time (dt): the actual time passed since the last frame
-      const dt = (currentTimestamp - lastTimestamp) / 1000; // Convert to seconds
+      const dt = (currentTimestamp - lastTimestamp) / 1000;
       lastTimestamp = currentTimestamp;
-
-      // Advance our simulation clock by dt, scaled by the user-defined speed
       simulationTime += dt * this.data.speed;
-
-      // Determine the current integer second of the simulation
       const timeToProcess = Math.floor(simulationTime);
 
-      // Check if there are new time steps to process since the last frame
+      // --- STEP 2: Check that the loop clock is running ---
+      // (You can comment this out later, it will be noisy)
+      //console.log(`Loop running. Simulation time: ${simulationTime.toFixed(2)}s`);
+
       if (timeToProcess > lastProcessedTime) {
-        // Loop through all seconds that may have passed since the last frame
         for (let t = lastProcessedTime + 1; t <= timeToProcess; t++) {
           const coords = burnMap.get(t);
+          console.log(`Current Time: ${t}.`);
           if (coords) {
-            console.log(`[fire-from-logs] Time: ${t}s - Igniting ${coords.length} location(s).`);
+            // --- STEP 3: If we get here, we've found coordinates for this time step ---
+            console.log(`%c[fire-from-logs] Time: ${t}s - Found ${coords.length} fire event(s).`, 'color: orange');
+            console.log('Comparing coordinates:', coords, 'against grid size.');
+            
             coords.forEach(([x, y]) => {
               const square = planeEl.squareFaces[y]?.[x];
-              if (!square) return; 
+              if (!square) {
+                // If you see this message, the coordinates are out of bounds
+                console.warn(`  -> FAILED to find square at [x:${x}, z:${y}]. Coordinate is out of bounds.`);
+                return; 
+              }
               
               if (square.trees.length > 0) {
                 square.trees.forEach(treeData => {
@@ -974,21 +680,16 @@ AFRAME.registerComponent('fire-from-logs', {
             });
           }
         }
-        // Update the last time we've processed
         lastProcessedTime = timeToProcess;
       }
       
-      // Stop the loop if the simulation is over
       if (simulationTime > this.END_TIME) {
         console.log('[fire-from-logs] Replay finished.');
         return;
       }
-
-      // Request the next animation frame to continue the loop
       requestAnimationFrame(gameLoop);
     }
     
-    // Kick off the game loop
     requestAnimationFrame(gameLoop);
   }
 });
