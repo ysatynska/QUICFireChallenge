@@ -5,6 +5,7 @@ AFRAME.registerComponent("tree-terrain", {
     filename: { type: "string" },
     elevation: { type: "boolean", default: false },
     elevation_data: { type: "string" },
+    every_n_th_tree: {type: "number", default: 1},
   },
   init: async function () {
     // FIX: An A-Frame component operates on the entity it's attached to.
@@ -56,7 +57,7 @@ AFRAME.registerComponent("tree-terrain", {
 
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
-      if(i%10!==0) continue;
+      if ( i % this.data.every_n_th_tree !==0 ) continue;
       const tree_id = tree_csv_data[0];
       // console.log(`Adding Tree: tree_${tree_id}`)
 
@@ -123,7 +124,7 @@ AFRAME.registerComponent("tree-terrain", {
       treesContainer.object3D.add(tree);
       ++treesContainer.treeCounter;
     }
-    console.log("finished trees");
+    console.log(`Finished trees!. Total Trees Loaded: ${treesContainer.treeCounter}`);
     treesContainer.emit('all-trees-loaded');
   },
 
@@ -270,52 +271,146 @@ AFRAME.registerComponent('fire-manager', {
     this.sceneEl = this.el.sceneEl;
     this.camera = document.querySelector('#camera');
     this.activeFires = new Map();
-
-    // One-time setup of Three.js resources for efficient ground fires.
     this._initThreeJSResources();
   },
 
-  /**
-   * Pre-loads the fire texture and creates a material for each sprite frame.
-   */
-  _initThreeJSResources: function() {
+  tick: function (time, deltaTime) {
+    // Animate the shared material for tree fires
+    if (this.animatedTreeFireMaterial) {
+      const COLS = 10;
+      const ROWS = 6;
+      const DURATION = 1000;
+
+      const progress = (time % DURATION) / DURATION;
+      const frameCount = COLS * ROWS;
+      const currentFrame = Math.floor(progress * frameCount);
+      
+      const col = currentFrame % COLS;
+      const row = Math.floor(currentFrame / COLS);
+
+      const offsetX = col / COLS;
+      const offsetY = 1 - (row + 1) / ROWS;
+      
+      this.animatedTreeFireMaterial.map.offset.set(offsetX, offsetY);
+    }
+
+    // Billboard all active tree fires to face the camera
+    if (this.camera) {
+      const cameraPosition = this.camera.object3D.position;
+      this.activeFires.forEach(burnable => {
+        if (burnable.type === 'tree') {
+          burnable.fireEntities.forEach(fireGroup => {
+            const targetPosition = cameraPosition.clone();
+            targetPosition.y = fireGroup.position.y;
+            fireGroup.lookAt(targetPosition);
+          });
+        }
+      });
+    }
+  },
+
+_initThreeJSResources: function() {
     const fireAtlasEl = document.querySelector('#fireAtlas');
     if (!fireAtlasEl) {
-      console.error("Could not find #fireAtlas asset for Three.js fires.");
+      console.error("Could not find #fireAtlas asset.");
       return;
     }
 
     const textureLoader = new THREE.TextureLoader();
     this.fireGeo = new THREE.PlaneGeometry(1, 1);
-    this.fireMaterials = [];
-    
     const COLS = 10;
     const ROWS = 6;
 
     textureLoader.load(fireAtlasEl.src, (texture) => {
-      texture.repeat.set(1 / COLS, 1 / ROWS);
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const frameTexture = texture.clone();
-          frameTexture.needsUpdate = true;
-          // Texture offsets go from bottom-left, so we flip the Y
-          frameTexture.offset.set(c / COLS, 1 - (r + 1) / ROWS);
-          
-          const material = new THREE.MeshBasicMaterial({
-            map: frameTexture,
-            transparent: true,
-            depthWrite: false,
-          });
-          this.fireMaterials.push(material);
-        }
+      // --- Animated material for tree fires (unchanged) ---
+      this.animatedTreeFireMaterial = new THREE.MeshBasicMaterial({
+        map: texture.clone(),
+        transparent: true,
+        depthWrite: false
+      });
+      this.animatedTreeFireMaterial.map.repeat.set(1 / COLS, 1 / ROWS);
+      this.animatedTreeFireMaterial.map.needsUpdate = true;
+
+      // --- InstancedMeshes for STATIC ground fires (crossed quads) ---
+      this.nextInstanceIndex = 0;
+      const maxInstances = 50000;
+
+      const instancedMaterial = new THREE.ShaderMaterial({
+        uniforms: { uTexture: { value: texture } },
+        vertexShader: `
+          precision mediump float;
+          precision mediump int;
+
+          // Built-ins: position, uv, instanceMatrix, modelViewMatrix, projectionMatrix
+          attribute vec2 instanceUV;   // custom per-instance atlas offset
+          varying vec2 vUv;
+
+          void main() {
+            vUv = uv * vec2(1.0/10.0, 1.0/6.0) + instanceUV;
+            vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * modelViewMatrix * worldPos;
+          }
+        `,
+        fragmentShader: `
+          precision mediump float;
+
+          uniform sampler2D uTexture;
+          varying vec2 vUv;
+
+          void main() {
+            vec4 c = texture2D(uTexture, vUv);
+            if (c.a < 0.05) discard;
+            gl_FragColor = c;
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      });
+
+      // Two instancers for crossed quads
+      this.groundFiresA = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
+      this.groundFiresB = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
+
+      [this.groundFiresA, this.groundFiresB].forEach(im => {
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        im.frustumCulled = false;
+      });
+
+      // Per-instance atlas frame (shared on geometry so both instancers get it)
+      const instanceUVs = new Float32Array(maxInstances * 2);
+      for (let i = 0; i < maxInstances; i++) {
+        const randomFrame = Math.floor(Math.random() * (COLS * ROWS));
+        const c = randomFrame % COLS;
+        const r = Math.floor(randomFrame / COLS);
+        instanceUVs[i * 2 + 0] = c / COLS;
+        instanceUVs[i * 2 + 1] = 1.0 - (r + 1) / ROWS;
       }
+      // Attach to the shared geometry so both A & B see it
+      this.fireGeo.setAttribute('instanceUV', new THREE.InstancedBufferAttribute(instanceUVs, 2));
+
+      // Hide all instances initially
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < maxInstances; i++) {
+        this.groundFiresA.setMatrixAt(i, zero);
+        this.groundFiresB.setMatrixAt(i, zero);
+      }
+      this.groundFiresA.instanceMatrix.needsUpdate = true;
+      this.groundFiresB.instanceMatrix.needsUpdate = true;
+
+      // Add to scene
+      this.sceneEl.object3D.add(this.groundFiresA);
+      this.sceneEl.object3D.add(this.groundFiresB);
+
+      console.log('[fire-manager] All fire resources are loaded and ready.');
+      this.el.emit('fire-resources-ready');
     });
   },
 
   // ==========================================================
   //  PUBLIC API / ADAPTERS
   // ==========================================================
-
   toggleFire: function(treeData) {
     if (this.activeFires.has(treeData.id)) {
       this.extinguishTree(treeData);
@@ -338,154 +433,182 @@ AFRAME.registerComponent('fire-manager', {
     this.ignite(burnable);
   },
   
-  igniteSquareFace: function(squareFace) {
+  igniteSquareFace: function (squareFace) {
+    // Already burning or finished?
+    if (!squareFace || squareFace.burnStage >= 3 || this.activeFires.has(squareFace.id)) return;
+
     const burnable = {
       id: squareFace.id,
       type: 'squareFace',
       pos: squareFace.pos,
       isBurning: false,
-      burnStage: squareFace.burnStage,
-      fireEntities: [],
+      burnStage: squareFace.burnStage || 0,
+      fireEntities: [],       // not used for instanced ground fires
       burnTimers: {},
       sourceObject: squareFace
     };
-    this.ignite(burnable);
+
+    // Safety: need instancers ready
+    if (!this.groundFiresA || !this.groundFiresB) {
+      console.warn('[fire-manager] groundFires instancers not ready.');
+      return;
+    }
+
+    burnable.isBurning = true;
+    this.activeFires.set(burnable.id, burnable);
+
+    // Ground fire dimensions
+    const h = 1.5;
+    const cd = 1.5;
+    const firePosY = burnable.pos[1] + h / 2;
+
+    // Allocate an instance index
+    const instanceId = this.nextInstanceIndex++;
+    if (instanceId >= this.groundFiresA.count) {
+      console.warn('[fire-manager] Exceeded max ground fire instances.');
+      this.activeFires.delete(burnable.id);
+      return;
+    }
+    burnable.instanceIdA = instanceId;
+    burnable.instanceIdB = instanceId;
+
+    // Place two crossed quads at the square center
+    const position = new THREE.Vector3(burnable.pos[0], firePosY, burnable.pos[2]);
+    const scale    = new THREE.Vector3(cd, h, cd);
+    const baseYaw  = Math.random() * Math.PI;
+
+    const mA = new THREE.Matrix4();
+    mA.compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, baseYaw, 0)), scale);
+    this.groundFiresA.setMatrixAt(instanceId, mA);
+
+    const mB = new THREE.Matrix4();
+    mB.compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, baseYaw + Math.PI * 0.5, 0)), scale);
+    this.groundFiresB.setMatrixAt(instanceId, mB);
+
+    this.groundFiresA.instanceMatrix.needsUpdate = true;
+    this.groundFiresB.instanceMatrix.needsUpdate = true;
+
+    // Stage 0 spread trigger (ignite neighbors in this square after a short delay)
+    const planeEl = document.querySelector('#segmented-plane');
+    const this_sf = planeEl?.squareFaces?.[Math.floor(burnable.pos[2])] ?.[Math.floor(burnable.pos[0])];
+    if (this_sf) this.stage0Burn(burnable, this_sf);
+
+    // Auto-extinguish ground fire
+    const GROUND_EXTINGUISH_DURATION_SEC = 40;
+    burnable.burnTimers.t3 = setTimeout(() => this.extinguish(burnable, true), GROUND_EXTINGUISH_DURATION_SEC * 1000);
   },
 
-  extinguishTree: function(treeData, isFullyBurnt = false) {
-    const burnable = this.activeFires.get(treeData.id);
-    if (burnable) {
-      this.extinguish(burnable, isFullyBurnt);
-    }
-  },
 
   // ==========================================================
   //  CORE GENERIC FUNCTIONS
   // ==========================================================
-
-  ignite: function(burnable) {
+  ignite: function (burnable) {
     if (this.activeFires.has(burnable.id) || burnable.burnStage >= 3) return;
 
     burnable.isBurning = true;
     this.activeFires.set(burnable.id, burnable);
 
     const pos = burnable.pos;
-    let h, cd, firePosY;
 
     if (burnable.type === 'tree') {
+      // --- TREE FIRE: create crossed quads using animated material ---
       const tree = burnable.sourceObject;
-      h = tree.height * 2.5;
-      cd = tree.crownDiameter * 10;
-      firePosY = pos[1] + (h / 2) - 0.15 * h;
+      const h = tree.height * 1.5;
+      const cd = tree.crownDiameter * 10;
+      const firePosY = pos[1] + (h / 2) - 0.15 * h;
 
-      // --- Create A-Frame Entity Fire for Trees ---
-      const parent = this._createLookAtParent(`fire-${burnable.id}-main`, pos[0], firePosY, pos[2]);
-      burnable.fireEntities.push(parent);
-      const rot = document.createElement('a-entity');
-      rot.setAttribute('rotation', '0 90 -10');
-      parent.appendChild(rot);
-      this._addBillboardFire(h, cd, rot); // big papa flame
+      if (!this.animatedTreeFireMaterial) return;
 
-      //commented out small kiddo flames
-      // const yOffset = h * 0.35, xOffset = cd * 0.01, smallH = h * 0.5, smallCD = cd * 0.5;
-      // const parentR = this._createLookAtParent(`fire-${burnable.id}-r`, pos[0] + xOffset, firePosY + yOffset, pos[2]);
-      // const rotR = document.createElement('a-entity');
-      // rotR.setAttribute('rotation', '0 90 -10');
-      // parentR.appendChild(rotR);
-      // this._addBillboardFire(smallH, smallCD, rotR);
-      // burnable.fireEntities.push(parentR);
+      const fireMesh1 = new THREE.Mesh(this.fireGeo, this.animatedTreeFireMaterial);
+      const fireMesh2 = new THREE.Mesh(this.fireGeo, this.animatedTreeFireMaterial);
+      fireMesh2.rotation.y = Math.PI / 2;
 
-    } else { // It's a squareFace
-      h = 1.5;
-      cd = 1.5;
-      firePosY = pos[1] + h / 2;
+      const fireGroup = new THREE.Group();
+      fireGroup.add(fireMesh1);
+      fireGroup.add(fireMesh2);
+      fireGroup.position.set(pos[0], firePosY, pos[2]);
+      fireGroup.scale.set(cd, h, cd);
 
-      // --- Create pure Three.js Fire for SquareFaces ---
-      if (this.fireMaterials.length > 0) {
-        // Pick two random materials from our pre-created set
-        const mat1 = this.fireMaterials[Math.floor(Math.random() * this.fireMaterials.length)];
-        const mat2 = this.fireMaterials[Math.floor(Math.random() * this.fireMaterials.length)];
+      this.sceneEl.object3D.add(fireGroup);
+      burnable.fireEntities.push(fireGroup);
 
-        // Create the two perpendicular meshes
-        const fireMesh1 = new THREE.Mesh(this.fireGeo, mat1);
-        const fireMesh2 = new THREE.Mesh(this.fireGeo, mat2);
-        fireMesh2.rotation.y = Math.PI / 2;
-        
-        // Group them, position them, and scale them
-        const fireGroup = new THREE.Group();
-        fireGroup.add(fireMesh1);
-        fireGroup.add(fireMesh2);
-        fireGroup.position.set(pos[0], firePosY, pos[2]);
-        fireGroup.scale.set(cd, h, cd);
-        
-        // Add the Three.js object directly to the scene
-        this.sceneEl.object3D.add(fireGroup);
-        burnable.fireEntities.push(fireGroup); // Track it for removal
-      }
-    }
+      // Stage 0 spread for the tree's square
+      const planeEl = document.querySelector('#segmented-plane');
+      const this_sf = planeEl.squareFaces[Math.floor(pos[2])]?.[Math.floor(pos[0])];
+      if (this_sf) this.stage0Burn(burnable, this_sf);
 
-    const planeEl = document.querySelector('#segmented-plane');
-    const sf_z = Math.floor(pos[2]);
-    const sf_x = Math.floor(pos[0]);
-    const this_sf = planeEl.squareFaces[sf_z]?.[sf_x];
+      // Stage timers (tree only)
+      const TREE_STAGE1_DURATION_SEC = 5;
+      const TREE_STAGE2_DURATION_SEC = 10;
+      const TREE_EXTINGUISH_DURATION_SEC = 15;
 
-    if (this_sf) {
-      this.stage0Burn(burnable, this_sf);
-    }
-
-    if (burnable.type === 'tree') {
-      const stage1Timer = 5000 - (burnable.burnStage * 5000);
+      const stage1Timer = (TREE_STAGE1_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
       if (stage1Timer > 0) burnable.burnTimers.t1 = setTimeout(() => this.stage1Burn(burnable), stage1Timer);
-      
-      const stage2Timer = 10000 - (burnable.burnStage * 5000);
+
+      const stage2Timer = (TREE_STAGE2_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
       if (stage2Timer > 0) burnable.burnTimers.t2 = setTimeout(() => this.stage2Burn(burnable), stage2Timer);
-      
-      const stage3Timer = 15000 - (burnable.burnStage * 5000);
-      if (stage3Timer > 0) burnable.burnTimers.t3 = setTimeout(() => {
-          this.extinguish(burnable, true);
-      }, stage3Timer);
+
+      const stage3Timer = (TREE_EXTINGUISH_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
+      if (stage3Timer > 0) burnable.burnTimers.t3 = setTimeout(() => this.extinguish(burnable, true), stage3Timer);
+
     } else {
-      // SquareFace fire lifecycle: just burns for 5 seconds then extinguishes.
-      burnable.burnTimers.t3 = setTimeout(() => {
-        this.extinguish(burnable, true);
-      }, 5000);
+      // --- SQUARE FACE FIRE: delegate to crossed-quad instanced path ---
+      this.igniteSquareFace(burnable.sourceObject);
+      return; // important: skip the tree-only stage code below
     }
   },
 
-  extinguish: function(burnable, isFullyBurnt = false) {
+  extinguish: function (burnable, isFullyBurnt = false) {
     if (!burnable || !this.activeFires.has(burnable.id)) return;
 
-    Object.values(burnable.burnTimers).forEach(clearTimeout);
+    // stop timers
+    Object.values(burnable.burnTimers || {}).forEach(clearTimeout);
     burnable.burnTimers = {};
 
-    // Handle cleanup for both A-Frame and Three.js objects
     if (burnable.type === 'tree') {
-      burnable.fireEntities.forEach(el => el.parentNode?.removeChild(el));
-    } else { // It's a Three.js object from a squareFace fire
-      burnable.fireEntities.forEach(obj => this.sceneEl.object3D.remove(obj));
-    }
-    burnable.fireEntities.length = 0;
-    
-    burnable.isBurning = false;
-    this.activeFires.delete(burnable.id);
-    
-    if (!isFullyBurnt) {
-      burnable.burnStage = -1;
-      if (burnable.type === 'tree' && burnable.originalMaterial) {
-        const tree = burnable.sourceObject;
-        tree.mesh.branchesMesh.material = burnable.originalMaterial;
-        tree.mesh.leavesMesh.visible = true;
-        tree.mesh.branchesMesh.material.needsUpdate = true;
+      (burnable.fireEntities || []).forEach(obj => this.sceneEl.object3D.remove(obj));
+      burnable.fireEntities.length = 0;
+
+      if (!isFullyBurnt) {
+        burnable.burnStage = -1;
+        if (burnable.originalMaterial && burnable.sourceObject?.mesh) {
+          const tree = burnable.sourceObject;
+          if (tree.mesh.branchesMesh) {
+            tree.mesh.branchesMesh.material = burnable.originalMaterial;
+            tree.mesh.branchesMesh.material.needsUpdate = true;
+          }
+          if (tree.mesh.leavesMesh) {
+            tree.mesh.leavesMesh.visible = true;
+            tree.mesh.leavesMesh.material.needsUpdate = true;
+          }
+        }
+      } else {
+        burnable.burnStage = 3;
       }
+
     } else {
-      burnable.burnStage = 3;
+      // squareFace: hide BOTH instanced quads
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+
+      if (this.groundFiresA && burnable.instanceIdA !== undefined) {
+        this.groundFiresA.setMatrixAt(burnable.instanceIdA, zero);
+        this.groundFiresA.instanceMatrix.needsUpdate = true;
+      }
+      if (this.groundFiresB && burnable.instanceIdB !== undefined) {
+        this.groundFiresB.setMatrixAt(burnable.instanceIdB, zero);
+        this.groundFiresB.instanceMatrix.needsUpdate = true;
+      }
+
+      burnable.isBurning = false;
+      burnable.burnStage = isFullyBurnt ? 3 : -1;
     }
+
+    this.activeFires.delete(burnable.id);
   },
 
   // ==========================================================
   //  BURN STAGES & HELPERS
   // ==========================================================
-
   stage0Burn: function(burnable, squareFace) {
     if (!this.activeFires.has(burnable.id)) return;
     burnable.burnStage = 0;
@@ -534,44 +657,6 @@ AFRAME.registerComponent('fire-manager', {
       }
     }
   },
-
-  _createLookAtParent: function(id, x, y, z) {
-    const parent = document.createElement('a-entity');
-    parent.setAttribute('id', id);
-    parent.setAttribute('position', `${x} ${y} ${z}`);
-    parent.setAttribute('look-at', '#camera');
-    this.sceneEl.appendChild(parent);
-    return parent;
-  },
-  
-  _addBillboardFire: function(h, cd, parentEl) {
-    const img1 = document.createElement('a-image');
-    img1.setAttribute('src', '#fireAtlas');
-    img1.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-    img1.setAttribute('position', '0 0 0');
-    img1.setAttribute('rotation', '0 0 0');
-    img1.setAttribute('scale', `${cd} ${h} ${cd}`);
-    img1.setAttribute('material', 'transparent: true; depthWrite: false');
-    img1.setAttribute(
-      'animation',
-      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-    );
-    
-    const img2 = document.createElement('a-image');
-    img2.setAttribute('src', '#fireAtlas');
-    img2.setAttribute('sprite-sheet', 'cols:10; rows:6; progress: 0');
-    img2.setAttribute('position', '0 0 0');
-    img2.setAttribute('rotation', '0 90 0');
-    img2.setAttribute('scale', `${cd} ${h} ${cd}`);
-    img2.setAttribute('material', 'transparent: true; depthWrite: false');
-    img2.setAttribute(
-      'animation',
-      'property: sprite-sheet.progress; from: 0; to: 1; dur: 1000; loop: true'
-    );
-    
-    parentEl.appendChild(img1);
-    parentEl.appendChild(img2);
-  }
 });
 
 AFRAME.registerComponent('loading-screen', {
@@ -632,8 +717,14 @@ AFRAME.registerComponent('fire-from-logs', {
     resolution: {type: 'number', default: 1}
   },
   init () {
+    // Wait for BOTH trees and fire resources to be ready
     this.el.addEventListener('all-trees-loaded', () => {
-      this.loadFile();
+      this.treesReady = true;
+      if (this.fireReady) this.loadFile();
+    });
+    this.el.addEventListener('fire-resources-ready', () => {
+      this.fireReady = true;
+      if (this.treesReady) this.loadFile();
     });
   },
   loadFile () {
@@ -674,12 +765,6 @@ AFRAME.registerComponent('fire-from-logs', {
       console.error('[fire-from-logs] Prerequisites for replay are missing.'); 
       return;
     }
-    
-    // --- STEP 1: Check the parsed data ---
-    console.log('DATA CHECK: Parsed burnMap:', burnMap);
-    console.log('DATA CHECK: Replay END_TIME:', this.END_TIME);
-    console.log(`DATA CHECK: Grid size is: ${planeEl.squareFaces[0].length} cols (x) by ${planeEl.squareFaces.length} rows (z)`);
-    console.log(`[fire-from-logs] Starting replay at ${this.data.speed}x speed.`);
 
     let simulationTime = 0;
     let lastProcessedTime = -1;
@@ -694,18 +779,12 @@ AFRAME.registerComponent('fire-from-logs', {
       simulationTime += dt * this.data.speed;
       const timeToProcess = Math.floor(simulationTime);
 
-      // --- STEP 2: Check that the loop clock is running ---
-      // (You can comment this out later, it will be noisy)
-      //console.log(`Loop running. Simulation time: ${simulationTime.toFixed(2)}s`);
 
       if (timeToProcess > lastProcessedTime) {
         for (let t = lastProcessedTime + 1; t <= timeToProcess; t++) {
           const coords = burnMap.get(t);
           console.log(`Current Time: ${t}.`);
           if (coords) {
-            // --- STEP 3: If we get here, we've found coordinates for this time step ---
-            console.log(`%c[fire-from-logs] Time: ${t}s - Found ${coords.length} fire event(s).`, 'color: orange');
-            console.log('Comparing coordinates:', coords, 'against grid size.');
             
             coords.forEach(([x, y]) => {
               const square = planeEl.squareFaces[y]?.[x];
