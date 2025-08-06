@@ -65,6 +65,14 @@
         side: double
       ">
       </a-entity>
+      <!-- Add inside your <a-scene> -->
+      <a-entity id="box-corners">
+        <a-sphere position="53.905 830 86.293" radius="1" color="#FFC65D"></a-sphere>
+        <a-sphere position="60.212 830 81.877" radius="1" color="#FFC65D"></a-sphere>
+        <a-sphere position="67.095 830 91.707" radius="1" color="#FFC65D"></a-sphere>
+        <a-sphere position="60.788 830 96.123" radius="1" color="#FFC65D"></a-sphere>
+      </a-entity>
+
 
       <!-- SKY lol -->
       <!-- <a-sky color="#000000"></a-sky> -->
@@ -96,7 +104,6 @@
         tree-terrain="filename: treelist_dolan_api.csv; elevation: true; elevation_data: dem.csv"
         tree-raycaster
         fire-manager
-        fire-from-logs = "speed: 30"
       >
       </a-entity>
 

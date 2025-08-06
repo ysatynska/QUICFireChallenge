@@ -43,16 +43,28 @@ AFRAME.registerComponent("tree-terrain", {
 
     const planeEl = document.querySelector('#segmented-plane');
 
+    const barracksX = 60.5;
+    const barracksY = 89;
+    const barracksWidth = 12;
+    const barracksDepth = 7.7;
+
+    // Compute box bounds
+    const xMin = barracksX - barracksWidth / 2;
+    const xMax = barracksX + barracksWidth / 2;
+    const yMin = barracksY - barracksDepth / 2;
+    const yMax = barracksY + barracksDepth / 2;
+
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
       if(i%10!==0) continue;
       const tree_id = tree_csv_data[0];
-      console.log(`Adding Tree: tree_${tree_id}`)
+      // console.log(`Adding Tree: tree_${tree_id}`)
 
       const x = (parseFloat(tree_csv_data[7]) - x0) / 2;
       const y = (parseFloat(tree_csv_data[8]) - y0) / 2;
+      if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area
       const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
-      
+
       if (elevation === null) {
         continue;
       }
@@ -114,6 +126,39 @@ AFRAME.registerComponent("tree-terrain", {
     console.log("finished trees");
     treesContainer.emit('all-trees-loaded');
   },
+
+  isInsideRotatedBox: function (px, pz) {
+  const polygon = [
+    [52.512, 86.047],
+    [60.458, 80.484],
+    [68.488, 91.953],
+    [60.542, 97.516]
+  ];
+
+  const n = polygon.length;
+  const eps = 1e-9;
+  let inside = false;
+
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = polygon[i][0], zi = polygon[i][1];
+    const xj = polygon[j][0], zj = polygon[j][1];
+
+    const cross = (xj - xi) * (pz - zi) - (zj - zi) * (px - xi);
+    if (Math.abs(cross) <= eps &&
+        px >= Math.min(xi, xj) - eps && px <= Math.max(xi, xj) + eps &&
+        pz >= Math.min(zi, zj) - eps && pz <= Math.max(zi, zj) + eps) {
+      return true;
+    }
+
+    const crosses = (zi > pz) !== (zj > pz);
+    if (crosses) {
+      const xInt = ((xj - xi) * (pz - zi)) / (zj - zi) + xi;
+      if (px < xInt) inside = !inside;
+    }
+  }
+  return inside;
+},
+
 
   readData: function(filename) {
     return new Promise((resolve, reject) => {
