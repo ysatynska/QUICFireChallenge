@@ -1,52 +1,19 @@
 <!DOCTYPE html>
   <head>
-    <script type="module" src="/main.js"></script>
+    <script type="module" src="/src/main.js"></script>
   </head>
   <body>
 
-  <!-- <div id="loading-screen" style="
-    position:fixed;top:0;left:0;width:100vw;height:100vh;
-    background:black;color:white;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;z-index:9999;
-    font-size:2em;">
-    <span>Loading trees...</span>
-    <span id="load-progress" style="font-size:0.6em;margin-top:0.4em;">0/0 loaded</span>
-
-    PNG reveal
-    <div id="img-mask" style="
-          width:150px;         /* match your PNG width  */
-          height:0;            /* grows with progress   */
-          overflow:hidden;
-          margin-top:0.8em;
-          transition:height 0.2s linear;">
-      <img src="loading-img.png" style="width:100%;display:block;">
-    </div>
-  </div> -->
-
-    <!--comment out this canvas and add-second-camera component from 
-    a-scene to get rid of the second camera-->
-    <!--
-    <canvas id="cam"
-      width="1024"  
-      height="1024"
-      style="
-        border: 4px solid #ffffff;
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        z-index: 9999;
-        width: 50vw;  
-        height: 50vh; 
-      "
-    ></canvas>
-    -->
     <a-scene stats background="color: black">
       <a-assets>
-        <img id="compass" src="compass_new.png">
-        <img id="diff"  src="diff2.jpg">
-        <img id="disp"  src="disp2.png">
-        <img id="fireAtlas" src="flame_10x6.png">
-        <img id="smokeSprite" src="smoke_8x8.png">
+        <!-- UI -->
+        <img id="compass"     src="/assets/ui/compass_new.png">
+        <!-- Plain textures -->
+        <img id="diff"        src="/assets/textures/diff2.jpg">
+        <img id="disp"        src="/assets/textures/disp2.png">
+        <!-- Sprite / atlas textures -->
+        <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
+        <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
       </a-assets>
 
       <a-entity

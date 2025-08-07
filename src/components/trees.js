@@ -18,13 +18,13 @@ AFRAME.registerComponent("tree-terrain", {
       361: "aspen", 542: "aspen", 818: "oak", 821: "oak", 981: "oak", 1000: "ash",
     };
 
-    const sw_corner = await this.readData("tests/sw_corner_utm.txt");
+    const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
     const [x0, y0] = sw_corner.trim().split(',').map(Number);
 
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
-      const elevation_data = await this.readData(`tests/${this.data.elevation_data}`);
+      const elevation_data = await this.readData(`/data/terrain/${this.data.elevation_data}`);
       const elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
       numRows = elevation_arrays.length;
       const numCols = elevation_arrays[0].length;
@@ -37,7 +37,7 @@ AFRAME.registerComponent("tree-terrain", {
       }
     }
 
-    const data = await this.readData(`tests/${this.data.filename}`);
+    const data = await this.readData(`/data/trees/${this.data.filename}`);
     const rows = data.trim().split('\n');
     treesContainer.totalTrees = rows.length -1;
     treesContainer.treeCounter = 0;
@@ -76,7 +76,7 @@ AFRAME.registerComponent("tree-terrain", {
       const json_file = `${species}/${size}.json`;
 
       const tree = new Tree();
-      const tree_json = await this.readData(`public/tree_jsons/${json_file}`);
+      const tree_json = await this.readData(`/data/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
       
       const crownRatio = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) / height : .7;
@@ -633,7 +633,7 @@ _initThreeJSResources: function() {
       
       burnable.originalMaterial = branchesMesh.material;
 
-      const tex = new THREE.TextureLoader().load('public/assets/burnt-wood.jpg');
+      const tex = new THREE.TextureLoader().load('/assets/textures/burnt-wood.jpg');
       tex.center.set(0.5, 0.5);
       tex.rotation = Math.PI / 2;
       branchesMesh.material = branchesMesh.material.clone();
@@ -728,10 +728,12 @@ AFRAME.registerComponent('fire-from-logs', {
     });
   },
   loadFile () {
-    console.log('[fire-from-logs] Loading fire log file:', this.data.src);
+    const base = '/data/fire/';
+    const url  = base + this.data.src;
+    console.log('[fire-from-logs] Loading fire log file:', url);
     const scene = this.el.sceneEl;
     const res = this.data.resolution;
-    fetch(this.data.src)
+    fetch(url)
       .then(r => r.text())
       .then(txt => {
         const burnMap = new Map();
@@ -783,7 +785,7 @@ AFRAME.registerComponent('fire-from-logs', {
       if (timeToProcess > lastProcessedTime) {
         for (let t = lastProcessedTime + 1; t <= timeToProcess; t++) {
           const coords = burnMap.get(t);
-          console.log(`Current Time: ${t}.`);
+          // console.log(`Current Time: ${t}.`);
           if (coords) {
             
             coords.forEach(([x, y]) => {

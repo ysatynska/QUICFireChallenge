@@ -9,7 +9,7 @@ AFRAME.registerComponent("input-data-from-file", {
       console.error("Entity must have id='segmented-plane' but got:", this.el.id);
     } 
 
-    const response = await fetch(`tests/${this.data.filename}`);
+    const response = await fetch(`/data/terrain/${this.data.filename}`);
     if (!response.ok) {
       console.error("HTTP error:", response.status);
     } 
