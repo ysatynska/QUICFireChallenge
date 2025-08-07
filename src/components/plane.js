@@ -190,254 +190,204 @@ AFRAME.registerComponent("add-elevation", {
   },
 });
 
-//PRE: must have canvas #cam and #secondarycamera entity
-AFRAME.registerComponent("add-second-camera", {
-  init: function() {
-    this.plane = document.querySelector("#segmented-plane");
-    this.canvas = document.querySelector("#cam");
-    this.ctx = this.canvas.getContext("2d");
-    this.secondaryCamEl = document.querySelector("#secondarycam");
-    this.secondaryCam = this.secondaryCamEl.components.camera.camera;
-    if (this.el.components["add-elevation"] && this.el.components["add-elevation"].hasFinished) {
-      // console.log("HAPPENED1");
-      this.setupSecondCam();
-    } else {
-      // console.log("HAPPENED2");
-      this.el.addEventListener("plane-completed", () => {
-        this.setupSecondCam(); 
-      });
+//navmesh
+AFRAME.registerComponent('simple-navmesh-constraint', {
+  schema: {
+    enabled: {
+      default: true
+    },
+    navmesh: {
+      default: ''
+    },
+    fall: {
+      default: 0.5
+    },
+    height: {
+      default: 1.6
+    },
+    exclude: {
+      default: ''
+    },
+    xzOrigin: {
+      default: ''
+    }
+  },
+
+  init: function () {
+    console.log("init");
+    this.planeReady = false; 
+    document.querySelector('#segmented-plane').addEventListener('plane-completed', () => { 
+      console.log("caught the event");
+      this.planeReady = true;
+      this.updateNavmeshEntities();
+     }, { once: true }); 
+
+    this.onSceneUpdated = this.onSceneUpdated.bind(this);
+
+    this.el.sceneEl.addEventListener('child-attached', this.onSceneUpdated);
+    this.el.sceneEl.addEventListener('child-detached', this.onSceneUpdated);
+
+    this.objects = [];
+    this.excludes = [];
+  },
+
+  remove: function () {
+    this.el.sceneEl.removeEventListener('child-attached', this.onSceneUpdated);
+    this.el.sceneEl.removeEventListener('child-detached', this.onSceneUpdated);
+  },
+
+  onSceneUpdated: function (evt) {
+    // We already have an update on the way
+    if (this.entitiesChanged) { return; }
+  
+    const navmeshSelector = this.data.navmesh;
+    const excludeSelector = this.data.exclude;
+  
+    // If both are empty, just return.
+    if (!navmeshSelector && !excludeSelector) { return; }
+  
+    // If we have a navmesh selector, check it
+    if (navmeshSelector && navmeshSelector.length > 0 && evt.detail.el.matches(navmeshSelector)) {
+      this.entitiesChanged = true;
+    }
+  
+    // If we have an exclude selector, check it
+    if (excludeSelector && excludeSelector.length > 0 && evt.detail.el.matches(excludeSelector)) {
+      this.entitiesChanged = true;
     }
   },
   
-  setupSecondCam: function() {
-    const max = Math.max(...this.plane.remainingElevationData);
-    const w_mid = this.plane.segLenW/2;
-    const h_mid = this.plane.segLenH/2;
-    this.secondaryCamEl.setAttribute('position', {
-      x: w_mid,
-      y: max + 125,
-      z: -1 * h_mid
-    });
-    // console.log("position changed: ",this.secondaryCamEl.getAttribute('position'));
-  },
 
-  tick: function() {
-    if (!this.secondaryCam) return;
-    
-    this.el.renderer.render(this.el.sceneEl.object3D, this.secondaryCam);
-    this.ctx.drawImage(this.el.renderer.domElement, 0, 0, 1024, 1024);
-  }
-});
-
-
-// Rotates the compass so its red arrow keeps pointing toward
-//      world –Z (north). Attach to the HUD parent, NOT to the camera.
-AFRAME.registerComponent('compass-rotate', {
-  tick() {
-    const camYRotation = this.el.sceneEl.camera.el.object3D.rotation.y;
-    this.el.object3D.rotation.z = -camYRotation;
-  }
-});
-
-
-//must have an a-camera. elevationControls changes elevation by space or ctrl. 
-// speed changes speed of camera
-// must be attached to a-camera entity
-AFRAME.registerComponent('camera-controls', {
-  schema: {
-    acceleration:      { type: 'number', default: 200 },  // speed
-    elevationSpeed:    { type: 'number', default: 20   },
-    moveUpKey:         { type: 'string', default: 'i'   },
-    moveDownKey:       { type: 'string', default: 'k'   }
-  },
-
-  init() {
-    // flags
-    this.moveUp   = false;
-    this.moveDown = false;
-
-    // modify velocity
-    this.el.setAttribute('wasd-controls', {
-      acceleration: this.data.acceleration
-    });
-
-    window.addEventListener('keydown', e => {
-      if (e.key === this.data.moveUpKey)   this.moveUp   = true;
-      if (e.key === this.data.moveDownKey) this.moveDown = true;
-    });
-    window.addEventListener('keyup', e => {
-      if (e.key === this.data.moveUpKey)   this.moveUp   = false;
-      if (e.key === this.data.moveDownKey) this.moveDown = false;
-    });
-  },
-
-  tick(time, delta) {
-    const speed = this.data.elevationSpeed * (delta / 1000); 
-    if (this.moveUp)   this.el.object3D.position.y += speed;
-    if (this.moveDown) this.el.object3D.position.y -= speed;
-  }
-});
-
-AFRAME.registerComponent('fire-propagation', {
-  schema: {
-    spreadDelay: { type: 'number', default: 1000 }
-  },
-
-  init: function() {
-    let eventFlag = true;
-    this.el.addEventListener('click', e => {
-      if (!eventFlag) {
-        eventFlag = true;
-      } else {
-        this.burning = true;
-        console.log("this.burning added:", this.burning);
-        this.addHUDButton();
-        this.faceIndex = e.detail.intersection.faceIndex;
-        if (this.faceIndex % 2 !== 0) this.faceIndex--;
-        this.ignite(this.faceIndex);
-        if (this.burning) setTimeout(() => {
-          this.burn();
-        }, this.data.spreadDelay);
-        eventFlag = false;
+  updateNavmeshEntities: function () {
+    if (!this.planeReady) { return; }
+    this.objects.length = 0;
+    this.excludes.length = 0;
+  
+    // 1) Instead of using this.data.navmesh, we use #segmented-plane
+    const planeEl = document.querySelector('#segmented-plane')
+    if (!planeEl) {
+      console.warn('simple-navmesh-constraint: #segmented-plane not found in DOM!');
+    } else {
+      // 2) Push its THREE.Object3D into this.objects
+      this.objects.push(planeEl.object3D);
+    }
+  
+    // dont need this for now, but eh
+    if (this.data.exclude.length > 0) {
+      for (const excluded of document.querySelectorAll(this.data.exclude)) {
+        this.objects.push(excluded.object3D);
+        this.excludes.push(excluded);
       }
-    },{once: true});
+    }
+  
+    this.entitiesChanged = false;
+  },
+  
+
+  update: function () {
+    this.lastPosition = null;
+    this.xzOrigin = this.data.xzOrigin ? this.el.querySelector(this.data.xzOrigin) : this.el;
+
+    this.updateNavmeshEntities();
   },
 
-  burn: function() {
-    const width  = this.el.segLenW - 1;
-    const height = this.el.segLenH - 1;
-    const { row: startRow, col: startCol } = this.faceIndexToSquareNumber(this.faceIndex);
-    const dirs = { n: true, s: true, e: true, w: true };
-    this.burnt = Array.from({ length: height },
-      () => Array(width).fill(false)
-    );
-    const maxWaves = Math.max(
-      startRow,             // distance to top edge
-      height - 1 - startRow, // distance to bottom edge
-      startCol,             // distance to left edge
-      width  - 1 - startCol  // distance to right edge
-    );
+  tick: (function () {
+    const nextPosition = new THREE.Vector3();
+    const tempVec = new THREE.Vector3();
+    const scanPattern = [
+      [0,1], // Default the next location
+      [0,0.5], // Check that the path to that location was fine
+      [30,0.4], // A little to the side shorter range
+      [-30,0.4], // A little to the side shorter range
+      [60,0.2], // Moderately to the side short range
+      [-60,0.2], // Moderately to the side short range
+      [80,0.06], // Perpendicular very short range
+      [-80,0.06], // Perpendicular very short range
+    ];
+    const down = new THREE.Vector3(0,-1,0);
+    const raycaster = new THREE.Raycaster();
+    const gravity = -1;
+    const maxYVelocity = 0.5;
+    const results = [];
+    let yVel = 0;
+    let firstTry = true;
     
-    this.wave = 1;
-
-    this.runWave = () => {
-      let currSquare = {row: startRow - this.wave + ( 2 * this.wave) , col: startCol - this.wave};
-      // offsets[i] is the direction fire should move
-      // for side i. side 0 is the top edge, and then CW for others.
-      const NS_offsets = [0,-1,0,1]; 
-      const EW_offsets = [1,0,-1,0];
-
-      if(this.isValidSquare(currSquare, width, height)){
-        this.ignite(
-          this.squareRCtoFaceIndex(currSquare)
-        );
-        this.burnt[currSquare.row][currSquare.col] = true;
+    return function tick(time, delta) {
+      if (this.data.enabled === false) return;
+      if (this.entitiesChanged) {
+        this.updateNavmeshEntities();
       }
+      if (this.lastPosition === null) {
+        firstTry = true;
+        this.lastPosition = new THREE.Vector3();
+        this.xzOrigin.object3D.getWorldPosition(this.lastPosition);
+        if (this.data.xzOrigin) this.lastPosition.y -= this.xzOrigin.object3D.position.y;
+      }
+      
+      const el = this.el;
+      if (this.objects.length === 0) return;
 
-      const numVerticesInSide = 2 * this.wave + 1;
-      for(let side = 0; side < 4 ; side++ ){
-        for( let squareIndex = 0 ; squareIndex < numVerticesInSide - 1; squareIndex++) {
-          currSquare = {row: currSquare.row + NS_offsets[side], col: currSquare.col + EW_offsets[side]};
-          if(this.isValidSquare(currSquare, width, height)) {
-            this.ignite(
-              this.squareRCtoFaceIndex(currSquare)
-            );
-            this.burnt[currSquare.row][currSquare.col] = true;
+      this.xzOrigin.object3D.getWorldPosition(nextPosition);
+      if (this.data.xzOrigin) nextPosition.y -= this.xzOrigin.object3D.position.y;
+      if (nextPosition.distanceTo(this.lastPosition) <= 0.01) return;
+      
+      let didHit = false;
+      // So that it does not get stuck it takes as few samples around the user and finds the most appropriate
+      scanPatternLoop:
+      for (const [angle, distance] of scanPattern) {
+        tempVec.subVectors(nextPosition, this.lastPosition);
+        tempVec.applyAxisAngle(down, angle*Math.PI/180);
+        tempVec.multiplyScalar(distance);
+        tempVec.add(this.lastPosition);
+        tempVec.y += maxYVelocity;
+        tempVec.y -= this.data.height;
+        raycaster.set(tempVec, down);
+        raycaster.far = this.data.fall > 0 ? this.data.fall + maxYVelocity : Infinity;
+        raycaster.intersectObjects(this.objects, true, results);
+        
+        if (results.length) {
+          // If it hit something we want to avoid then ignore it and stop looking
+          for (const result of results) {
+            if(this.excludes.includes(result.object.el)) {
+              results.splice(0);
+              continue scanPatternLoop;
+            }
           }
+          const hitPos = results[0].point;
+          results.splice(0);
+          hitPos.y += this.data.height;
+
+          // ========
+          //  GRAVITY 
+          // ========
+          // if (nextPosition.y - (hitPos.y - yVel*2) > 0.01) {
+          //   yVel += Math.max(gravity * delta * 0.001, -maxYVelocity);
+          //   hitPos.y = nextPosition.y + yVel;
+          // } else {
+          //   yVel = 0;
+          // }
           
+          tempVec.copy(hitPos);
+          this.xzOrigin.object3D.parent.worldToLocal(tempVec);
+          tempVec.sub(this.xzOrigin.object3D.position);
+          if (this.data.xzOrigin) tempVec.y += this.xzOrigin.object3D.position.y;
+          this.el.object3D.position.add(tempVec);
+          
+          this.lastPosition.copy(hitPos);
+          didHit = true;
+          break;
         }
+        
       }
-
-      this.wave++;
-
-      if (this.burning && this.wave <= maxWaves) {
-        setTimeout(this.runWave, this.data.spreadDelay);
+      
+      if (didHit) {
+        firstTry = false;
       }
-    };
-
-    this.runWave();
-  },
-
-  isValidSquare: function(square, width, height) {
-    const r = square.row;
-    const c = square.col;
-    return (
-      r >= 0 &&
-      r < height &&
-      c >= 0 &&
-      c < width &&
-      !this.burnt[r][c]
-    );
-  },  
-
-  faceIndexToSquareNumber: function(startingFaceIndex) {
-    const squareIndex = startingFaceIndex / 2;
-    const row = Math.floor(squareIndex / (this.el.segLenW - 1));
-    const col = squareIndex % (this.el.segLenW - 1);
-    return { row, col };
-  },
-
-  squareRCtoFaceIndex: function(square) {
-    const squaresPerRow = this.el.segLenW - 1;
-    const squareNumber = square.row * squaresPerRow + square.col;
-    return squareNumber * 2;
-  },
-
-  ignite: function(faceIndex, pColor = 'red') {
-    const mesh    = this.el.getObject3D('mesh');
-    const geom    = mesh.geometry;
-    const posAttr = geom.attributes.position;
-    const idxAttr = geom.index;
-
-    const i1   = faceIndex * 3;
-    const tri1 = [
-      idxAttr.getX(i1),
-      idxAttr.getX(i1 + 1),
-      idxAttr.getX(i1 + 2)
-    ];
-    const i2   = (faceIndex + 1) * 3;
-    const tri2 = [
-      idxAttr.getX(i2),
-      idxAttr.getX(i2 + 1),
-      idxAttr.getX(i2 + 2)
-    ];
-    const fourth = tri2.find(v => !tri1.includes(v));
-    const vIndices = [...tri1, fourth];
-
-    const center = vIndices.reduce((vec, vIdx) => {
-      const x = posAttr.array[vIdx * 3];
-      const y = posAttr.array[vIdx * 3 + 1];
-      const z = posAttr.array[vIdx * 3 + 2];
-      return vec.add(new THREE.Vector3(x, -z, y));
-    }, new THREE.Vector3()).divideScalar(4);
-
-    const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.15, 32, 16),
-      new THREE.MeshBasicMaterial({ color: pColor })
-    );
-    sphere.position.copy(center);
-    this.el.sceneEl.object3D.add(sphere);
-  },
-  
-  addHUDButton: function() {
-    console.log("Button Added!");
-    const component = this;
-    const btn = document.createElement('button');
-    btn.id = 'pause-resume-btn';
-    btn.innerText = 'Pause';
-    btn.style.position = 'absolute';
-    btn.style.top = '10px';
-    btn.style.right = '10px';
-    btn.style.zIndex = '999';
-    btn.addEventListener('click', function() {
-      if(!component.burning) {
-        setTimeout(component.runWave, component.data.spreadDelay);
+      
+      if (!firstTry && !didHit) {
+        this.el.object3D.position.copy(this.lastPosition);
+        this.el.object3D.parent.worldToLocal(this.el.object3D.position);
       }
-      component.burning = !component.burning;
-      this.innerText = !component.burning ? 'Resume Fire' : 'Pause Fire';
-    });
-    document.body.appendChild(btn);
-    this.pauseButton = btn;
-  }
-  
+    }
+  }())
 });
