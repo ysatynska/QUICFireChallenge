@@ -78,7 +78,6 @@ AFRAME.registerComponent("add-elevation", {
   },
 
   modifyVertices: function () {
-    // console.log("modifyvertices started");
     if (typeof this.el.segLenH !== 'number' || isNaN(this.el.segLenH) || typeof this.el.segLenW !== 'number' || isNaN(this.el.segLenW)) {
       console.error("this.el.segLen is invalid:", this.el.segLenH, this.el.segLenW);
     } 
@@ -214,13 +213,18 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
   },
 
   init: function () {
-    console.log("init");
-    this.planeReady = false; 
-    document.querySelector('#segmented-plane').addEventListener('plane-completed', () => { 
-      console.log("caught the event");
+    const planeEl = document.querySelector('#segmented-plane');
+    if(!planeEl.hasFinished){
+      planeEl.addEventListener('plane-completed', () => { 
+        this.planeReady = true;
+        this.updateNavmeshEntities();
+      }, { once: true }); 
+    }
+    else{
       this.planeReady = true;
       this.updateNavmeshEntities();
-     }, { once: true }); 
+    }
+    document.querySelector('#segmented-plane')
 
     this.onSceneUpdated = this.onSceneUpdated.bind(this);
 

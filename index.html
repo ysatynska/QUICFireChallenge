@@ -1,75 +1,111 @@
 <!DOCTYPE html>
   <head>
     <script type="module" src="/src/main.js"></script>
+    <link rel="stylesheet" href="style.css">
   </head>
   <body>
 
-    <a-scene stats background="color: black">
-      <a-assets>
-        <!-- UI -->
-        <img id="compass"     src="/assets/ui/compass_new.png">
-        <!-- Plain textures -->
-        <img id="diff"        src="/assets/textures/diff2.jpg">
-        <img id="disp"        src="/assets/textures/disp2.png">
-        <!-- Sprite / atlas textures -->
-        <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
-        <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
-      </a-assets>
+  <div id="controls-container">
+    <div class="controls-header">
+      <span>Simulation Controls</span>
+      <span id="minimize-button" class="minimize-button">[-]</span>
+    </div>
+    <div id="controls-loading-state">
+      Loading Trees...
+    </div>
+    <div id="controls-content" class="hidden">
+      
+      <div class="control-group">
+        <div class="control-row">
+          <label for="speed-slider">Simulation Speed</label>
+          <input type="range" id="speed-slider" min="1" max="30" value="1" step="0.5">
+          <span id="speed-value">1.0x</span>
+        </div>
+        <div class="control-row">
+          <label for="mov-speed-slider">Ghost Movement Speed</label>
+          <input type="range" id="mov-speed-slider" min="1" max="200" value="1" step="0.5">
+          <span id="mov-speed-value">1.0 m/s</span>
+        </div>
+        <div class="control-row buttons">
+          <button id="initial-start-button">Start Fire</button>
+          <button id="pause-resume-button" class="hidden">Pause</button>
+          <button id="reset-button" class="hidden">Reset Fire</button>
+        </div>
+      </div>
 
-      <a-entity
-        input-data-from-file="filename:dem.csv"
-        add-elevation
-        id="segmented-plane"
-        geometry="primitive: plane; width: 5; height: 5"
-        position="0 0 0"
-        rotation="90 0 0"
-        material="
-        shader: standard;          
-        src: #diff;             
-        roughness: 1;
-        metalness: 0;
-        repeat: 10 10;        
-        side: double
-      ">
+      <div class="control-group">
+        <div class="control-row checkbox">
+          <label><input id="toggle-trees" type="checkbox" checked> Show Trees</label>
+        </div>
+        <div class="control-row checkbox">
+          <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
+        </div>
+        <div class="control-row checkbox">
+          <label><input id="toggle-ground" type="checkbox" checked> Show Ground Fires</label>
+        </div>
+        <div class="control-row checkbox">
+         <label><input id="toggle-navmesh" type="checkbox"> Ghost Mode</label>
+        </div>
+        <div class="control-row checkbox">
+         <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <a-scene simulation-controls background="color: black">
+    <a-assets>
+      <!-- UI -->
+      <img id="compass"     src="/assets/ui/compass_new.png">
+      <!-- Plain textures -->
+      <img id="diff"        src="/assets/textures/diff2.jpg">
+      <img id="disp"        src="/assets/textures/disp2.png">
+      <!-- Sprite / atlas textures -->
+      <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
+      <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
+    </a-assets>
+
+    <a-entity
+      input-data-from-file="filename:dem.csv"
+      add-elevation
+      id="segmented-plane"
+      geometry="primitive: plane; width: 5; height: 5"
+      position="0 0 0"
+      rotation="90 0 0"
+      material="
+      shader: standard;          
+      src: #diff;             
+      roughness: 1;
+      metalness: 0;
+      repeat: 10 10;        
+      side: double
+    ">
+    </a-entity>
+
+    <!-- Sheds -->
+    <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
+    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
+    
+    <a-camera 
+      id="camera"
+      camera-controls="speed: 25;"
+      look-controls
+      simple-navmesh-constraint
+        >
+      <!-- Compass -->
+      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate>
+        <a-circle src="#compass" radius="0.12" rotation="0 0 0"></a-circle>
       </a-entity>
+    </a-camera>
+    
+    <a-entity 
+      id = "trees-entity"   
+      tree-terrain="filename: one_tree.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1"
+      fire-manager
+      fire-from-logs = "speed: 30"
+    >
+    </a-entity>
 
-      <!-- <a-entity id="box-corners">
-        <a-sphere position="53.905 830 86.293" radius="1" color="#FFC65D"></a-sphere>
-        <a-sphere position="60.212 830 81.877" radius="1" color="#FFC65D"></a-sphere>
-        <a-sphere position="67.095 830 91.707" radius="1" color="#FFC65D"></a-sphere>
-        <a-sphere position="60.788 830 96.123" radius="1" color="#FFC65D"></a-sphere>
-      </a-entity> -->
-
-      <!-- <a-entity position="4 1.6 -4" rotation="-90 0 0" id="secondarycam" camera="active: false"> -->
-
-      <!-- Sheds -->
-      <!-- <a-entity gltf-model="#my-model" position="63 8.400453369140625000e+02 105" scale="2 2 2"></a-entity> -->
-      <!-- <a-box position="113.312 840.0973662500396 135.31429026369005" rotation="0 0 0" width="8" height="6" depth="4" color="black"></a-box> -->
-      <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
-      <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
-      
-      <a-camera 
-        id="camera"
-        wasd-controls
-      
-        camera-controls="acceleration: 150;"
-        look-controls
-        cursor="rayOrigin: mouse"
-        raycaster="interval: 100; objects: .clickable"
-         >
-        <!-- Compass -->
-        <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate>
-          <a-circle src="#compass" radius="0.12" rotation="0 0 0"></a-circle>
-        </a-entity>
-      </a-camera>
-      
-      <a-entity 
-        id = "trees-entity"   
-        tree-terrain="filename: treelist_dolan_api.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10"
-        fire-manager
-        fire-from-logs = "speed: 30"
-      >
-      </a-entity>
-
-    </a-scene>
+  </a-scene>
   </body>

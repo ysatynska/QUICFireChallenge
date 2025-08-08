@@ -4,6 +4,12 @@ AFRAME.registerComponent('fire-manager', {
     this.camera = document.querySelector('#camera');
     this.activeFires = new Map();
     this._initThreeJSResources();
+    this.GROUND_EXTINGUISH_DURATION = 40;
+    this.TREE_STAGE1_DURATION = 5;
+    this.TREE_STAGE2_DURATION = 10;
+    this.TREE_EXTINGUISH_DURATION = 15;
+
+
   },
 
   tick: function (time, deltaTime) {
@@ -39,6 +45,28 @@ AFRAME.registerComponent('fire-manager', {
         }
       });
     }
+
+    const r = this.getReplayInfo();
+    if (!r) return;
+
+    this.activeFires.forEach(b => {
+      // convert to real seconds so thresholds stay constant when speed changes
+      const realAge = (r.simTime - b.startSimTime) / r.speed;
+
+      if (b.type === 'tree') {
+        if (realAge >= this.TREE_EXTINGUISH_DURATION && b.burnStage < 3) {
+          this.extinguish(b, true);
+        } else if (realAge >= this.TREE_STAGE2_DURATION && b.burnStage < 2) {
+          this.stage2Burn(b);
+        } else if (realAge >= this.TREE_STAGE1_DURATION && b.burnStage < 1) {
+          this.stage1Burn(b);
+        }
+      } else if (b.type === 'squareFace') {
+        if (realAge >= this.GROUND_EXTINGUISH_DURATION) {
+          this.extinguish(b, true);   // same logic for ground fire
+        }
+      }
+    });
   },
 
 _initThreeJSResources: function() {
@@ -151,7 +179,14 @@ _initThreeJSResources: function() {
     }
   },
 
+  getReplayInfo () {
+  const replay = this.el.components['fire-from-logs'];
+  if (!replay || !replay.simulationReady) return null;
+  return { simTime: replay.simulationTime, speed: replay.data.speed || 1 };
+},
+
   igniteTree: function(treeData) {
+    const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
     const burnable = {
       id: treeData.id,
       type: 'tree',
@@ -160,7 +195,8 @@ _initThreeJSResources: function() {
       burnStage: treeData.burnStage,
       fireEntities: [],
       burnTimers: {},
-      sourceObject: treeData
+      sourceObject: treeData,
+      startSimTime: replay.simTime // remember when it started
     };
     this.ignite(burnable);
   },
@@ -168,6 +204,7 @@ _initThreeJSResources: function() {
   igniteSquareFace: function (squareFace) {
     // Already burning or finished?
     if (!squareFace || squareFace.burnStage >= 3 || this.activeFires.has(squareFace.id)) return;
+    const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
 
     const burnable = {
       id: squareFace.id,
@@ -177,7 +214,8 @@ _initThreeJSResources: function() {
       burnStage: squareFace.burnStage || 0,
       fireEntities: [],       // not used for instanced ground fires
       burnTimers: {},
-      sourceObject: squareFace
+      sourceObject: squareFace,
+      startSimTime: replay.simTime // remember when it started
     };
 
     // Safety: need instancers ready
@@ -225,9 +263,6 @@ _initThreeJSResources: function() {
     const this_sf = planeEl?.squareFaces?.[Math.floor(burnable.pos[2])] ?.[Math.floor(burnable.pos[0])];
     if (this_sf) this.stage0Burn(burnable, this_sf);
 
-    // Auto-extinguish ground fire
-    const GROUND_EXTINGUISH_DURATION_SEC = 40;
-    burnable.burnTimers.t3 = setTimeout(() => this.extinguish(burnable, true), GROUND_EXTINGUISH_DURATION_SEC * 1000);
   },
 
 
@@ -269,20 +304,6 @@ _initThreeJSResources: function() {
       const this_sf = planeEl.squareFaces[Math.floor(pos[2])]?.[Math.floor(pos[0])];
       if (this_sf) this.stage0Burn(burnable, this_sf);
 
-      // Stage timers (tree only)
-      const TREE_STAGE1_DURATION_SEC = 5;
-      const TREE_STAGE2_DURATION_SEC = 10;
-      const TREE_EXTINGUISH_DURATION_SEC = 15;
-
-      const stage1Timer = (TREE_STAGE1_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
-      if (stage1Timer > 0) burnable.burnTimers.t1 = setTimeout(() => this.stage1Burn(burnable), stage1Timer);
-
-      const stage2Timer = (TREE_STAGE2_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
-      if (stage2Timer > 0) burnable.burnTimers.t2 = setTimeout(() => this.stage2Burn(burnable), stage2Timer);
-
-      const stage3Timer = (TREE_EXTINGUISH_DURATION_SEC * 1000) - (burnable.burnStage * 5000);
-      if (stage3Timer > 0) burnable.burnTimers.t3 = setTimeout(() => this.extinguish(burnable, true), stage3Timer);
-
     } else {
       // --- SQUARE FACE FIRE: delegate to crossed-quad instanced path ---
       this.igniteSquareFace(burnable.sourceObject);
@@ -298,25 +319,33 @@ _initThreeJSResources: function() {
     burnable.burnTimers = {};
 
     if (burnable.type === 'tree') {
+      //remove flame quads
       (burnable.fireEntities || []).forEach(obj => this.sceneEl.object3D.remove(obj));
       burnable.fireEntities.length = 0;
 
       if (!isFullyBurnt) {
         burnable.burnStage = -1;
-        if (burnable.originalMaterial && burnable.sourceObject?.mesh) {
-          const tree = burnable.sourceObject;
-          if (tree.mesh.branchesMesh) {
-            tree.mesh.branchesMesh.material = burnable.originalMaterial;
-            tree.mesh.branchesMesh.material.needsUpdate = true;
+
+        const tree = burnable.sourceObject;
+        if (tree?.mesh) {
+          const {branchesMesh, leavesMesh} = tree.mesh;
+
+          //restore bark
+          if (burnable.originalBranchesMat && branchesMesh) {
+            branchesMesh.material = burnable.originalBranchesMat;
+            branchesMesh.material.needsUpdate = true;
           }
-          if (tree.mesh.leavesMesh) {
-            tree.mesh.leavesMesh.visible = true;
-            tree.mesh.leavesMesh.material.needsUpdate = true;
+
+          //restore leaves
+          if (burnable.originalLeavesMat && leavesMesh) {
+            leavesMesh.material = burnable.originalLeavesMat;
+            leavesMesh.visible  = true;
+            leavesMesh.material.needsUpdate = true;
           }
         }
       } else {
-        burnable.burnStage = 3;
-      }
+        burnable.burnStage = 3; // permanently burnt
+    }
 
     } else {
       // squareFace: hide BOTH instanced quads
@@ -337,6 +366,27 @@ _initThreeJSResources: function() {
 
     this.activeFires.delete(burnable.id);
   },
+  
+  extinguishAllFires: function () {
+    // Extinguish every active burnable without marking it “fully burnt”
+    this.activeFires.forEach(b => this.extinguish(b, false));
+    this.activeFires.clear();
+
+    // Reset instance allocator for ground fires
+    this.nextInstanceIndex = 0;
+
+    // Optionally: hide every instanced quad in one sweep
+    if (this.groundFiresA && this.groundFiresB) {
+      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < this.groundFiresA.count; i++) {
+        this.groundFiresA.setMatrixAt(i, zero);
+        this.groundFiresB.setMatrixAt(i, zero);
+      }
+      this.groundFiresA.instanceMatrix.needsUpdate = true;
+      this.groundFiresB.instanceMatrix.needsUpdate = true;
+    }
+  },
+
 
   // ==========================================================
   //  BURN STAGES & HELPERS
@@ -364,6 +414,9 @@ _initThreeJSResources: function() {
       const { branchesMesh, leavesMesh } = tree.mesh;
       
       burnable.originalMaterial = branchesMesh.material;
+
+      if (!burnable.originalBranchesMat) burnable.originalBranchesMat = branchesMesh.material;
+      if (!burnable.originalLeavesMat)   burnable.originalLeavesMat   = leavesMesh.material;
 
       const tex = new THREE.TextureLoader().load('/assets/textures/burnt-wood.jpg');
       tex.center.set(0.5, 0.5);
@@ -397,17 +450,20 @@ AFRAME.registerComponent('fire-from-logs', {
     speed: {type: 'number', default: 1},
     resolution: {type: 'number', default: 1}
   },
+
   init () {
-    // Wait for BOTH trees and fire resources to be ready
+    this.treesReady = false;
+    this.simulationReady = false;
+    this.isPlaying = false;
+    this.animationFrameId = null;
+
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
-      if (this.fireReady) this.loadFile();
-    });
-    this.el.addEventListener('fire-resources-ready', () => {
-      this.fireReady = true;
-      if (this.treesReady) this.loadFile();
+      console.log('[fire-from-logs] Ready to load fire log.');
+      this.loadFile();
     });
   },
+
   loadFile () {
     const base = '/data/fire/';
     const url  = base + this.data.src;
@@ -418,13 +474,21 @@ AFRAME.registerComponent('fire-from-logs', {
       .then(r => r.text())
       .then(txt => {
         const burnMap = new Map();
-        txt.split(/\r?\n/).forEach(line => {
+        txt.split(/\r?\n/).forEach((line, index) => {
           line = line.trim();
           if (!line) return;
           const nums = line.split(/\s+/).map(Number);
+          
+          // Use your original method for getting the timestamp
           const t = nums[0];
-          // FIX: More robust check for the end time, handles t=0 correctly.
-          if (t !== undefined && !isNaN(t)) this.END_TIME = t;
+
+          // But add a check to find and skip any non-numeric header rows
+          if (isNaN(t)) {
+            console.warn(`[fire-from-logs] Warning: Found non-numeric timestamp on line ${index + 1}. Assuming header and skipping.`);
+            return;
+          }
+
+          if (t !== undefined) this.END_TIME = t;
           const coords = [];
           for (let i = 1; i < nums.length; i += 2) {
             const x = nums[i] * res, y = nums[i + 1] * res;
@@ -432,236 +496,103 @@ AFRAME.registerComponent('fire-from-logs', {
           }
           if (coords.length) burnMap.set(t, coords);
         });
-        scene.fireLogMap = burnMap;
-        console.log('[fire-from-logs] Log file loaded successfully.');
-        this.startReplay();
+        
+        this.burnMap = burnMap;
+        this.simulationReady = true;
+        this.setupReplay();
       })
       .catch(err => console.error('[fire-from-logs] Failed to load log file:', err));
   },
-  startReplay () {
-    const scene     = this.el.sceneEl;
-    const burnMap   = scene.fireLogMap;
-    const planeEl   = document.querySelector('#segmented-plane');
-    const fireManager = document.querySelector('#trees-entity').components['fire-manager'];
+  
+setupReplay () {
+    this.planeEl = document.querySelector('#segmented-plane');
+    this.fireManager = this.el.components['fire-manager'];
 
-    if (!burnMap || !planeEl || !fireManager) {
+    if (!this.burnMap || !this.planeEl || !this.fireManager) {
       console.error('[fire-from-logs] Prerequisites for replay are missing.'); 
       return;
     }
+    
+    this.simulationTime = 0;
+    this.lastProcessedTime = -1;
+    this.lastTimestamp = 0;
+    this.isPlaying = false; // Start paused
 
-    let simulationTime = 0;
-    let lastProcessedTime = -1;
-    let lastTimestamp = 0;
+    this.gameLoop = (currentTimestamp) => {
+      requestAnimationFrame(this.gameLoop);
+      
+      if (this.isPlaying) {
 
-    const gameLoop = (currentTimestamp) => {
-      if (!lastTimestamp) {
-        lastTimestamp = currentTimestamp;
-      }
-      const dt = (currentTimestamp - lastTimestamp) / 1000;
-      lastTimestamp = currentTimestamp;
-      simulationTime += dt * this.data.speed;
-      const timeToProcess = Math.floor(simulationTime);
-
-
-      if (timeToProcess > lastProcessedTime) {
-        for (let t = lastProcessedTime + 1; t <= timeToProcess; t++) {
-          const coords = burnMap.get(t);
-          // console.log(`Current Time: ${t}.`);
-          if (coords) {
-            
-            coords.forEach(([x, y]) => {
-              const square = planeEl.squareFaces[y]?.[x];
-              if (!square) {
-                // If you see this message, the coordinates are out of bounds
-                console.warn(`  -> FAILED to find square at [x:${x}, z:${y}]. Coordinate is out of bounds.`);
-                return; 
-              }
-              
-              if (square.trees.length > 0) {
-                square.trees.forEach(treeData => {
-                  fireManager.igniteTree(treeData);
-                });
-              } else {
-                fireManager.igniteSquareFace(square);
-              }
-            });
+        if (!this.lastTimestamp) this.lastTimestamp = currentTimestamp;
+        const dt = (currentTimestamp - this.lastTimestamp) / 1000;
+        this.simulationTime += dt * this.data.speed;
+        const timeToProcess = Math.floor(this.simulationTime);
+        if (timeToProcess > this.lastProcessedTime) {
+          for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
+            const coords = this.burnMap.get(t);
+            if (coords) {
+              coords.forEach(([x, y]) => {
+                const square = this.planeEl.squareFaces[y]?.[x];
+                if (!square) return; 
+                if (square.trees.length > 0) {
+                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData));
+                } else {
+                  this.fireManager.igniteSquareFace(square);
+                }
+              });
+            }
           }
+          this.lastProcessedTime = timeToProcess;
         }
-        lastProcessedTime = timeToProcess;
       }
       
-      if (simulationTime > this.END_TIME) {
-        console.log('[fire-from-logs] Replay finished.');
+      this.lastTimestamp = currentTimestamp;
+      
+      if (this.simulationTime > this.END_TIME) {
+        if (this.isPlaying) {
+            console.log('[fire-from-logs] Replay finished.');
+            this.isPlaying = false;
+        }
         return;
       }
-      requestAnimationFrame(gameLoop);
+    };
+    
+    requestAnimationFrame(this.gameLoop);
+    console.log('[fire-from-logs] Replay is ready. Press "Start Fire" to begin.');
+  },
+
+  play() {
+    if (!this.simulationReady || this.isPlaying) return;
+    this.isPlaying = true;
+    console.log('[fire-from-logs] Simulation Started / Resumed.');
+    this.lastTimestamp = 0;
+  },
+
+  togglePause() {
+    if (!this.simulationReady) return this.isPlaying;
+    this.isPlaying = !this.isPlaying;
+    if (this.isPlaying) {
+      this.lastTimestamp = 0; // Reset timestamp to prevent time jump on resume
+      console.log('[fire-from-logs] Simulation Resumed.');
+    } else {
+      console.log('[fire-from-logs] Simulation Paused.');
+    }
+    return this.isPlaying;
+  },
+
+  resetSimulation() {
+    this.isPlaying = false;
+    this.simulationTime = 0;
+    this.lastProcessedTime = -1;
+    
+    if (!this.fireManager) {
+       this.fireManager = this.el.components['fire-manager'];
+    }
+    if (this.fireManager) {
+      this.fireManager.extinguishAllFires();
     }
     
-    requestAnimationFrame(gameLoop);
+    console.log('[fire-from-logs] Simulation Reset.');
   }
 });
 
-//unused. useless
-AFRAME.registerComponent('fire-propagation', {
-  schema: {
-    spreadDelay: { type: 'number', default: 1000 }
-  },
-
-  init: function() {
-    let eventFlag = true;
-    this.el.addEventListener('click', e => {
-      if (!eventFlag) {
-        eventFlag = true;
-      } else {
-        this.burning = true;
-        console.log("this.burning added:", this.burning);
-        this.addHUDButton();
-        this.faceIndex = e.detail.intersection.faceIndex;
-        if (this.faceIndex % 2 !== 0) this.faceIndex--;
-        this.ignite(this.faceIndex);
-        if (this.burning) setTimeout(() => {
-          this.burn();
-        }, this.data.spreadDelay);
-        eventFlag = false;
-      }
-    },{once: true});
-  },
-
-  burn: function() {
-    const width  = this.el.segLenW - 1;
-    const height = this.el.segLenH - 1;
-    const { row: startRow, col: startCol } = this.faceIndexToSquareNumber(this.faceIndex);
-    const dirs = { n: true, s: true, e: true, w: true };
-    this.burnt = Array.from({ length: height },
-      () => Array(width).fill(false)
-    );
-    const maxWaves = Math.max(
-      startRow,             // distance to top edge
-      height - 1 - startRow, // distance to bottom edge
-      startCol,             // distance to left edge
-      width  - 1 - startCol  // distance to right edge
-    );
-    
-    this.wave = 1;
-
-    this.runWave = () => {
-      let currSquare = {row: startRow - this.wave + ( 2 * this.wave) , col: startCol - this.wave};
-      // offsets[i] is the direction fire should move
-      // for side i. side 0 is the top edge, and then CW for others.
-      const NS_offsets = [0,-1,0,1]; 
-      const EW_offsets = [1,0,-1,0];
-
-      if(this.isValidSquare(currSquare, width, height)){
-        this.ignite(
-          this.squareRCtoFaceIndex(currSquare)
-        );
-        this.burnt[currSquare.row][currSquare.col] = true;
-      }
-
-      const numVerticesInSide = 2 * this.wave + 1;
-      for(let side = 0; side < 4 ; side++ ){
-        for( let squareIndex = 0 ; squareIndex < numVerticesInSide - 1; squareIndex++) {
-          currSquare = {row: currSquare.row + NS_offsets[side], col: currSquare.col + EW_offsets[side]};
-          if(this.isValidSquare(currSquare, width, height)) {
-            this.ignite(
-              this.squareRCtoFaceIndex(currSquare)
-            );
-            this.burnt[currSquare.row][currSquare.col] = true;
-          }
-          
-        }
-      }
-
-      this.wave++;
-
-      if (this.burning && this.wave <= maxWaves) {
-        setTimeout(this.runWave, this.data.spreadDelay);
-      }
-    };
-
-    this.runWave();
-  },
-
-  isValidSquare: function(square, width, height) {
-    const r = square.row;
-    const c = square.col;
-    return (
-      r >= 0 &&
-      r < height &&
-      c >= 0 &&
-      c < width &&
-      !this.burnt[r][c]
-    );
-  },  
-
-  faceIndexToSquareNumber: function(startingFaceIndex) {
-    const squareIndex = startingFaceIndex / 2;
-    const row = Math.floor(squareIndex / (this.el.segLenW - 1));
-    const col = squareIndex % (this.el.segLenW - 1);
-    return { row, col };
-  },
-
-  squareRCtoFaceIndex: function(square) {
-    const squaresPerRow = this.el.segLenW - 1;
-    const squareNumber = square.row * squaresPerRow + square.col;
-    return squareNumber * 2;
-  },
-
-  ignite: function(faceIndex, pColor = 'red') {
-    const mesh    = this.el.getObject3D('mesh');
-    const geom    = mesh.geometry;
-    const posAttr = geom.attributes.position;
-    const idxAttr = geom.index;
-
-    const i1   = faceIndex * 3;
-    const tri1 = [
-      idxAttr.getX(i1),
-      idxAttr.getX(i1 + 1),
-      idxAttr.getX(i1 + 2)
-    ];
-    const i2   = (faceIndex + 1) * 3;
-    const tri2 = [
-      idxAttr.getX(i2),
-      idxAttr.getX(i2 + 1),
-      idxAttr.getX(i2 + 2)
-    ];
-    const fourth = tri2.find(v => !tri1.includes(v));
-    const vIndices = [...tri1, fourth];
-
-    const center = vIndices.reduce((vec, vIdx) => {
-      const x = posAttr.array[vIdx * 3];
-      const y = posAttr.array[vIdx * 3 + 1];
-      const z = posAttr.array[vIdx * 3 + 2];
-      return vec.add(new THREE.Vector3(x, -z, y));
-    }, new THREE.Vector3()).divideScalar(4);
-
-    const sphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.15, 32, 16),
-      new THREE.MeshBasicMaterial({ color: pColor })
-    );
-    sphere.position.copy(center);
-    this.el.sceneEl.object3D.add(sphere);
-  },
-  
-  addHUDButton: function() {
-    console.log("Button Added!");
-    const component = this;
-    const btn = document.createElement('button');
-    btn.id = 'pause-resume-btn';
-    btn.innerText = 'Pause';
-    btn.style.position = 'absolute';
-    btn.style.top = '10px';
-    btn.style.right = '10px';
-    btn.style.zIndex = '999';
-    btn.addEventListener('click', function() {
-      if(!component.burning) {
-        setTimeout(component.runWave, component.data.spreadDelay);
-      }
-      component.burning = !component.burning;
-      this.innerText = !component.burning ? 'Resume Fire' : 'Pause Fire';
-    });
-    document.body.appendChild(btn);
-    this.pauseButton = btn;
-  }
-  
-});

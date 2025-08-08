@@ -120,11 +120,12 @@ AFRAME.registerComponent("tree-terrain", {
         }
       }
 
-      // FIX: Add the tree model directly to this component's entity object
+      // adding the tree model directly to this component's entity object
       treesContainer.object3D.add(tree);
       ++treesContainer.treeCounter;
     }
     console.log(`Finished trees!. Total Trees Loaded: ${treesContainer.treeCounter}`);
+    treesContainer.all_trees_loaded = true;
     treesContainer.emit('all-trees-loaded');
   },
 
