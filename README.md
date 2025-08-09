@@ -10,8 +10,6 @@ To run this tool, you must have the following software installed on your system:
 
 -   **Python:** The Python script has been tested with versions **3.12.9** and **3.13.4**. It is recommended to use a Python version within this range. The project was developed using a **conda interpreter**.
 -   **pnpm:** This package manager is required to install the necessary Node.js dependencies. You can install pnpm by following the instructions on the official [pnpm website](https://pnpm.io/installation).
--   **Vite:** Vite is a build tool that provides a fast development server for A-Frame. It will be installed as a dependency, but you should ensure you have a compatible environment.
-
 ---
 
 ### Getting Started
@@ -25,7 +23,7 @@ Place all of your QUIC-Fire output files directly into the root directory of thi
 Navigate to the root directory in your terminal and run the Python script to convert the output data into the correct format for the visualization.
 
 ```bash
-python read_quic_output.py
+python read_quic_output.py <name of your QUIC-Fire output directory>
 ```
 
 This script will read the elevation, tree, and fire spread data, then save it to the appropriate subdirectories for the A-Frame visualization.
