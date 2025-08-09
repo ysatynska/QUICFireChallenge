@@ -1,0 +1,2 @@
+1  ! max number of cpu
+0 ! adaptive window, 0=off, 1=on
