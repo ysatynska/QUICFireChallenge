@@ -3,8 +3,10 @@ import numpy as np
 import argparse
 import re
 import sys
+import os
 from pathlib import Path
 from tqdm import tqdm
+import csv
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Helper: read a QUIC-Fire mburnt*.bin → 1-D float32 NumPy array
@@ -183,6 +185,64 @@ def make_burn_log_from_deltas(
 
     print(f"✅ Finished. Log written to {out_path}")
 
+def convert_treelist_to_csv(treelist_filename: str, output_csv_filename: str):
+    """
+    Convert a treelist from fastfuels output file to a CSV file.
+    
+    Args:
+        treelist_filename (str): Path to the input treelist file
+        output_csv_filename (str): Path to the output CSV file
+    """
+    # Column names taken from here: https://github.com/lanl/Trees
+    column_names = [
+        "ID", #index, needed for Unreal Engine importing CSVs.
+        "TreeID",
+        "X", # meters
+        "Y", # meters
+        "TreeHeight", # meters
+        "HeightToCanopyBase", # meters
+        "CanopyDiameter", # meters
+        "HeightToMaxCanopyDiameter", # meters
+        "CanopyBulkDensity", # kg/m^3
+        "CanopyMoistureContent",
+        "CanopyFuelRadius", # meters
+    ]
+
+    # Check if the treelist file exists
+    treelist_path = treelist_filename
+
+    if not os.path.exists(treelist_path):
+        print(f"Treelist file {treelist_path} does not exist.")
+        return
+
+    with open(treelist_path, 'r') as f:
+        lines = f.readlines()
+    
+    # parse lines to extract tree data, where each line is a tree and 
+    # the data is seperated by whitespace
+    # Note: there is no header in the treelist file, so the first line is a tree
+    tree_data = []
+    index = 0
+    for line in lines:
+        # Split the line into values and convert to appropriate types
+        values = line.strip().split()
+        values.insert(0, str(index))
+        if len(values) == len(column_names):
+            tree_data.append([float(v) if i > 0 else int(v) for i, v in enumerate(values)])
+        else:
+            print(f"Line in treelist file is malformed: {line}")
+        index += 1
+
+    # save the the tree data to a CSV file
+    output_csv_path = output_csv_filename
+
+    with open(output_csv_path, 'w', newline='') as csvfile:
+        writer = csv.writer(csvfile)
+        writer.writerow(column_names)
+        writer.writerows(tree_data)
+
+    print(f"Converted {treelist_filename} to {output_csv_filename}.")
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Main execution block
 # ──────────────────────────────────────────────────────────────────────────────
@@ -191,6 +251,7 @@ if __name__ == "__main__":
     DATA_NAME = "mburnt_integ_quic"
     ELEVATION_BIN_PATH = Path("QF_elevation.bin")
     BURN_LOG_PATH = Path("fire_logs/burn_log.txt")
+    TREELIST_PATH = Path("final_treelist.txt")
     
     # These must match the actual grid size of your binary files.
     # The error message indicates the grid for QF_elevation.bin is not 152x152.
@@ -222,3 +283,5 @@ if __name__ == "__main__":
             print("Please check that the WIDTH and HEIGHT variables match the dimensions of your QF_elevation.bin file.")
     else:
         print(f"Warning: {ELEVATION_BIN_PATH} not found. Skipping.")
+    
+    convert_treelist_to_csv(TREELIST_PATH, "treelist.csv")
