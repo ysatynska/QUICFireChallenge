@@ -1,12 +1,13 @@
 import struct
+import csv
 import numpy as np
 import argparse
 import re
 import sys
-import os
+import zipfile
+import tempfile
 from pathlib import Path
 from tqdm import tqdm
-import csv
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Helper: read a QUIC-Fire mburnt*.bin → 1-D float32 NumPy array
@@ -62,7 +63,6 @@ def unpack_elevation(path: str | Path, nx: int, ny: int) -> dict:
         if trail != lead:
             raise ValueError("Header/trailer mismatch.")
         return data
-
     with Path(path).open("rb") as fh:
         z_min = read_record(fh, 1)[0]
         z_s = read_record(fh, mat_elems).reshape((ny + 2, nx + 2))
@@ -73,9 +73,13 @@ def unpack_elevation(path: str | Path, nx: int, ny: int) -> dict:
     z_true = z_s + z_min
     
     # Save the elevation data to CSV files
-    write_csv_elevation(z_true, path.with_name("QF_elevation_true.csv"))
-    write_csv_elevation(dzdx, path.with_name("QF_elevation_dzdx.csv"))
-    write_csv_elevation(dzdy, path.with_name("QF_elevation_dzdy.csv"))
+    out_dir = Path("public/data/terrain")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    filename = "dem.csv"
+    output_path = out_dir / filename
+    # true elevation to the requested path/name
+    write_csv_elevation(z_true, output_path)
+    print(f"{filename} written to {output_path}")
     
     return {
         "z_min": z_min,
@@ -87,7 +91,7 @@ def unpack_elevation(path: str | Path, nx: int, ny: int) -> dict:
 # ──────────────────────────────────────────────────────────────────────────────
 # Main routine to generate deltas and process burns
 # ──────────────────────────────────────────────────────────────────────────────
-def generate_deltas_in_memory(data_name: str, pct_of_full_snapshot: float = 0.01) -> dict:
+def generate_deltas_in_memory(data_path: Path, pct_of_full_snapshot: float = 0.01) -> dict:
     """
     Generates deltas from QUIC-Fire data and returns them as a dictionary.
     No CSV files are saved to disk.
@@ -97,22 +101,21 @@ def generate_deltas_in_memory(data_name: str, pct_of_full_snapshot: float = 0.01
     if n_timesteps == 0:
         print("No timesteps provided.")
         return {}
-
-    print(f"Generating deltas for '{data_name}' ({n_timesteps} timesteps)…")
+    print(f"Generating deltas for '{data_path.name}' ({n_timesteps} timesteps)…")
     interval = max(1, int(n_timesteps * pct_of_full_snapshot))
     
     delta_data = {}
     
     # Initial full snapshot
     ts0 = timesteps[0]
-    prev_data = unpack_mburnt_1d(f"{data_name}/mburnt_integ-{ts0:05d}.bin")
+    prev_data = unpack_mburnt_1d(data_path / f"mburnt_integ-{ts0:05d}.bin")
     
     prev_snapshot_idx = 0
     
     # Iterate over the rest
     for i in tqdm(range(1, n_timesteps), desc="timesteps"):
         cur_ts = timesteps[i]
-        cur_data = unpack_mburnt_1d(f"{data_name}/mburnt_integ-{cur_ts:05d}.bin")
+        cur_data = unpack_mburnt_1d(data_path / f"mburnt_integ-{cur_ts:05d}.bin")
         
         if i % interval == 0:
             # New full snapshot, reset previous data
@@ -128,7 +131,7 @@ def generate_deltas_in_memory(data_name: str, pct_of_full_snapshot: float = 0.01
             
             prev_data = cur_data
             
-    print("✅ Finished delta generation.")
+    print("Finished delta generation.")
     return delta_data
 
 def idx_to_xy(idx: int, width: int, height: int):
@@ -154,7 +157,6 @@ def make_burn_log_from_deltas(
     size = width * height
     grid = np.zeros(size, dtype=np.float32)
     ever_burnt = np.zeros(size, dtype=bool)
-
     out_path.parent.mkdir(parents=True, exist_ok=True)
     
     with out_path.open("w", encoding="utf-8") as out_f:
@@ -182,106 +184,205 @@ def make_burn_log_from_deltas(
                     for x, y in [idx_to_xy(pos + 1, width, height)]
                 )
                 out_f.write(f"{ts}  {coords}\n")
+    print(f"fire_logs written to {out_path}")
 
-    print(f"✅ Finished. Log written to {out_path}")
-
-def convert_treelist_to_csv(treelist_filename: str, output_csv_filename: str):
+def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Path):
     """
-    Convert a treelist from fastfuels output file to a CSV file.
-    
+    Converts a treelist from a fastfuels output file to a CSV file.
+
     Args:
-        treelist_filename (str): Path to the input treelist file
-        output_csv_filename (str): Path to the output CSV file
+        treelist_path (str | Path): Path to the input treelist file.
+        output_csv_path (str | Path): Path for the output CSV file.
     """
-    # Column names taken from here: https://github.com/lanl/Trees
+    treelist_path = Path(treelist_path)
+    output_csv_path = Path(output_csv_path)
+    
+    # Column names include a zero-based "ID" for Unreal Engine compatibility
     column_names = [
-        "ID", #index, needed for Unreal Engine importing CSVs.
+        "ID",
         "TreeID",
-        "X", # meters
-        "Y", # meters
-        "TreeHeight", # meters
-        "HeightToCanopyBase", # meters
-        "CanopyDiameter", # meters
-        "HeightToMaxCanopyDiameter", # meters
-        "CanopyBulkDensity", # kg/m^3
+        "X",
+        "Y",
+        "TreeHeight",
+        "HeightToCanopyBase",
+        "CanopyDiameter",
+        "HeightToMaxCanopyDiameter",
+        "CanopyBulkDensity",
         "CanopyMoistureContent",
-        "CanopyFuelRadius", # meters
+        "CanopyFuelRadius",
     ]
 
-    # Check if the treelist file exists
-    treelist_path = treelist_filename
-
-    if not os.path.exists(treelist_path):
-        print(f"Treelist file {treelist_path} does not exist.")
+    if not treelist_path.exists():
+        print(f"Error: Treelist file not found at '{treelist_path}'")
         return
 
     with open(treelist_path, 'r') as f:
         lines = f.readlines()
     
-    # parse lines to extract tree data, where each line is a tree and 
-    # the data is seperated by whitespace
-    # Note: there is no header in the treelist file, so the first line is a tree
     tree_data = []
-    index = 0
-    for line in lines:
-        # Split the line into values and convert to appropriate types
+    for index, line in enumerate(lines):
         values = line.strip().split()
+        if not values:  # Skip empty lines
+            continue
+            
+        # Insert the zero-based index for the "ID" column
         values.insert(0, str(index))
+        
         if len(values) == len(column_names):
-            tree_data.append([float(v) if i > 0 else int(v) for i, v in enumerate(values)])
+            # Convert ID to int, and all other values to float
+            processed_row = [int(values[0])] + [float(v) for v in values[1:]]
+            tree_data.append(processed_row)
         else:
-            print(f"Line in treelist file is malformed: {line}")
-        index += 1
+            print(f"Warning: Malformed line in treelist file skipped: {line.strip()}")
 
-    # save the the tree data to a CSV file
-    output_csv_path = output_csv_filename
+    # Ensure the output directory exists
+    output_csv_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(output_csv_path, 'w', newline='') as csvfile:
         writer = csv.writer(csvfile)
         writer.writerow(column_names)
         writer.writerows(tree_data)
 
-    print(f"Converted {treelist_filename} to {output_csv_filename}.")
+    print(f"  Converted {len(tree_data)} trees from '{treelist_path.name}' to '{output_csv_path}'")
+
+
+def parse_simparams(path: Path) -> dict:
+    """
+    Parses a QUIC input parameter file to extract key-value pairs.
+
+    It looks for lines where a value is followed by a comment (e.g., '322 ! nx - ...')
+    and extracts the value based on the key found in the comment.
+
+    Args:
+        path (Path): The path to the 'QU_simparams.inp' file.
+
+    Returns:
+        dict: A dictionary of the found parameters, with values as integers.
+              Returns an empty dictionary if the file is not found.
+    """
+    params = {}
+    if not path.exists():
+        return params
+
+    # Define the keys we want to find in the comment part of the lines
+    param_keys = ["nx", "ny"]
+
+    with path.open('r', encoding='utf-8') as f:
+        for line in f:
+            # Skip empty lines or lines that are only comments
+            if not line.strip() or line.strip().startswith('!'):
+                continue
+            
+            # Check if the line contains a parameter we are looking for
+            for key in param_keys:
+                # Look for 'nx -', 'ny -', etc., in a case-insensitive way
+                if f" {key} " in f" {line.lower()} ":
+                    try:
+                        # The value is the first part of the line before the '!'
+                        value_str = line.split('!')[0].strip()
+                        params[key] = int(value_str)
+                        break # Found a key on this line, move to the next line
+                    except (ValueError, IndexError):
+                        print(f"Warning: Could not parse value for key '{key}' from line: {line.strip()}")
+    return params
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Main execution block
 # ──────────────────────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    # --- Configuration ---
-    DATA_NAME = "mburnt_integ_quic"
-    ELEVATION_BIN_PATH = Path("QF_elevation.bin")
-    BURN_LOG_PATH = Path("fire_logs/burn_log.txt")
-    TREELIST_PATH = Path("final_treelist.txt")
+def main(args):
+    """Main execution function."""
+    # --- Configuration from command-line argument ---
+    qf_output_dir = Path(args.qf_output_dir)
+    output_subdir = qf_output_dir / "Output"
+
+    # --- Path Definitions ---
+    simparams_path = qf_output_dir / "QU_simparams.inp"
+    zip_path = output_subdir / "mburnt_integ.zip"
+    elevation_bin_path = output_subdir / "QF_elevation.bin"
+    treelist_input_path = qf_output_dir / "final_treelist.txt"
+    burn_log_path = Path("public/data/fire/fire_logs.txt")
+    treelist_output_path = Path("public/data/trees/treelist.csv")
     
-    # These must match the actual grid size of your binary files.
-    # The error message indicates the grid for QF_elevation.bin is not 152x152.
-    # The record size of 447120 bytes corresponds to 111780 elements.
-    # This means (WIDTH+2) * (HEIGHT+2) = 111780.
-    WIDTH = 322
-    HEIGHT = 343
+    # --- Dynamically Read Model Parameters ---
+    print(f"Reading simulation parameters from '{simparams_path.name}'...")
+    sim_params = parse_simparams(simparams_path)
+    if not sim_params or 'nx' not in sim_params or 'ny' not in sim_params:
+        print(f"Error: Could not read 'nx' and 'ny' from '{simparams_path}'.")
+        print("Please ensure the file exists and contains the required parameters.")
+        sys.exit(1)
+
+    # Set WIDTH and HEIGHT from the parsed parameters
+    WIDTH = sim_params['nx']
+    HEIGHT = sim_params['ny']
+    print(f"  Grid dimensions set: WIDTH (nx) = {WIDTH}, HEIGHT (ny) = {HEIGHT}")
+
+    # --- Other Simulation Parameters ---
     THRESHOLD = 1.0
     PCT_FULL_SNAPSHOT = 0.1
+
+    # --- Validate Inputs ---
+    if not qf_output_dir.is_dir():
+        print(f"Error: Provided path '{qf_output_dir}' is not a valid directory.")
+        sys.exit(1)
     
-    # --- Step 1: Process burn data and generate deltas in memory ---
-    delta_data = generate_deltas_in_memory(DATA_NAME, pct_of_full_snapshot=PCT_FULL_SNAPSHOT)
-    
-    # --- Step 2: Create burn log from in-memory deltas ---
-    make_burn_log_from_deltas(delta_data, WIDTH, HEIGHT, THRESHOLD, BURN_LOG_PATH)
-    
-    # --- Step 3: Process elevation data and save as CSVs ---
-    print("\nProcessing elevation data...")
-    if ELEVATION_BIN_PATH.exists():
-        try:
-            elevation_data = unpack_elevation(ELEVATION_BIN_PATH, WIDTH, HEIGHT)
-            print(f"z_min = {elevation_data['z_min']:.3f} m")
-            print("✅ Elevation data processed and saved to CSVs.")
-        except FileNotFoundError:
-            print(f"Warning: {ELEVATION_BIN_PATH} not found. Skipping.")
-        except ValueError as e:
-            # Catch the specific error and provide a more helpful message
-            print(f"❌ Error processing elevation data: {e}")
-            print("Please check that the WIDTH and HEIGHT variables match the dimensions of your QF_elevation.bin file.")
+    # --- Step 1 & 2: Process Burn Data (from zip) ---
+    if not zip_path.exists():
+        print(f"\nWarning: '{zip_path}' not found. Skipping burn log generation.")
     else:
-        print(f"Warning: {ELEVATION_BIN_PATH} not found. Skipping.")
+        print(f"\nProcessing burn data...")
+        # (The rest of the burn processing logic remains the same)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            print(f"Unzipping '{zip_path}'...")
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(temp_path)
+            
+            mburnt_data_path = temp_path
+            if not any(mburnt_data_path.glob("mburnt_integ-*.bin")):
+                subdirs = [d for d in temp_path.iterdir() if d.is_dir()]
+                if len(subdirs) == 1:
+                    print(f"Info: Data not in archive root, checking inside subdirectory '{subdirs[0].name}'.")
+                    mburnt_data_path = subdirs[0]
+                else:
+                    print("Error: After unzipping, no 'mburnt_integ-*.bin' files found.")
+                    sys.exit(1)
+
+            delta_data = generate_deltas_in_memory(mburnt_data_path, pct_of_full_snapshot=PCT_FULL_SNAPSHOT)
+            make_burn_log_from_deltas(delta_data, WIDTH, HEIGHT, THRESHOLD, burn_log_path)
     
-    convert_treelist_to_csv(TREELIST_PATH, "treelist.csv")
+    # --- Step 3: Process Elevation Data ---
+    print("\nProcessing elevation data...")
+    if elevation_bin_path.exists():
+        try:
+            unpack_elevation(elevation_bin_path, WIDTH, HEIGHT)
+        except ValueError as e:
+            print(f"Error processing elevation data: {e}")
+    else:
+        print(f"Warning: {elevation_bin_path} not found. Skipping elevation processing.")
+
+    # --- Step 4: Convert Treelist to CSV ---
+    print("\nProcessing treelist...")
+    convert_treelist_to_csv(treelist_input_path, treelist_output_path)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Process QUIC-Fire mburnt and elevation binary data.",
+        formatter_class=argparse.RawTextHelpFormatter
+    )
+    parser.add_argument(
+        "qf_output_dir",
+        help="Path to the QUIC-Fire output directory.\n"
+             "This script expects the following structure:\n"
+             "  <qf_output_dir>/\n"
+             "  └── Output/\n"
+             "      ├── mburnt_integ.zip\n"
+             "      └── QF_elevation.bin"
+    )
+    
+    # If no arguments are provided, print help and exit
+    if len(sys.argv) == 1:
+        parser.print_help(sys.stderr)
+        sys.exit(1)
+        
+    args = parser.parse_args()
+    main(args)
