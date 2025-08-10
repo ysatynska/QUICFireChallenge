@@ -1,21 +1,19 @@
 {
-  "name": "aframepractice",
+  "name": "quic-fire-challenge",
   "version": "1.0.0",
   "main": "public/index.html",
   "scripts": {
-    "format": "prettier --write .",
-    "dev": "five-server public"
+    "dev": "vite",
+    "start": "python3 starter.py"
   },
   "author": "Liz Satynska & Moazzam Maan",
   "license": "ISC",
-  "description": "A-Frame Practice for USDA Forest Service Internship",
+  "description": "idek dawg",
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.0.0",
-    "@ekolabs/aframe-spritesheet-component": "^1.2.0",
-    "aframe": "^1.7.1",
-    "aframe-look-at-component": "^1.0.0",
-    "cannon": "github:schteppe/cannon.js",
-    "three": "^0.179.1"
+    "aframe": "^1.5.0",
+    "python": "^0.0.4",
+    "three": "^0.160.0"
   },
   "devDependencies": {
     "vite": "^6.3.5"

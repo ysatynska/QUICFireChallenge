@@ -1,4 +1,4 @@
-# 🔥 QUIC-Fire Visualization Tool
+# QUIC-Fire Visualization Tool
 
 This tool visualizes fire spread data from QUIC-Fire outputs using A-Frame, a web framework for building virtual reality experiences. The process involves a Python script to preprocess data and a web server to render the visualization.
 
@@ -14,32 +14,44 @@ To run this tool, you must have the following software installed on your system:
 
 ### Getting Started
 
-#### Step 1: Add QUIC-Fire Output Files
+This guide will walk you through setting up and running the QUIC-Fire visualization.
 
-Place all of your QUIC-Fire output files directly into the root directory of this repository.
+---
 
-#### Step 2: Process the Data
+### Step 1: Install Dependencies
 
-Navigate to the root directory in your terminal and run the Python script to convert the output data into the correct format for the visualization.
+First, install the required project packages. Navigate to the root directory of this repository in your terminal and run the following command:
 
-```bash
-python read_quic_output.py <name of your QUIC-Fire output directory>
 ```
-
-This script will read the elevation, tree, and fire spread data, then save it to the appropriate subdirectories for the A-Frame visualization.
-
-#### Step 3: Install Dependencies
-After the data has been processed, install the project's web dependencies.
-
-```bash
 pnpm i
 ```
-This command will install the required node_modules.
+This command installs all the necessary dependencies listed in the package.json file, placing them into a node_modules directory.
 
-#### Step 4: Run the Visualization
-Once the dependencies are installed, you can start the development server to view the visualization.
+### Step 2: Run the Program
 
-```bash
-pnpm vite
+Once the dependencies are installed, you can process your QUIC-Fire data and launch the visualization with a single command.
+
 ```
-This will launch a local server, and a URL will be provided in your terminal. Open this URL in your web browser to see the fire spread visualization.
+pnpm start <relative path to your QUIC-Fire output directory>
+```
+For example, if your output files are in a directory named QFOutput, which is stored inside the repo, you would run:
+
+```
+pnpm start QFOutput
+```
+This command will:
+
+* Read your QUIC-Fire output files.
+* Process and convert them into the format required for the A-Frame visualization.
+* Start a local development server.
+
+A URL (e.g., http://localhost:5173) will appear in your terminal. Open this link in your web browser to view the visualization.
+
+### Required QUIC-Fire Files
+
+For the processing script to work correctly, the QUIC-Fire output directory you provide must contain the necessary data files for elevation, fuel, and fire spread. These are:
+
+* Output/QF_elevation.bin
+* Output/mburnt_integ.zip
+* QU_simparams.inp
+* final_treelist.txt

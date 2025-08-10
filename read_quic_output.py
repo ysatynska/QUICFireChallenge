@@ -300,7 +300,7 @@ def main(args):
     zip_path = output_subdir / "mburnt_integ.zip"
     elevation_bin_path = output_subdir / "QF_elevation.bin"
     treelist_input_path = qf_output_dir / "final_treelist.txt"
-    burn_log_path = Path("public/data/fire/fire_logs.txt")
+    burn_log_path = Path("public/data/fire/fire_logs")
     treelist_output_path = Path("public/data/trees/treelist.csv")
     
     # --- Dynamically Read Model Parameters ---
@@ -341,7 +341,6 @@ def main(args):
             if not any(mburnt_data_path.glob("mburnt_integ-*.bin")):
                 subdirs = [d for d in temp_path.iterdir() if d.is_dir()]
                 if len(subdirs) == 1:
-                    print(f"Info: Data not in archive root, checking inside subdirectory '{subdirs[0].name}'.")
                     mburnt_data_path = subdirs[0]
                 else:
                     print("Error: After unzipping, no 'mburnt_integ-*.bin' files found.")

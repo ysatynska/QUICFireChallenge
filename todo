@@ -1,3 +1,9 @@
 >> Improve tree_stages timers. timers are buggy right now. supposed to be 5 seconds irl time but changing speed midway fucks it up
 
 >> do something about speed on navmesh? navmesh speed change = not possible
+
+>> end of fire needs to pause it
+
+>> read the resolution from simparam
+
+>> swcorner
