@@ -280,7 +280,6 @@ _initThreeJSResources: function() {
     if (burnable.type === 'tree') {
       // --- TREE FIRE: create crossed quads using animated material ---
       const tree = burnable.sourceObject;
-      console.log(tree);
       const h = tree.height * 1.5;
       const cd = tree.crownDiameter * 2;
       const firePosY = pos[1] + (h / 2) - 0.15 * h;
@@ -552,7 +551,7 @@ setupReplay () {
       if (this.simulationTime > this.END_TIME) {
         if (this.isPlaying) {
             console.log('[fire-from-logs] Replay finished.');
-            this.isPlaying = false;
+            document.getElementById('pause-resume-button').click(); //pauses the simulation
         }
         return;
       }
