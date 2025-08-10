@@ -10,22 +10,16 @@ importers:
     dependencies:
       '@dgreenheck/ez-tree':
         specifier: ^1.0.0
-        version: 1.0.0(three@0.179.1)
-      '@ekolabs/aframe-spritesheet-component':
-        specifier: ^1.2.0
-        version: 1.2.0
+        version: 1.0.0(three@0.160.1)
       aframe:
-        specifier: ^1.7.1
+        specifier: ^1.5.0
         version: 1.7.1
-      aframe-look-at-component:
-        specifier: ^1.0.0
-        version: 1.0.0
-      cannon:
-        specifier: github:schteppe/cannon.js
-        version: https://codeload.github.com/schteppe/cannon.js/tar.gz/569730f94a1d9da47967a24fad0323ef7d5b4119
+      python:
+        specifier: ^0.0.4
+        version: 0.0.4
       three:
-        specifier: ^0.179.1
-        version: 0.179.1
+        specifier: ^0.160.0
+        version: 0.160.1
     devDependencies:
       vite:
         specifier: ^6.3.5
@@ -37,9 +31,6 @@ packages:
     resolution: {integrity: sha512-5ZOsqiXUdEbPgAxPp8sjWYqtVSGaK9nuN8/H1A/ert3yA5HzPWOFtXT1+VqdJB42bCX0zYbi+N1F4ibg+GXGtg==}
     peerDependencies:
       three: '>=0.167'
-
-  '@ekolabs/aframe-spritesheet-component@1.2.0':
-    resolution: {integrity: sha512-NcKOiudUN6tgW2rBlmWlHU/m+NM6Zntgwn+oLsxlW+MHv97uH2m9nCekmiMZoNYj978MAI2WLg1f//eWY4n/bg==}
 
   '@esbuild/aix-ppc64@0.25.4':
     resolution: {integrity: sha512-1VCICWypeQKhVbE9oW/sJaAmjLxhVqacdkvPLEjwlttjfwENRSClS8EjBz0KzRyFSCPDIkuXW34Je/vk7zdB7Q==}
@@ -311,9 +302,6 @@ packages:
   '@types/responselike@1.0.3':
     resolution: {integrity: sha512-H/+L+UkTV33uf49PH5pCAUBVPNj2nDBXTN+qS1dOwyyg24l3CcicicCA7ca+HMvJBZcFgl5r8e+RR6elsb4Lyw==}
 
-  aframe-look-at-component@1.0.0:
-    resolution: {integrity: sha512-urbsU4qaKg3drIShNDIrNQyuVh+yiFCbP50FMig7uDbVOlMZU3Tcj4oWbjxx3neD07Rn8atjpwBeqc6lceKGTw==}
-
   aframe@1.7.1:
     resolution: {integrity: sha512-dcc7PWI5z8pyJ0s2W0mUd8d83339frgMXhUvWr1yxkdgg6zSExkuQwsSJjiNn7XWKMUUqKYDvV/WzQQRA+OBXA==}
     engines: {node: '>= 4.6.0', npm: '>= 2.15.9'}
@@ -341,10 +329,6 @@ packages:
   cacheable-request@6.1.0:
     resolution: {integrity: sha512-Oj3cAGPCqOZX7Rz64Uny2GYAZNliQSqfbePrgAQ1wKAihYmCUnraBtJtKcGR4xz7wF+LoJC+ssFZvv5BgF9Igg==}
     engines: {node: '>=8'}
-
-  cannon@https://codeload.github.com/schteppe/cannon.js/tar.gz/569730f94a1d9da47967a24fad0323ef7d5b4119:
-    resolution: {tarball: https://codeload.github.com/schteppe/cannon.js/tar.gz/569730f94a1d9da47967a24fad0323ef7d5b4119}
-    version: 0.6.2
 
   centra@2.7.0:
     resolution: {integrity: sha512-PbFMgMSrmgx6uxCdm57RUos9Tc3fclMvhLSATYN39XsDV29B89zZ3KA89jmY0vwSGazyU+uerqwa6t+KaodPcg==}
@@ -548,6 +532,10 @@ packages:
   pump@3.0.2:
     resolution: {integrity: sha512-tUPXtzlGM8FE3P0ZL6DVs/3P58k9nk8/jZeQCurTJylQA8qFYzHFfhBJkuqyE0FifOsQ0uKWekiZ5g8wtr28cw==}
 
+  python@0.0.4:
+    resolution: {integrity: sha512-7avKA/6XxrwcGSDes8xGn7FHAUdAUQXKHtpjDulyv5/nm7TcPblmPRvXjjwx5knWHqeRiipqH/TZR2HhmJ4CGQ==}
+    engines: {node: '>= 0.4.1'}
+
   quad-indices@2.0.1:
     resolution: {integrity: sha512-6jtmCsEbGAh5npThXrBaubbTjPcF0rMbn57XCJVI7LkW8PUT56V+uIrRCCWCn85PSgJC9v8Pm5tnJDwmOBewvA==}
 
@@ -576,8 +564,8 @@ packages:
     resolution: {tarball: https://codeload.github.com/dmarcos/three-bmfont-text/tar.gz/eed4878795be9b3e38cf6aec6b903f56acd1f695}
     version: 3.0.0
 
-  three@0.179.1:
-    resolution: {integrity: sha512-5y/elSIQbrvKOISxpwXCR4sQqHtGiOI+MKLc3SsBdDXA2hz3Mdp3X59aUp8DyybMa34aeBwbFTpdoLJaUDEWSw==}
+  three@0.160.1:
+    resolution: {integrity: sha512-Bgl2wPJypDOZ1stAxwfWAcJ0WQf7QzlptsxkjYiURPz+n5k4RBDLsq+6f9Y75TYxn6aHLcWz+JNmwTOXWrQTBQ==}
 
   tinyglobby@0.2.13:
     resolution: {integrity: sha512-mEwzpUgrLySlveBwEVDMKk5B57bhLPYovRfPAXD5gA/98Opn0rCDj3GtLwFvCvH5RK9uPCExUROW5NjDwvqkxw==}
@@ -663,14 +651,10 @@ packages:
 
 snapshots:
 
-  '@dgreenheck/ez-tree@1.0.0(three@0.179.1)':
+  '@dgreenheck/ez-tree@1.0.0(three@0.160.1)':
     dependencies:
-      three: 0.179.1
+      three: 0.160.1
       tweakpane: 4.0.5
-
-  '@ekolabs/aframe-spritesheet-component@1.2.0':
-    dependencies:
-      global: 4.4.0
 
   '@esbuild/aix-ppc64@0.25.4':
     optional: true
@@ -827,8 +811,6 @@ snapshots:
     dependencies:
       '@types/node': 22.15.9
 
-  aframe-look-at-component@1.0.0: {}
-
   aframe@1.7.1:
     dependencies:
       buffer: 6.0.3
@@ -865,8 +847,6 @@ snapshots:
       lowercase-keys: 2.0.0
       normalize-url: 4.5.1
       responselike: 1.0.2
-
-  cannon@https://codeload.github.com/schteppe/cannon.js/tar.gz/569730f94a1d9da47967a24fad0323ef7d5b4119: {}
 
   centra@2.7.0(debug@4.4.0):
     dependencies:
@@ -1084,6 +1064,8 @@ snapshots:
       end-of-stream: 1.4.4
       once: 1.4.0
 
+  python@0.0.4: {}
+
   quad-indices@2.0.1:
     dependencies:
       an-array: 1.0.0
@@ -1135,7 +1117,7 @@ snapshots:
       nice-color-palettes: 3.0.0
       quad-indices: 2.0.1
 
-  three@0.179.1: {}
+  three@0.160.1: {}
 
   tinyglobby@0.2.13:
     dependencies:

@@ -1,5 +1,3 @@
-# starter.py
-#!/usr/bin/env python3
 import sys
 import os
 import json
@@ -37,25 +35,106 @@ def collect_path_sig(path: Path):
 
 def quic_inputs(folder: str):
     base = Path(folder)
-    files = [
-        base / "Output" / "QF_elevation.bin",
-        base / "Output" / "mburnt_integ.zip",
-        base / "QU_simparams.inp",
-        base / "final_treelist.txt",
-    ]
+    output_dir = base / "Output"
     sigs = {}
-    for f in files:
+    CONFIG_FILE = Path(".run_config.json")
+    run_config = {}
+
+    # --- 1. Handle files with static, predictable names ---
+    static_files = [
+        output_dir / "QF_elevation.bin",
+        base / "QU_simparams.inp",
+    ]
+    for f in static_files:
         if not f.exists():
-            raise FileNotFoundError(str(f))
+            raise FileNotFoundError(f"Missing required input file: {f}")
         sigs[str(f)] = file_sig(f)
+
+# --- 2. Dynamically find the treelist file ---
+    # Search for any file in the base folder containing "treelist".
+    treelist_files = list(base.glob("*treelist*"))
+    
+    # This variable will hold the final chosen path.
+    treelist_path = None
+
+    if len(treelist_files) == 1:
+        # Case 1: Exactly one file found. Perfect.
+        treelist_path = treelist_files[0]
+
+    elif len(treelist_files) == 0:
+        # Case 2: No files found. This is an error.
+        raise FileNotFoundError(f"Required treelist file not found in {base}")
+        
+    else:
+        # Case 3: Multiple files found. We need to handle this.
+        if len(treelist_files) > 5:
+            # If there are too many files, it's better to stop.
+            raise ValueError(f"Ambiguous input: Found {len(treelist_files)} treelist files in {base}. Please clean up the directory or be more specific.")
+        
+        # If there's a manageable number, prompt the user to choose.
+        print("\nAmbiguous input: Found multiple treelist files.")
+        for i, file_path in enumerate(treelist_files, 1):
+            print(f"  {i}: {file_path.name}")
+
+        # Loop until the user provides a valid choice.
+        while True:
+            try:
+                choice = input("Please select the file to use (e.g., 1): ")
+                selection_index = int(choice) - 1
+                if 0 <= selection_index < len(treelist_files):
+                    treelist_path = treelist_files[selection_index]
+                    break  # Exit the loop on valid selection.
+                else:
+                    print("Invalid number. Please try again.")
+            except ValueError:
+                print("Invalid input. Please enter a number.")
+    
+    if treelist_path:
+        print(f"Using treelist: {treelist_path.name}")
+        # Add the single choice to our config dictionary
+        run_config["treelist_path"] = str(treelist_path)
+        
+        # Add its signature for the manifest
+        sigs[str(treelist_path)] = file_sig(treelist_path)
+    else:
+        raise RuntimeError("Could not determine a valid treelist path.")
+    
+    # Write the dictionary containing only the treelist path to the JSON file
+    with CONFIG_FILE.open("w", encoding="utf-8") as f:
+        json.dump(run_config, f, indent=4)
+
+    # After a valid path has been determined, add its signature.
+    if treelist_path:
+        sigs[str(treelist_path)] = file_sig(treelist_path)
+    else:
+        # This case should not be reached if logic is correct, but it's safe to have.
+        raise RuntimeError("Could not determine a valid treelist path.")
+
+    # --- 3. Dynamically find the burn data (raw .bin files or .zip) ---
+    # Priority 1: Look for individual .bin files.
+    burn_bin_files = list(output_dir.glob("mburnt_integ-*.bin"))
+
+    if burn_bin_files:
+        # If we found any .bin files, add a signature for each one.
+        for f in burn_bin_files:
+            sigs[str(f)] = file_sig(f)
+    else:
+        # Priority 2: If no .bin files, look for the zip archive.
+        burn_zip_file = output_dir / "mburnt_integ.zip"
+        if burn_zip_file.exists():
+            sigs[str(burn_zip_file)] = file_sig(burn_zip_file)
+        else:
+            # If neither is found, it's an error.
+            raise FileNotFoundError(f"Required burn data not found in {output_dir}. Expecting either 'mburnt_integ-*.bin' files or 'mburnt_integ.zip'.")
+
     return sigs
 
-def quic_outputs(folder: str):
-    out_base = Path("public") / "data" / folder
-    items = [
-        out_base / "dem.csv",
-        out_base / "treelist.csv",
-        out_base / "fire_logs",
+def quic_outputs():
+    out_base = Path("public") / "data" 
+    items = [ 
+        out_base / "terrain" / "dem.csv",
+        out_base / "trees" / "treelist.csv",
+        out_base / "fire" / "fire_logs",
     ]
     sigs = {}
     for item in items:
@@ -94,7 +173,7 @@ def main():
         print(f"missing required input: {e}")
         sys.exit(1)
 
-    outputs_sig_pre = quic_outputs(folder)
+    outputs_sig_pre = quic_outputs()
 
     pre_sig = {
         "inputs": inputs_sig,
@@ -119,7 +198,7 @@ def main():
     else: print(f"inputs unchanged. skipping preprocessing...")
 
     # write manifest after python (or skip)
-    outputs_sig_post = quic_outputs(folder)
+    outputs_sig_post = quic_outputs()
     final_sig = {
         "inputs": inputs_sig,
         "outputs": outputs_sig_post,

@@ -1,0 +1,284 @@
+{
+  "../Downloads/Dolan_defaultTrees": {
+    "inputs": {
+      "../Downloads/Dolan_defaultTrees/Output/QF_elevation.bin": {
+        "mtimeMs": 1749235978000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/QF_elevation.bin",
+        "size": 284628
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00000.bin": {
+        "mtimeMs": 1749235977000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00000.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00030.bin": {
+        "mtimeMs": 1749236042000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00030.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00060.bin": {
+        "mtimeMs": 1749236070000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00060.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00090.bin": {
+        "mtimeMs": 1749236099000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00090.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00120.bin": {
+        "mtimeMs": 1749236130000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00120.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00150.bin": {
+        "mtimeMs": 1749236155000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00150.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00180.bin": {
+        "mtimeMs": 1749236180000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00180.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00210.bin": {
+        "mtimeMs": 1749236205000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00210.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00240.bin": {
+        "mtimeMs": 1749236227000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00240.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00270.bin": {
+        "mtimeMs": 1749236250000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00270.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00300.bin": {
+        "mtimeMs": 1749236272000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00300.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00330.bin": {
+        "mtimeMs": 1749236295000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00330.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00360.bin": {
+        "mtimeMs": 1749236318000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00360.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00390.bin": {
+        "mtimeMs": 1749236345000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00390.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00420.bin": {
+        "mtimeMs": 1749236370000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00420.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00450.bin": {
+        "mtimeMs": 1749236395000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00450.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00480.bin": {
+        "mtimeMs": 1749236419000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00480.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00510.bin": {
+        "mtimeMs": 1749236444000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00510.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00540.bin": {
+        "mtimeMs": 1749236469000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00540.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00570.bin": {
+        "mtimeMs": 1749236493000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00570.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00600.bin": {
+        "mtimeMs": 1749236517000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00600.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00630.bin": {
+        "mtimeMs": 1749236541000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00630.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00660.bin": {
+        "mtimeMs": 1749236564000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00660.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00690.bin": {
+        "mtimeMs": 1749236588000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00690.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00720.bin": {
+        "mtimeMs": 1749236610000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00720.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00750.bin": {
+        "mtimeMs": 1749236633000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00750.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00780.bin": {
+        "mtimeMs": 1749236656000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00780.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00810.bin": {
+        "mtimeMs": 1749236679000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00810.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00840.bin": {
+        "mtimeMs": 1749236702000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00840.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00870.bin": {
+        "mtimeMs": 1749236724000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00870.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00900.bin": {
+        "mtimeMs": 1749236747000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00900.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00930.bin": {
+        "mtimeMs": 1749236769000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00930.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00960.bin": {
+        "mtimeMs": 1749236792000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00960.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00990.bin": {
+        "mtimeMs": 1749236814000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-00990.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01020.bin": {
+        "mtimeMs": 1749236837000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01020.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01050.bin": {
+        "mtimeMs": 1749236859000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01050.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01080.bin": {
+        "mtimeMs": 1749236881000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01080.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01110.bin": {
+        "mtimeMs": 1749236903000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01110.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01140.bin": {
+        "mtimeMs": 1749236925000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01140.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01170.bin": {
+        "mtimeMs": 1749236947000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01170.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01200.bin": {
+        "mtimeMs": 1749236969000,
+        "path": "../Downloads/Dolan_defaultTrees/Output/mburnt_integ-01200.bin",
+        "size": 92424
+      },
+      "../Downloads/Dolan_defaultTrees/QU_simparams.inp": {
+        "mtimeMs": 1749235975000,
+        "path": "../Downloads/Dolan_defaultTrees/QU_simparams.inp",
+        "size": 1663
+      },
+      "../Downloads/Dolan_defaultTrees/treelist.csv": {
+        "mtimeMs": 1749235685000,
+        "path": "../Downloads/Dolan_defaultTrees/treelist.csv",
+        "size": 1026138
+      }
+    },
+    "outputs": {
+      "public/data/fire/fire_logs": {
+        "mtimeMs": 1754841408350,
+        "path": "public/data/fire/fire_logs",
+        "size": 87379
+      },
+      "public/data/terrain/dem.csv": {
+        "mtimeMs": 1754841408358,
+        "path": "public/data/terrain/dem.csv",
+        "size": 189736
+      },
+      "public/data/trees/treelist.csv": {
+        "mtimeMs": 1754841408366,
+        "path": "public/data/trees/treelist.csv",
+        "size": 143
+      }
+    }
+  },
+  "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels": {
+    "inputs": {
+      "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/Output/QF_elevation.bin": {
+        "mtimeMs": 1749226588000,
+        "path": "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/Output/QF_elevation.bin",
+        "size": 1341396
+      },
+      "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/Output/mburnt_integ.zip": {
+        "mtimeMs": 1749226482000,
+        "path": "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/Output/mburnt_integ.zip",
+        "size": 825127368
+      },
+      "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/QU_simparams.inp": {
+        "mtimeMs": 1749226590000,
+        "path": "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/QU_simparams.inp",
+        "size": 1588
+      },
+      "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/final_treelist.txt": {
+        "mtimeMs": 1749226588000,
+        "path": "../QUICFire_data/Ft_Huachuca_TechChallenge_rxfire_newfuels/final_treelist.txt",
+        "size": 2570006
+      }
+    },
+    "outputs": {
+      "public/data/fire/fire_logs": {
+        "mtimeMs": 1754844556462,
+        "path": "public/data/fire/fire_logs",
+        "size": 422943
+      },
+      "public/data/terrain/dem.csv": {
+        "mtimeMs": 1754844556495,
+        "path": "public/data/terrain/dem.csv",
+        "size": 1006028
+      },
+      "public/data/trees/treelist.csv": {
+        "mtimeMs": 1754844556728,
+        "path": "public/data/trees/treelist.csv",
+        "size": 2952627
+      }
+    }
+  }
+}

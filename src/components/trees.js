@@ -7,7 +7,22 @@ AFRAME.registerComponent("tree-terrain", {
     elevation_data: { type: "string" },
     every_n_th_tree: {type: "number", default: 1},
   },
-  init: async function () {
+
+  init: function () {
+    const planeEl = document.querySelector('#segmented-plane');
+    //to make sure trees get loaded once plane is done
+    if (planeEl.segmentsReady) {
+      // Already ready, load immediately
+      this.loadTrees();
+    } else {
+      // Wait for the plane to finish loading segments
+      planeEl.addEventListener('segments-ready', () => {
+        this.loadTrees();
+      }, { once: true }); // only run once
+    }
+  },
+
+  loadTrees: async function () {
     // FIX: An A-Frame component operates on the entity it's attached to.
     // We will use 'this.el' as the container for the trees and their data.
     const treesContainer = this.el;
@@ -17,7 +32,10 @@ AFRAME.registerComponent("tree-terrain", {
       202: "pine", 801: "pine", 805: "pine", 815: "pine", 312: "aspen",
       361: "aspen", 542: "aspen", 818: "oak", 821: "oak", 981: "oak", 1000: "ash",
     };
-    
+
+    const planeEl = document.querySelector('#segmented-plane');
+    // outOfBounds: true => coordinates are global
+
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
@@ -39,22 +57,39 @@ AFRAME.registerComponent("tree-terrain", {
     treesContainer.totalTrees = rows.length -1;
     treesContainer.treeCounter = 0;
 
-    const planeEl = document.querySelector('#segmented-plane');
+    const outOfBounds = this.areTreesOutOfBounds(rows, planeEl.segLenW, planeEl.segLenH);
+    console.lo
+    let [x0, y0] = [0,0];
+    if (outOfBounds){ //tree coordinates are global. 
+      console.log( `Cooridinates are global. Calculating planar coordinates...`);
+      const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
+      [x0, y0] = sw_corner.trim().split(',').map(Number);
+    } else {
+      console.log( `Cooridinates are planar...`);
+    }
 
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
       if ( i % this.data.every_n_th_tree !==0 ) continue;
       const tree_id = tree_csv_data[0];
       // console.log(`Adding Tree: tree_${tree_id}`)
+  
+      let x, y;
+      if (outOfBounds){
+        x = (parseFloat(tree_csv_data[7]) - x0) / 2;
+        y = (parseFloat(tree_csv_data[8]) - y0) / 2;
+      } else {
+        x = parseFloat(tree_csv_data[2]) / 2;
+        y = parseFloat(tree_csv_data[3]) / 2;
+      }
 
-      const x = parseFloat(tree_csv_data[2]) / 2;
-      const y = parseFloat(tree_csv_data[3]) / 2;
       if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area
       const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
 
       if (elevation === null) {
         continue;
       }
+
       const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .01  : .3;
       const height = (tree_csv_data[4] ? parseFloat(tree_csv_data[4]) : 20) / 2;
       const species = "aspen";
@@ -113,6 +148,23 @@ AFRAME.registerComponent("tree-terrain", {
     console.log(`Finished trees!. Total Trees Loaded: ${treesContainer.treeCounter}`);
     treesContainer.all_trees_loaded = true;
     treesContainer.emit('all-trees-loaded');
+  },
+
+  areTreesOutOfBounds: function (treeRows, boundW, boundH) {
+    const limitX = 2 * boundW;
+    const limitY = 2 * boundH;
+
+    for (let i = 1; i < treeRows.length; i++) {
+      const tree_csv_data = treeRows[i].split(',');
+      const x = parseFloat(tree_csv_data[2]);
+      const y = parseFloat(tree_csv_data[3]);
+
+      if (x > limitX || y > limitY) {
+        console.warn(`Warning: Tree ID ${tree_csv_data[0]} is out of bounds.`);
+        return true;
+      }
+    }
+    return false;
   },
 
   isInsideRotatedBox: function (px, pz) {

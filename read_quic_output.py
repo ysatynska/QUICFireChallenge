@@ -1,4 +1,5 @@
 import struct
+import json
 import csv
 import numpy as np
 import argparse
@@ -96,12 +97,26 @@ def generate_deltas_in_memory(data_path: Path, pct_of_full_snapshot: float = 0.0
     Generates deltas from QUIC-Fire data and returns them as a dictionary.
     No CSV files are saved to disk.
     """
-    timesteps = np.arange(0, 1500 + 1, 30)
+
+    # Discover timesteps by scanning for existing files.
+    print(f"Scanning for mburnt files in {data_path}...")
+    bin_files = sorted(data_path.glob("mburnt_integ-*.bin"))
+    
+    # Extract the integer timestep from each filename
+    timesteps = [int(re.search(r'-(\d+)\.bin$', p.name).group(1)) for p in bin_files]
+    
     n_timesteps = len(timesteps)
+    if n_timesteps < 2: # Need at least two files to make a delta
+        print("Not enough mburnt files found to generate deltas.")
+        return {}
+
+    print(f"Generating deltas for {n_timesteps} found timesteps…")
+    interval = max(1, int(n_timesteps * pct_of_full_snapshot))
+
     if n_timesteps == 0:
         print("No timesteps provided.")
         return {}
-    print(f"Generating deltas for '{data_path.name}' ({n_timesteps} timesteps)…")
+    print(f"Generating deltas for {data_path.name} ({n_timesteps} timesteps)…")
     interval = max(1, int(n_timesteps * pct_of_full_snapshot))
     
     delta_data = {}
@@ -213,12 +228,24 @@ def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Pa
     ]
 
     if not treelist_path.exists():
-        print(f"Error: Treelist file not found at '{treelist_path}'")
+        print(f"Error: Treelist file not found at {treelist_path}")
         return
 
     with open(treelist_path, 'r') as f:
         lines = f.readlines()
-    
+
+    DEFAULT_TREE_VALUES = {
+        "TreeID": 1.0,
+        "X": 0.0,
+        "Y": 0.0,
+        "TreeHeight": 6.0,
+        "HeightToCanopyBase": 2.5,
+        "CanopyDiameter": 5.0,
+        "HeightToMaxCanopyDiameter": 3.5,
+        "CanopyBulkDensity": 0.06,
+        "CanopyMoistureContent": 1.0,
+        "CanopyFuelRadius": 0.0005,
+    }
     tree_data = []
     for index, line in enumerate(lines):
         values = line.strip().split()
@@ -232,8 +259,8 @@ def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Pa
             # Convert ID to int, and all other values to float
             processed_row = [int(values[0])] + [float(v) for v in values[1:]]
             tree_data.append(processed_row)
-        else:
-            print(f"Warning: Malformed line in treelist file skipped: {line.strip()}")
+        #else:
+            # print(f"Warning: Malformed line in treelist file skipped: {line.strip()}")
 
     # Ensure the output directory exists
     output_csv_path.parent.mkdir(parents=True, exist_ok=True)
@@ -243,7 +270,7 @@ def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Pa
         writer.writerow(column_names)
         writer.writerows(tree_data)
 
-    print(f"  Converted {len(tree_data)} trees from '{treelist_path.name}' to '{output_csv_path}'")
+    print(f"  Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
 
 
 def parse_simparams(path: Path) -> dict:
@@ -283,7 +310,7 @@ def parse_simparams(path: Path) -> dict:
                         params[key] = int(value_str)
                         break # Found a key on this line, move to the next line
                     except (ValueError, IndexError):
-                        print(f"Warning: Could not parse value for key '{key}' from line: {line.strip()}")
+                        print(f"Warning: Could not parse value for key {key} from line: {line.strip()}")
     return params
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -295,19 +322,44 @@ def main(args):
     qf_output_dir = Path(args.qf_output_dir)
     output_subdir = qf_output_dir / "Output"
 
-    # --- Path Definitions ---
+# --- Path Definitions ---
+    # --- Static input paths
     simparams_path = qf_output_dir / "QU_simparams.inp"
-    zip_path = output_subdir / "mburnt_integ.zip"
+    zip_path = output_subdir / "mburnt_integ.zip" # does not assume the existence of this file.
+                                          # will still work if output_subdir contains the mburnt.bin files directly
     elevation_bin_path = output_subdir / "QF_elevation.bin"
-    treelist_input_path = qf_output_dir / "final_treelist.txt"
+
+    # --- Dynamically find the single treelist input file ---
+    treelist_files = list(qf_output_dir.glob("*treelist*"))
+    if len(treelist_files) == 1:
+        # Success: We found exactly one file.
+        treelist_input_path = treelist_files[0]
+    elif len(treelist_files) == 0:
+        # Error: No file was found.
+        raise FileNotFoundError(f"Could not find a required treelist file in {qf_output_dir}.")
+    else:
+        # Error: Too many files creates ambiguity.
+        CONFIG_FILE = Path(".run_config.json")
+        
+        # Read the config from the JSON file
+        if not CONFIG_FILE.exists():
+            raise FileNotFoundError(f"Config file '{CONFIG_FILE}' not found. Please run the starter script first.")
+        
+        with CONFIG_FILE.open("r", encoding="utf-8") as f:
+            run_config = json.load(f)
+        
+        # Pull the treelist path from the dictionary using its key
+        treelist_input_path = Path(run_config["treelist_path"])
+
+    # --- Static output paths ---
     burn_log_path = Path("public/data/fire/fire_logs")
     treelist_output_path = Path("public/data/trees/treelist.csv")
     
     # --- Dynamically Read Model Parameters ---
-    print(f"Reading simulation parameters from '{simparams_path.name}'...")
+    print(f"Reading simulation parameters from {simparams_path.name}...")
     sim_params = parse_simparams(simparams_path)
     if not sim_params or 'nx' not in sim_params or 'ny' not in sim_params:
-        print(f"Error: Could not read 'nx' and 'ny' from '{simparams_path}'.")
+        print(f"Error: Could not read 'nx' and 'ny' from {simparams_path}.")
         print("Please ensure the file exists and contains the required parameters.")
         sys.exit(1)
 
@@ -316,38 +368,90 @@ def main(args):
     HEIGHT = sim_params['ny']
     print(f"  Grid dimensions set: WIDTH (nx) = {WIDTH}, HEIGHT (ny) = {HEIGHT}")
 
+    # Add width and height to config file
+    CONFIG_FILE = Path(".run_config.json")
+    
+    # Read the existing config data first
+    with CONFIG_FILE.open("r", encoding="utf-8") as f:
+        run_config = json.load(f)
+    
+    # Add the new width and height keys
+    run_config["width"] = WIDTH
+    run_config["height"] = HEIGHT
+    
+    # Write the updated dictionary back to the same file
+    with CONFIG_FILE.open("w", encoding="utf-8") as f:
+        json.dump(run_config, f, indent=4)
+
     # --- Other Simulation Parameters ---
     THRESHOLD = 1.0
     PCT_FULL_SNAPSHOT = 0.1
 
     # --- Validate Inputs ---
     if not qf_output_dir.is_dir():
-        print(f"Error: Provided path '{qf_output_dir}' is not a valid directory.")
+        print(f"Error: Provided path {qf_output_dir} is not a valid directory.")
         sys.exit(1)
     
-    # --- Step 1 & 2: Process Burn Data (from zip) ---
-    if not zip_path.exists():
-        print(f"\nWarning: '{zip_path}' not found. Skipping burn log generation.")
-    else:
-        print(f"\nProcessing burn data...")
-        # (The rest of the burn processing logic remains the same)
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_path = Path(temp_dir)
-            print(f"Unzipping '{zip_path}'...")
-            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                zip_ref.extractall(temp_path)
-            
-            mburnt_data_path = temp_path
-            if not any(mburnt_data_path.glob("mburnt_integ-*.bin")):
-                subdirs = [d for d in temp_path.iterdir() if d.is_dir()]
-                if len(subdirs) == 1:
-                    mburnt_data_path = subdirs[0]
-                else:
-                    print("Error: After unzipping, no 'mburnt_integ-*.bin' files found.")
-                    sys.exit(1)
+    # --- Step 1 & 2: Process Burn Data ---
 
-            delta_data = generate_deltas_in_memory(mburnt_data_path, pct_of_full_snapshot=PCT_FULL_SNAPSHOT)
-            make_burn_log_from_deltas(delta_data, WIDTH, HEIGHT, THRESHOLD, burn_log_path)
+    search_dir = zip_path.parent
+    print(f"\nLooking for burn data in {search_dir}...")
+
+    # Priority 1: Check for raw '.bin' files in the directory or a subdirectory.
+    mburnt_data_path = None
+    mburnt_subdir = search_dir / "mburnt_integ"
+
+    # First, check the main search directory
+    if any(search_dir.glob("mburnt_integ-*.bin")):
+        mburnt_data_path = search_dir
+    # If not found, check the 'mburnt_integ' subdirectory
+    elif mburnt_subdir.is_dir() and any(mburnt_subdir.glob("mburnt_integ-*.bin")):
+        mburnt_data_path = mburnt_subdir
+    
+    # If a valid path was found in either location, run the processing logic
+    if mburnt_data_path:
+        print(f"Found 'mburnt_integ-*.bin' files in '{mburnt_data_path}'. Processing...")
+        # --- Run the processing logic ---
+        delta_data = generate_deltas_in_memory(mburnt_data_path, pct_of_full_snapshot=PCT_FULL_SNAPSHOT)
+        make_burn_log_from_deltas(delta_data, WIDTH, HEIGHT, THRESHOLD, burn_log_path)
+
+    # Priority 2: If no raw files, check for the zip file.
+    elif zip_path.exists():
+        print(f"Did not find .bin files directly. Found '{zip_path}'.")
+        destination_dir = zip_path.parent
+        print(f"Unzipping to '{destination_dir}'...")
+
+        # Safely open the zip file and extract its contents.
+        # This 'with' block's only job is to extract.
+        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+            zip_ref.extractall(destination_dir)
+        
+        mburnt_data_path = destination_dir
+        # Check for bin files in the root of the destination folder.
+        if not any(mburnt_data_path.glob("mburnt_integ-*.bin")):
+            # If not found, search one level deeper for a valid subdirectory.
+            found_subdir = None
+            subdirs = [d for d in destination_dir.iterdir() if d.is_dir()]
+            for subdir in subdirs:
+                if any(subdir.glob("mburnt_integ-*.bin")):
+                    found_subdir = subdir
+                    break # Found a valid subdirectory, stop looking.
+            
+            if found_subdir:
+                mburnt_data_path = found_subdir
+            else:
+                # If we still haven't found the files, then it's an error.
+                print("Error: After unzipping, no 'mburnt_integ-*.bin' files found in the directory or its subdirectories.")
+                sys.exit(1)
+
+        # --- Run the processing logic ---
+        print(f"Processing burn data from: {mburnt_data_path}")
+        delta_data = generate_deltas_in_memory(mburnt_data_path, pct_of_full_snapshot=PCT_FULL_SNAPSHOT)
+        make_burn_log_from_deltas(delta_data, WIDTH, HEIGHT, THRESHOLD, burn_log_path)
+
+    # Priority 3: If neither are found, skip the process.
+    else:
+        print(f"\nWarning: Neither 'mburnt_integ-*.bin' files nor {zip_path} were found. Skipping burn log generation.")
     
     # --- Step 3: Process Elevation Data ---
     print("\nProcessing elevation data...")
