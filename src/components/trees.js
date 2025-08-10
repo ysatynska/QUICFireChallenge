@@ -58,7 +58,7 @@ AFRAME.registerComponent("tree-terrain", {
     treesContainer.treeCounter = 0;
 
     const outOfBounds = this.areTreesOutOfBounds(rows, planeEl.segLenW, planeEl.segLenH);
-    console.lo
+    console.log("out of bounds")
     let [x0, y0] = [0,0];
     if (outOfBounds){ //tree coordinates are global. 
       console.log( `Cooridinates are global. Calculating planar coordinates...`);
@@ -76,11 +76,11 @@ AFRAME.registerComponent("tree-terrain", {
   
       let x, y;
       if (outOfBounds){
-        x = (parseFloat(tree_csv_data[7]) - x0) / 2;
-        y = (parseFloat(tree_csv_data[8]) - y0) / 2;
+        x = (parseFloat(tree_csv_data[1]) - x0) / 2;
+        y = (parseFloat(tree_csv_data[2]) - y0) / 2;
       } else {
-        x = parseFloat(tree_csv_data[2]) / 2;
-        y = parseFloat(tree_csv_data[3]) / 2;
+        x = parseFloat(tree_csv_data[1]) / 2;
+        y = parseFloat(tree_csv_data[2]) / 2;
       }
 
       if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area
@@ -90,9 +90,9 @@ AFRAME.registerComponent("tree-terrain", {
         continue;
       }
 
-      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .01  : .3;
-      const height = (tree_csv_data[4] ? parseFloat(tree_csv_data[4]) : 20) / 2;
-      const species = "aspen";
+      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : 1;
+      const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3]) / 2 : 10;
+      const species = "oak";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
 
@@ -100,8 +100,8 @@ AFRAME.registerComponent("tree-terrain", {
       const tree_json = await this.readData(`/data/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
       
-      const crownRatio = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) / height : .7;
-      const crownDiameter = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : height * .35 ;
+      const crownRatio = tree_csv_data[4] ? (height - parseFloat(tree_csv_data[4])) / height : .7;
+      const crownDiameter = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) : height * .35 ;
       
       tree.options.branch.radius["0"] = radius;
       tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
@@ -156,8 +156,8 @@ AFRAME.registerComponent("tree-terrain", {
 
     for (let i = 1; i < treeRows.length; i++) {
       const tree_csv_data = treeRows[i].split(',');
-      const x = parseFloat(tree_csv_data[2]);
-      const y = parseFloat(tree_csv_data[3]);
+      const x = parseFloat(tree_csv_data[1]);
+      const y = parseFloat(tree_csv_data[2]);
 
       if (x > limitX || y > limitY) {
         console.warn(`Warning: Tree ID ${tree_csv_data[0]} is out of bounds.`);

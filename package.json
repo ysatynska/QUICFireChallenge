@@ -4,7 +4,7 @@
   "main": "public/index.html",
   "scripts": {
     "dev": "vite",
-    "start": "python3 starter.py"
+    "start": "python starter.py"
   },
   "author": "Liz Satynska & Moazzam Maan",
   "license": "ISC",

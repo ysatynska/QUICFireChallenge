@@ -204,6 +204,9 @@ def make_burn_log_from_deltas(
 def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Path):
     """
     Converts a treelist from a fastfuels output file to a CSV file.
+    Detects headers, performs column mapping, and outputs a specific set of columns.
+    Calculates radii from diameters when needed, converts units to meters, and
+    leaves radius values blank if not provided.
 
     Args:
         treelist_path (str | Path): Path to the input treelist file.
@@ -211,67 +214,302 @@ def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Pa
     """
     treelist_path = Path(treelist_path)
     output_csv_path = Path(output_csv_path)
-    
-    # Column names include a zero-based "ID" for Unreal Engine compatibility
-    column_names = [
+
+    # Define the output column names, all in meters for consistency
+    output_column_names = [
         "ID",
-        "TreeID",
-        "X",
-        "Y",
-        "TreeHeight",
-        "HeightToCanopyBase",
-        "CanopyDiameter",
-        "HeightToMaxCanopyDiameter",
-        "CanopyBulkDensity",
-        "CanopyMoistureContent",
-        "CanopyFuelRadius",
+        "X_M",
+        "Y_M",
+        "TreeHeight_M",
+        "HeightToCanopyBase_M",
+        "CanopyFuelRadius_M",
+        "TreeRadius_M",
     ]
+
+    DEFAULT_VALUES = {
+        "X_M": 0.0,
+        "Y_M": 0.0,
+        "TreeHeight_M": 10.0,
+        "HeightToCanopyBase_M": 3,
+        "CanopyFuelRadius_M": None,
+        "TreeRadius_M": None,
+    }
 
     if not treelist_path.exists():
         print(f"Error: Treelist file not found at {treelist_path}")
         return
 
-    with open(treelist_path, 'r') as f:
+    with open(treelist_path, "r") as f:
         lines = f.readlines()
 
-    DEFAULT_TREE_VALUES = {
-        "TreeID": 1.0,
-        "X": 0.0,
-        "Y": 0.0,
-        "TreeHeight": 6.0,
-        "HeightToCanopyBase": 2.5,
-        "CanopyDiameter": 5.0,
-        "HeightToMaxCanopyDiameter": 3.5,
-        "CanopyBulkDensity": 0.06,
-        "CanopyMoistureContent": 1.0,
-        "CanopyFuelRadius": 0.0005,
-    }
-    tree_data = []
-    for index, line in enumerate(lines):
-        values = line.strip().split()
-        if not values:  # Skip empty lines
-            continue
-            
-        # Insert the zero-based index for the "ID" column
-        values.insert(0, str(index))
-        
-        if len(values) == len(column_names):
-            # Convert ID to int, and all other values to float
-            processed_row = [int(values[0])] + [float(v) for v in values[1:]]
+    # ----------------------------------------------------------------------
+    # Header Detection and Column Mapping
+    # ----------------------------------------------------------------------
+    has_header = False
+    input_headers = []
+    data_lines = lines
+
+    def split_line(line: str):
+        if "," in line:
+            return [v.strip() for v in line.split(",")]
+        else:
+            return line.split()
+
+    has_leading_empty_header = False
+
+    if lines:
+        first_line_raw = lines[0].rstrip("\n")
+        first_line_values = split_line(first_line_raw)
+
+        # Heuristics: if the line starts with a comma or clearly has text headers, treat as header
+        is_prob_header = first_line_raw.startswith(",") or any(
+            any(c.isalpha() for c in cell) for cell in first_line_values
+        )
+
+        if is_prob_header:
+            print("Header row detected. Proceeding with column mapping.")
+            has_header = True
+            # KEEP empties so indices align with data (critical for leading comma cases)
+            input_headers = [h.strip().upper() for h in first_line_values]
+            has_leading_empty_header = (len(input_headers) > 0 and input_headers[0] == "")
+            data_lines = lines[1:]
+        else:
+            print("No header row detected. Skipping straight to data processing.")
+
+    if has_header:
+        # A dictionary mapping output column -> (input_index, unit, is_diameter)
+        column_mapping = {}
+
+        # Define potential input header aliases for each output column (uppercase)
+        column_aliases = {
+            "X": ["X", "X_M"],
+            "Y": ["Y", "Y_M"],
+            "TREEHEIGHT": ["TREEHEIGHT", "TH", "HT", "HT_M"],
+            "HEIGHTTOCANOPYBASE": ["HEIGHTTOCANOPYBASE", "CBH", "CBH_M"],
+            "CANOPYFUELRADIUS": ["CANOPYFUELRADIUS", "CR", "CROWN_RADIUS_M"],
+            "TREERADIUS": ["TREERADIUS", "TR", "RADIUS_M"],
+            "CANOPYDIAMETER": ["CANOPYDIAMETER", "CD", "CD_M"],
+            "TREEDIAMETER": ["TREEDIAMETER", "DBH", "DIA", "DIA_CM", "DBH_CM"],
+        }
+
+        def unit_from_header(name_upper: str) -> str:
+            return "CM" if "_CM" in name_upper else "M"
+
+        # Step 1: Automated matching
+        if has_header:
+            for output_col in output_column_names[1:]:
+                base_key = output_col.split("_")[0].upper()  # e.g., "X", "TREEHEIGHT", etc.
+
+                for i, input_col in enumerate(input_headers):
+                    if not input_col:  # skip the leading empty header cell
+                        continue
+
+                    aliases = column_aliases.get(base_key, [])
+                    # Try radius columns first (direct radius)
+                    if base_key in ["CANOPYFUELRADIUS", "TREERADIUS"]:
+                        if input_col in [a.upper() for a in aliases]:
+                            column_mapping[output_col] = (i, unit_from_header(input_col), False)
+                            break
+                    else:
+                        if input_col in [a.upper() for a in aliases]:
+                            column_mapping[output_col] = (i, unit_from_header(input_col), False)
+                            break
+
+            # If radius columns weren't matched, try diameter fallbacks
+            if "CanopyFuelRadius_M" not in column_mapping:
+                for i, input_col in enumerate(input_headers):
+                    if not input_col:
+                        continue
+                    if input_col in [a.upper() for a in column_aliases["CANOPYDIAMETER"]]:
+                        column_mapping["CanopyFuelRadius_M"] = (i, unit_from_header(input_col), True)
+                        break
+
+            if "TreeRadius_M" not in column_mapping:
+                for i, input_col in enumerate(input_headers):
+                    if not input_col:
+                        continue
+                    if input_col in [a.upper() for a in column_aliases["TREEDIAMETER"]]:
+                        column_mapping["TreeRadius_M"] = (i, unit_from_header(input_col), True)
+                        break
+
+        # ----------------------------------------------------------------------
+        # Data Processing and Output
+        # ----------------------------------------------------------------------
+        tree_data = []
+
+        # Pre-fetch x/y mapping if present, as they are required.
+        x_map = column_mapping.get("X_M")
+        y_map = column_mapping.get("Y_M")
+
+        if not x_map or not y_map:
+            print("Error: X_M and/or Y_M columns could not be mapped from the header. Cannot process file.")
+            # Create an empty file with headers to indicate failure
+            output_csv_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(output_csv_path, "w", newline="") as csvfile:
+                writer = csv.writer(csvfile)
+                writer.writerow(output_column_names)
+            return
+
+        row_counter = 0  # Fallback ID if one isn't provided in the data
+
+        for line in data_lines:
+            values = split_line(line.strip())
+            if not values or all(v == "" for v in values):
+                continue
+
+            # Determine row_id if present (from the first column)
+            row_id = None
+            if has_leading_empty_header and len(values) > 0 and values[0]:
+                try:
+                    row_id = int(float(values[0]))
+                except ValueError:
+                    pass  # Leave as None if it's not a number
+
+            # Get the correct indices for X and Y directly from the mapping
+            x_idx, _, _ = x_map
+            y_idx, _, _ = y_map
+
+            # Bounds and numeric-ness check for X/Y
+            try:
+                if len(values) <= x_idx or len(values) <= y_idx:
+                    continue
+                # Ensure X and Y are valid numbers before processing the row
+                float(values[x_idx])
+                float(values[y_idx])
+            except (ValueError, IndexError):
+                continue
+
+            # Create a new row with default values
+            final_row = {col: DEFAULT_VALUES.get(col) for col in output_column_names[1:]}
+
+            # Fill from mapping (with unit conversion and diameter->radius if needed)
+            for output_col, mapping_details in column_mapping.items():
+                input_idx, unit, is_diameter = mapping_details
+                if input_idx is None or input_idx >= len(values):
+                    continue
+
+                raw_value_str = values[input_idx]
+                # Skip empty cells; the default value will be used instead
+                if not raw_value_str:
+                    continue
+                    
+                try:
+                    raw_value = float(raw_value_str)
+                except ValueError:
+                    continue # Skip if the cell contains non-numeric text
+
+                # Unit conversion to meters
+                value_in_m = raw_value / 100.0 if unit == "CM" else raw_value
+
+                # Diameter -> radius if needed
+                final_row[output_col] = (value_in_m / 2.0) if is_diameter else value_in_m
+
+            # Add the ID and reorder columns for the final output row
+            use_id = row_id if row_id is not None else row_counter
+            processed_row = [use_id] + [final_row.get(col, "") for col in output_column_names[1:]]
             tree_data.append(processed_row)
-        #else:
-            # print(f"Warning: Malformed line in treelist file skipped: {line.strip()}")
+            row_counter += 1
 
-    # Ensure the output directory exists
-    output_csv_path.parent.mkdir(parents=True, exist_ok=True)
+        # Ensure output directory exists
+        output_csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(output_csv_path, 'w', newline='') as csvfile:
-        writer = csv.writer(csvfile)
-        writer.writerow(column_names)
-        writer.writerows(tree_data)
+        with open(output_csv_path, "w", newline="") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(output_column_names)
+            writer.writerows(tree_data)
 
-    print(f"  Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
+        print(f"  Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
+        print(f"  Output columns: {', '.join(output_column_names)}")
+    else:
+        COLUMN_MAPPING = {
+            "X_M": 1,
+            "Y_M": 2,
+            "TreeHeight_M": 3,
+            "HeightToCanopyBase_M": 4,
+            "CanopyDiameter": 5, # Needed to calculate TreeRadius_M
+            "CanopyFuelRadius_M": 5,
+        }
+        tree_data = []
+        with open(treelist_path, 'r') as f_in:
+            # Use enumerate to generate a zero-based ID for each tree
+            for index, line in enumerate(f_in):
+                values = line.strip().split()
+                if not values:  # Skip empty lines
+                    continue
+                
+                # Ensure the line has enough data to extract from
+                if len(values) < 10:
+                    # print(f"Warning: Skipping malformed line with insufficient columns: {line.strip()}")
+                    continue
+                    
+                try:
+                    # 2. Extract source values and calculate the new 'TreeRadius_M'
+                    x_m = float(values[COLUMN_MAPPING["X_M"]])
+                    y_m = float(values[COLUMN_MAPPING["Y_M"]])
+                    tree_height_m = float(values[COLUMN_MAPPING["TreeHeight_M"]])
+                    height_to_canopy_base_m = float(values[COLUMN_MAPPING["HeightToCanopyBase_M"]])
+                    canopy_fuel_radius_m = float(values[COLUMN_MAPPING["CanopyFuelRadius_M"]])
+                    
+                    # Calculate TreeRadius from CanopyDiameter (Radius = Diameter / 4)
+                    canopy_diameter = float(values[COLUMN_MAPPING["CanopyDiameter"]])
+                    tree_radius_m = canopy_diameter / 4.0
+                    
+                    # 3. Assemble the row with only the required data
+                    processed_row = [
+                        index, # The new "ID"
+                        x_m,
+                        y_m,
+                        tree_height_m,
+                        height_to_canopy_base_m,
+                        canopy_fuel_radius_m,
+                        tree_radius_m,
+                    ]
+                    tree_data.append(processed_row)
+                
+                except (ValueError, IndexError) as e:
+                    # print(f"Warning: Could not process line due to error '{e}': {line.strip()}")
+                    continue
 
+        # Ensure the output directory exists
+        output_csv_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # Write the filtered and processed data to the new CSV
+        with open(output_csv_path, 'w', newline='') as f_out:
+            writer = csv.writer(f_out)
+            writer.writerow(output_column_names)
+            writer.writerows(tree_data)
+
+        print(f"✅ Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
+
+
+    # ----------------------------------------------------------------------
+    # Summary of Mapped Columns
+    # ----------------------------------------------------------------------
+    print("\n--- Column Mapping Summary ---")
+    if has_header:
+        inverse_mapping = {}
+        for output_col, details in column_mapping.items():
+            input_idx, unit, is_diameter = details
+            if input_idx is not None and 0 <= input_idx < len(input_headers):
+                input_header = input_headers[input_idx]
+                inverse_mapping[output_col] = (input_header, unit, is_diameter)
+
+        for output_col in output_column_names[1:]:
+            if output_col in inverse_mapping:
+                input_header, unit, is_diameter = inverse_mapping[output_col]
+                idx_print = input_headers.index(input_header) if input_header in input_headers else "?"
+                if is_diameter:
+                    print(
+                        f"  '{input_header}' (index {idx_print}) was used to calculate '{output_col}' in meters."
+                    )
+                else:
+                    print(f"  '{input_header}' (index {idx_print}) was mapped directly to '{output_col}'.")
+            else:
+                print(
+                    f"  '{output_col}' was not mapped and will use a default value (if one exists) or be left blank."
+                )
+    else:
+        print("  No header present; used defaults or unmapped indices where applicable.")
 
 def parse_simparams(path: Path) -> dict:
     """
@@ -405,7 +643,7 @@ def main(args):
     if any(search_dir.glob("mburnt_integ-*.bin")):
         mburnt_data_path = search_dir
     # If not found, check the 'mburnt_integ' subdirectory
-    elif mburnt_subdir.is_dir() and any(mburnt_subdir.glob("mburnt_integ-*.bin")):
+    elif mburnt_subdir.is_dir():
         mburnt_data_path = mburnt_subdir
     
     # If a valid path was found in either location, run the processing logic
