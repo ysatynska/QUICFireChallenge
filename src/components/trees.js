@@ -55,7 +55,7 @@ AFRAME.registerComponent("tree-terrain", {
       if (elevation === null) {
         continue;
       }
-      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .01 / 2 : .3;
+      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .01  : .3;
       const height = (tree_csv_data[4] ? parseFloat(tree_csv_data[4]) : 20) / 2;
       const species = "aspen";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
@@ -66,7 +66,7 @@ AFRAME.registerComponent("tree-terrain", {
       tree.options = JSON.parse(tree_json);
       
       const crownRatio = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) / height : .7;
-      const crownDiameter = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : height * .35 / 2;
+      const crownDiameter = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : height * .35 ;
       
       tree.options.branch.radius["0"] = radius;
       tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
