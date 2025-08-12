@@ -49,12 +49,15 @@
         <div class="control-row checkbox">
          <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
         </div>
+        <div class="control-row checkbox">
+         <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
+        </div>
       </div>
 
     </div>
   </div>
 
-  <a-scene simulation-controls exr-environment-map="src: /assets/atlases/mountains.exr;">
+  <a-scene minimap-overlay="width:192; height:192; pixelRatio:0.5; intervalMs:1000; yOffset:150; viewFrac: 0.45;" simulation-controls exr-environment-map="src: /assets/atlases/mountains.exr;">
     <a-assets>
       <!-- UI -->
       <img id="compass"     src="/assets/ui/compass_new.png">
@@ -93,7 +96,7 @@
       simple-navmesh-constraint
         >
       <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate>
-        <a-circle src="#compass" radius="0.12" rotation="0 0 0"></a-circle>
+        <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
       </a-entity>
     </a-camera>
     

@@ -46,6 +46,7 @@ AFRAME.registerComponent('simulation-controls', {
     const treesCB     = $('toggle-trees');
     const navmeshCB   = $('toggle-navmesh'); 
     const statsCB     = $('toggle-stats');
+    const minimapCB   = $('toggle-minimap');
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
@@ -105,6 +106,17 @@ AFRAME.registerComponent('simulation-controls', {
       fireMgr.groundFiresB.visible = v;
       }
     }); 
+
+    //saves schema between toggles
+    minimapCB.addEventListener('change', function (e) {
+      if (!e.target.checked) {
+        sceneEl._savedMinimapData = JSON.parse(JSON.stringify(sceneEl.getAttribute('minimap-overlay')));
+        sceneEl.removeAttribute('minimap-overlay');
+      } else {
+        sceneEl.setAttribute('minimap-overlay', JSON.parse(JSON.stringify(sceneEl._savedMinimapData)));
+        planeEl.emit('plane-completed');
+      }
+    });
 
     treeFireCB.addEventListener('change', e => {
       if (fireLogs?.isPlaying) pauseBtn.click();

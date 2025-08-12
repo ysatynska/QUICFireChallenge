@@ -253,6 +253,8 @@ _initThreeJSResources: function() {
     this.groundFiresA.instanceMatrix.needsUpdate = true;
     this.groundFiresB.instanceMatrix.needsUpdate = true;
 
+    this.addMinimapTetra(burnable);
+
     // Stage 0 spread trigger (ignite neighbors in this square after a short delay)
     const planeEl = document.querySelector('#segmented-plane');
     const this_sf = planeEl?.squareFaces?.[Math.floor(burnable.pos[2])] ?.[Math.floor(burnable.pos[0])];
@@ -286,6 +288,8 @@ _initThreeJSResources: function() {
       fireGroup.position.set(pos[0], firePosY, pos[2]);
       fireGroup.scale.set(cd, h, cd);
 
+      this.addMinimapTetra(burnable);
+
       this.sceneEl.object3D.add(fireGroup);
       burnable.fireEntities.push(fireGroup);
 
@@ -298,6 +302,51 @@ _initThreeJSResources: function() {
       this.igniteSquareFace(burnable.sourceObject);
       return; // important: skip the tree-only stage code below
     }
+  },
+
+  addMinimapTetra(burnable) {
+    const THREE = window.THREE;
+    if (!burnable || (burnable.type !== 'tree' && burnable.type !== 'squareFace')) return;
+    if (burnable.minimapMarker) return;
+
+    // dimensions
+    const width  = 0.85;
+    const height = 1.25;
+
+    if (!this._tetraGeoUnit) this._tetraGeoUnit = new THREE.TetrahedronGeometry(1, 0);
+    if (!this._tetraMatYellow) {
+      this._tetraMatYellow = new THREE.MeshBasicMaterial({
+        color: 0xffd700, transparent: true, depthTest: false, depthWrite: false
+      });
+    }
+    if (!this._tetraMatOrange) {
+      this._tetraMatOrange = new THREE.MeshBasicMaterial({
+        color: 0xff4400, transparent: true, depthTest: false, depthWrite: false
+      });
+    }
+
+    const pos = burnable.pos || [0, 0, 0];
+    let y = pos[1];
+    if (burnable.type === 'tree') {
+      const h = (burnable.sourceObject && burnable.sourceObject.height) || 2;
+      y = pos[1] + h + 0.5;
+    } else {
+      y = pos[1] + 1.0;
+    }
+
+    const useYellow = Math.random() < 0.75;
+    const marker = new THREE.Mesh(this._tetraGeoUnit, useYellow ? this._tetraMatYellow : this._tetraMatOrange);
+    marker.layers.set(7);
+    marker.renderOrder = 9999;
+    marker.position.set(pos[0], y, pos[2]);
+
+    // non-uniform scale: width (X/Z), height (Y)
+    marker.scale.set(width, height, width);
+
+    const parent = (this.treeEl && this.treeEl.object3D) || this.sceneEl.object3D;
+    parent.add(marker);
+
+    burnable.minimapMarker = marker;
   },
 
   extinguish: function (burnable, isFullyBurnt = false) {
