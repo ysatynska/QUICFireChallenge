@@ -90,7 +90,7 @@ AFRAME.registerComponent("tree-terrain", {
         continue;
       }
 
-      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : 1;
+      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .1 : .3;
       const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3]) / 2 : 10;
       const species = "oak";
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';

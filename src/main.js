@@ -4,3 +4,4 @@ import './components/trees.js';
 import './components/camera.js';
 import './components/ui.js';
 import './components/fire.js';
+import './components/sky.js';
