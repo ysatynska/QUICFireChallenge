@@ -7,10 +7,8 @@ AFRAME.registerComponent("add-second-camera", {
     this.secondaryCamEl = document.querySelector("#secondarycam");
     this.secondaryCam = this.secondaryCamEl.components.camera.camera;
     if (this.el.components["add-elevation"] && this.el.components["add-elevation"].hasFinished) {
-      // console.log("HAPPENED1");
       this.setupSecondCam();
     } else {
-      // console.log("HAPPENED2");
       this.el.addEventListener("plane-completed", () => {
         this.setupSecondCam(); 
       });
@@ -26,7 +24,6 @@ AFRAME.registerComponent("add-second-camera", {
       y: max + 125,
       z: -1 * h_mid
     });
-    // console.log("position changed: ",this.secondaryCamEl.getAttribute('position'));
   },
 
   tick: function() {
@@ -50,13 +47,11 @@ AFRAME.registerComponent('camera-controls', {
   },
 
   init() {
-    // key-state flags
     this.moveFlags = {
       forward:false, back:false, left:false, right:false,
       up:false, down:false
     };
 
-    // map keys → flags
     const KEYMAP = {
       'w':'forward',   'arrowup':'forward',
       's':'back',      'arrowdown':'back',

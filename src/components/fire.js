@@ -63,7 +63,7 @@ AFRAME.registerComponent('fire-manager', {
         }
       } else if (b.type === 'squareFace') {
         if (realAge >= this.GROUND_EXTINGUISH_DURATION) {
-          this.extinguish(b, true);   // same logic for ground fire
+          this.extinguish(b, true);
         }
       }
     });
@@ -82,7 +82,6 @@ _initThreeJSResources: function() {
     const ROWS = 6;
 
     textureLoader.load(fireAtlasEl.src, (texture) => {
-      // --- Animated material for tree fires (unchanged) ---
       this.animatedTreeFireMaterial = new THREE.MeshBasicMaterial({
         map: texture.clone(),
         transparent: true,
@@ -91,7 +90,6 @@ _initThreeJSResources: function() {
       this.animatedTreeFireMaterial.map.repeat.set(1 / COLS, 1 / ROWS);
       this.animatedTreeFireMaterial.map.needsUpdate = true;
 
-      // --- InstancedMeshes for STATIC ground fires (crossed quads) ---
       this.nextInstanceIndex = 0;
       const maxInstances = 50000;
 
@@ -168,9 +166,6 @@ _initThreeJSResources: function() {
     });
   },
 
-  // ==========================================================
-  //  PUBLIC API / ADAPTERS
-  // ==========================================================
   toggleFire: function(treeData) {
     if (this.activeFires.has(treeData.id)) {
       this.extinguishTree(treeData);
@@ -265,10 +260,6 @@ _initThreeJSResources: function() {
 
   },
 
-
-  // ==========================================================
-  //  CORE GENERIC FUNCTIONS
-  // ==========================================================
   ignite: function (burnable) {
     if (this.activeFires.has(burnable.id) || burnable.burnStage >= 3) return;
 
@@ -278,7 +269,6 @@ _initThreeJSResources: function() {
     const pos = burnable.pos;
 
     if (burnable.type === 'tree') {
-      // --- TREE FIRE: create crossed quads using animated material ---
       const tree = burnable.sourceObject;
       const h = tree.height * 1.5;
       const cd = tree.crownDiameter * 2;
@@ -305,7 +295,6 @@ _initThreeJSResources: function() {
       if (this_sf) this.stage0Burn(burnable, this_sf);
 
     } else {
-      // --- SQUARE FACE FIRE: delegate to crossed-quad instanced path ---
       this.igniteSquareFace(burnable.sourceObject);
       return; // important: skip the tree-only stage code below
     }
@@ -388,9 +377,6 @@ _initThreeJSResources: function() {
   },
 
 
-  // ==========================================================
-  //  BURN STAGES & HELPERS
-  // ==========================================================
   stage0Burn: function(burnable, squareFace) {
     if (!this.activeFires.has(burnable.id)) return;
     burnable.burnStage = 0;

@@ -10,21 +10,16 @@ AFRAME.registerComponent("tree-terrain", {
 
   init: function () {
     const planeEl = document.querySelector('#segmented-plane');
-    //to make sure trees get loaded once plane is done
     if (planeEl.segmentsReady) {
-      // Already ready, load immediately
       this.loadTrees();
     } else {
-      // Wait for the plane to finish loading segments
       planeEl.addEventListener('segments-ready', () => {
         this.loadTrees();
-      }, { once: true }); // only run once
+      }, { once: true });
     }
   },
 
   loadTrees: async function () {
-    // FIX: An A-Frame component operates on the entity it's attached to.
-    // We will use 'this.el' as the container for the trees and their data.
     const treesContainer = this.el;
 
     this.data.spcdToCategory = {
@@ -34,8 +29,6 @@ AFRAME.registerComponent("tree-terrain", {
     };
 
     const planeEl = document.querySelector('#segmented-plane');
-    // outOfBounds: true => coordinates are global
-
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
@@ -58,9 +51,10 @@ AFRAME.registerComponent("tree-terrain", {
     treesContainer.treeCounter = 0;
 
     const outOfBounds = this.areTreesOutOfBounds(rows, planeEl.segLenW, planeEl.segLenH);
+    // outOfBounds: true => coordinates are global
     console.log("out of bounds")
     let [x0, y0] = [0,0];
-    if (outOfBounds){ //tree coordinates are global. 
+    if (outOfBounds) { //tree coordinates are global. 
       console.log( `Cooridinates are global. Calculating planar coordinates...`);
       const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
       [x0, y0] = sw_corner.trim().split(',').map(Number);
@@ -72,7 +66,6 @@ AFRAME.registerComponent("tree-terrain", {
       const tree_csv_data = rows[i].split(',');
       if ( i % this.data.every_n_th_tree !==0 ) continue;
       const tree_id = tree_csv_data[0];
-      // console.log(`Adding Tree: tree_${tree_id}`)
   
       let x, y;
       if (outOfBounds){
@@ -83,9 +76,8 @@ AFRAME.registerComponent("tree-terrain", {
         y = parseFloat(tree_csv_data[2]) / 2;
       }
 
-      if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area
+      // if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area for dolan
       const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
-
       if (elevation === null) {
         continue;
       }
@@ -97,7 +89,7 @@ AFRAME.registerComponent("tree-terrain", {
       const json_file = `${species}/${size}.json`;
 
       const tree = new Tree();
-      const tree_json = await this.readData(`/data/tree_jsons/${json_file}`);
+      const tree_json = await this.readData(`/assets/tree_jsons/${json_file}`);
       tree.options = JSON.parse(tree_json);
       
       const crownRatio = tree_csv_data[4] ? (height - parseFloat(tree_csv_data[4])) / height : .7;
@@ -258,10 +250,8 @@ AFRAME.registerComponent('tree-raycaster', {
     this.raycaster = new THREE.Raycaster();
     this.clickPoint = new THREE.Vector2();
     
-    // FIX: Get the fire manager from the correct entity.
     this.fireManager = document.querySelector('#trees-entity').components['fire-manager'];
     
-    // FIX: Find the container with all our tree meshes.
     this.treesContainer = document.querySelector('#trees-entity').object3D;
     if (!this.treesContainer) {
         console.error('The "#trees-entity" container was not found in the scene!');
