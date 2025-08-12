@@ -203,6 +203,14 @@ AFRAME.registerComponent("minimap-overlay", {
       this._resize();
       window.addEventListener("resize", this._resize);
 
+      // create the arrow entity and attach the component
+      this._arrowEnt = document.createElement("a-entity");
+      this._arrowEnt.setAttribute("minimap-arrow", {
+        src: "assets/ui/minimap-arrow.png"
+      });
+      // add to the camera so it tracks the active camera
+      document.querySelector("#camera").appendChild(this._arrowEnt);
+
       this._acc = this.data.intervalMs;
     }, { once: true });
   },
@@ -247,9 +255,63 @@ AFRAME.registerComponent("minimap-overlay", {
       if (el && el.parentNode) el.parentNode.removeChild(el);
       this.miniRenderer.dispose();
     }
+    document.querySelector("#camera").removeChild(this._arrowEnt);
   }
 });
 
+AFRAME.registerComponent("minimap-arrow", {
+  schema: {
+    src:          { type: "string" },
+    heightOffset: { type: "number", default: 50 },
+    layer:        { type: "number", default: 7 }
+  },
+
+  init: function () {
+    // Create the arrow entity
+    this.arrowEl = document.createElement('a-entity');
+    this.data.size = Math.floor( ( document.querySelector("#segmented-plane").segLenH ) / 10 );
+    // Set its appearance and make it flat
+    this.arrowEl.setAttribute('geometry', { primitive: 'plane', width: this.data.size, height: this.data.size });
+    this.arrowEl.setAttribute('material', { src: this.data.src, transparent: true });
+    this.arrowEl.setAttribute('rotation', '-90 0 0');
+
+    // Set the arrow to only be visible on the specified layer
+    this.arrowEl.object3D.layers.set(this.data.layer);
+
+    // Add it to the main scene
+    this.el.sceneEl.appendChild(this.arrowEl);
+
+    // Reusable objects for tick() to avoid creating new ones every frame
+    this.worldPos = new THREE.Vector3();
+    this.worldDir = new THREE.Vector3();
+  },
+
+  tick: function () {
+    // Get the camera's (the parent's) world position
+    this.el.object3D.getWorldPosition(this.worldPos);
+
+    // Set the arrow's position to match the camera, plus the offset
+    this.arrowEl.object3D.position.set(
+      this.worldPos.x + this.data.size/2,
+      this.worldPos.y + this.data.heightOffset,
+      this.worldPos.z - this.data.size/2
+    );
+
+    // Get the camera's world direction to calculate yaw
+    this.el.object3D.getWorldDirection(this.worldDir);
+    const yaw = Math.atan2(this.worldDir.x, this.worldDir.z);
+    
+    // Set the arrow's rotation to match the camera's yaw
+    this.arrowEl.object3D.rotation.y = yaw;
+  },
+
+  remove: function () {
+    // Clean up the arrow entity when the component is removed
+    if (this.arrowEl) {
+      this.el.sceneEl.removeChild(this.arrowEl);
+    }
+  }
+});
 
 // Displays position. Useful for debugging.
 AFRAME.registerComponent("position-hud", {
