@@ -1,9 +1,15 @@
 // Rotates the compass so its red arrow keeps pointing toward
 //      world –Z (north). Attach to the HUD parent, NOT to the camera.
 AFRAME.registerComponent('compass-rotate', {
+  schema:{
+    CW_Offset:  { type: "number", default: 0 },
+  },
+  init() {
+    this.clockwiseOffsetRadians = THREE.MathUtils.degToRad(this.data.CW_Offset);
+  },
   tick() {
     const camYRotation = this.el.sceneEl.camera.el.object3D.rotation.y;
-    this.el.object3D.rotation.z = -camYRotation;
+    this.el.object3D.rotation.z = -camYRotation - this.clockwiseOffsetRadians;
   }
 });
 
