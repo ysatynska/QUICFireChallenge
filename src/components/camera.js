@@ -277,51 +277,83 @@ AFRAME.registerComponent("minimap-arrow", {
   },
 
   init: function () {
-    // Create the arrow entity
-    this.arrowEl = document.createElement('a-entity');
-    this.data.size = Math.floor( ( document.querySelector("#segmented-plane").segLenH ) / 10 );
-    // Set its appearance and make it flat
-    this.arrowEl.setAttribute('geometry', { primitive: 'plane', width: this.data.size, height: this.data.size });
-    this.arrowEl.setAttribute('material', { src: this.data.src, transparent: true });
-    this.arrowEl.setAttribute('rotation', '-90 0 0');
+    const THREE = window.THREE;
 
-    // Set the arrow to only be visible on the specified layer
+    this._setLayerDeep = (obj, layer) => {
+      if (!obj) return;
+      obj.layers.set(layer);
+      obj.traverse(child => child.layers.set(layer));
+    };
+
+    this.arrowEl = document.createElement("a-entity");
+    const plane = document.querySelector("#segmented-plane");
+    this.data.size = Math.floor(plane.segLenH / 10);
+
+    this.arrowEl.setAttribute("geometry", {
+      primitive: "plane",
+      width: this.data.size,
+      height: this.data.size
+    });
+    this.arrowEl.setAttribute("material", {
+      src: this.data.src,
+      transparent: true,
+      shader: "flat",
+      side: "double",
+      alphaTest: 0.01
+    });
+
+    // front face points downward toward a top-down camera
+    this.arrowEl.setAttribute("rotation", "-90 0 0");
+
+    // put the wrapper object on the target layer + its children
     this.arrowEl.object3D.layers.set(this.data.layer);
+    this._onMeshReady = (e) => {
+      if (e.detail?.type !== "mesh") return;
+      const mesh = this.arrowEl.getObject3D("mesh");
+      if (mesh) {
+        this._setLayerDeep(mesh, this.data.layer);
+        mesh.renderOrder = 999;
+      }
+    };
+    this.arrowEl.addEventListener("object3dset", this._onMeshReady);
 
-    // Add it to the main scene
+    // add to scene
     this.el.sceneEl.appendChild(this.arrowEl);
 
-    // Reusable objects for tick() to avoid creating new ones every frame
+    // cache vectors for tick()
     this.worldPos = new THREE.Vector3();
     this.worldDir = new THREE.Vector3();
+
+    // also try immediately in case mesh already exists
+    const existing = this.arrowEl.getObject3D("mesh");
+    if (existing) this._setLayerDeep(existing, this.data.layer);
   },
 
   tick: function () {
-    // Get the camera's (the parent's) world position
+    // follow the parent (camera)
     this.el.object3D.getWorldPosition(this.worldPos);
-
-    // Set the arrow's position to match the camera, plus the offset
     this.arrowEl.object3D.position.set(
-      this.worldPos.x + this.data.size/2,
+      this.worldPos.x + this.data.size / 2,
       this.worldPos.y + this.data.heightOffset,
-      this.worldPos.z - this.data.size/2
+      this.worldPos.z - this.data.size / 2
     );
 
-    // Get the camera's world direction to calculate yaw
+    // face camera yaw
     this.el.object3D.getWorldDirection(this.worldDir);
     const yaw = Math.atan2(this.worldDir.x, this.worldDir.z);
-    
-    // Set the arrow's rotation to match the camera's yaw
     this.arrowEl.object3D.rotation.y = yaw;
   },
 
   remove: function () {
-    // Clean up the arrow entity when the component is removed
-    if (this.arrowEl) {
+    if (this._onMeshReady) {
+      this.arrowEl.removeEventListener("object3dset", this._onMeshReady);
+    }
+    if (this.arrowEl && this.arrowEl.parentNode) {
       this.el.sceneEl.removeChild(this.arrowEl);
     }
   }
 });
+
 
 // Displays position. Useful for debugging.
 AFRAME.registerComponent("position-hud", {
