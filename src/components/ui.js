@@ -97,6 +97,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     resetBtn.addEventListener('click', () => {
       fireLogs?.resetSimulation();
+      fireMgr.extinguishAllFires();
       startBtn.classList.remove('hidden');
       pauseBtn.classList.add('hidden');
       resetBtn.classList.add('hidden');

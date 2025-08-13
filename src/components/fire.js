@@ -476,17 +476,32 @@ _initThreeJSResources: function() {
     this.activeFires.delete(burnable.id);
   },
   
-  extinguishAllFires: function () {
-    // Extinguish every active burnable without marking it “fully burnt”
+  extinguishAllFires: function (opts = {}) {
+    const {
+      hardResetAllocators = true,
+      zeroAllInstancers = true,
+      resetSquareFlags = true,
+      pauseReplay = false
+    } = opts;
+
+    // Optional: pause upstream ignition
+    if (pauseReplay) {
+      const replay = this.el.components['fire-from-logs'];
+      if (replay) {
+        if (typeof replay.pause === 'function') replay.pause();
+        else if (typeof replay.pauseSimulation === 'function') replay.pauseSimulation();
+      }
+    }
+
+    // Extinguish each active burnable so materials, leaves, markers, and timers are restored
     this.activeFires.forEach(b => this.extinguish(b, false));
     this.activeFires.clear();
 
-    // Reset instance allocator for ground fires
-    this.nextInstanceIndex = 0;
+    // Bulk sweep for safety
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
-    // Optionally: hide every instanced quad in one sweep
-    if (this.groundFiresA && this.groundFiresB) {
-      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    // Ground fire instancers
+    if (this.groundFiresA && this.groundFiresB && zeroAllInstancers) {
       for (let i = 0; i < this.groundFiresA.count; i++) {
         this.groundFiresA.setMatrixAt(i, zero);
         this.groundFiresB.setMatrixAt(i, zero);
@@ -494,8 +509,52 @@ _initThreeJSResources: function() {
       this.groundFiresA.instanceMatrix.needsUpdate = true;
       this.groundFiresB.instanceMatrix.needsUpdate = true;
     }
-  },
 
+    // Tree fire instancer
+    if (this.treeFires && zeroAllInstancers) {
+      for (let i = 0; i < this.treeFires.count; i++) {
+        this.treeFires.setMatrixAt(i, zero);
+      }
+      this.treeFires.instanceMatrix.needsUpdate = true;
+    }
+
+    // Minimap markers
+    if (this.yellowMarkers && this.orangeMarkers && zeroAllInstancers) {
+      for (let i = 0; i < this.yellowMarkers.count; i++) {
+        this.yellowMarkers.setMatrixAt(i, zero);
+        this.orangeMarkers.setMatrixAt(i, zero);
+      }
+      this.yellowMarkers.instanceMatrix.needsUpdate = true;
+      this.orangeMarkers.instanceMatrix.needsUpdate = true;
+    }
+
+    // Reset allocators and free lists
+    if (hardResetAllocators) {
+      this.nextInstanceIndex = 0;
+
+      this.nextTreeFireIndex = 0;
+      this.availableTreeFireIndices = [];
+
+      this.nextMarkerIndex = 0;
+      this.availableMarkerIndices = [];
+    }
+
+    // Clear per square spread flags so future spread can work
+    if (resetSquareFlags) {
+      const planeEl = document.querySelector('#segmented-plane');
+      const grid = planeEl && planeEl.squareFaces;
+      if (Array.isArray(grid)) {
+        for (let z = 0; z < grid.length; z++) {
+          const row = grid[z];
+          if (!Array.isArray(row)) continue;
+          for (let x = 0; x < row.length; x++) {
+            const sf = row[x];
+            if (sf && sf.onFire) sf.onFire = false;
+          }
+        }
+      }
+    }
+  },
 
   stage0Burn: function(burnable, squareFace) {
     if (!this.activeFires.has(burnable.id)) return;
@@ -507,6 +566,7 @@ _initThreeJSResources: function() {
         });
         squareFace.onFire = true;
       }
+      delete burnable.burnTimers.stage0;
     }, 1000);
   },
 
