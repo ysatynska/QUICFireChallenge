@@ -61,10 +61,11 @@ AFRAME.registerComponent("tree-terrain", {
     } else {
       console.log( `Cooridinates are planar...`);
     }
-
+    console.log( `Approximately ${Math.floor(rows.length/this.data.every_n_th_tree)} Total Trees`)
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
       if ( i % this.data.every_n_th_tree !==0 ) continue;
+      console.log("Loading a tree");
       const tree_id = tree_csv_data[0];
   
       let x, y;

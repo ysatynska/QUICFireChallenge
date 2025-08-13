@@ -178,7 +178,7 @@ AFRAME.registerComponent("add-elevation", {
       const worldCorner = mesh.localToWorld(localCorner);
       camEl.setAttribute('position', {
         x: worldCorner.x,
-        y: worldCorner.y + 1.6,
+        y: worldCorner.y + 0.8,
         z: worldCorner.z
       });
     }

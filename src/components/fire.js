@@ -4,54 +4,27 @@ AFRAME.registerComponent('fire-manager', {
     this.camera = document.querySelector('#camera');
     this.activeFires = new Map();
     this._initThreeJSResources();
-    this.GROUND_EXTINGUISH_DURATION = 40;
-    this.TREE_STAGE1_DURATION = 5;
-    this.TREE_STAGE2_DURATION = 10;
-    this.TREE_EXTINGUISH_DURATION = 15;
+    this.GROUND_EXTINGUISH_DURATION = 240;
+    this.TREE_STAGE1_DURATION = 120;
+    this.TREE_STAGE2_DURATION = 240;
+    this.TREE_EXTINGUISH_DURATION = 360;
+    this.FIRE_ANIMATE_RATE = 0.3; // higher = faster tree fire animation
 
 
   },
 
   tick: function (time, deltaTime) {
-    // Animate the shared material for tree fires
-    if (this.animatedTreeFireMaterial) {
-      const COLS = 10;
-      const ROWS = 6;
-      const DURATION = 1000;
 
-      const progress = (time % DURATION) / DURATION;
-      const frameCount = COLS * ROWS;
-      const currentFrame = Math.floor(progress * frameCount);
-      
-      const col = currentFrame % COLS;
-      const row = Math.floor(currentFrame / COLS);
-
-      const offsetX = col / COLS;
-      const offsetY = 1 - (row + 1) / ROWS;
-      
-      this.animatedTreeFireMaterial.map.offset.set(offsetX, offsetY);
+    if (this.treeFireMaterial) {
+        this.treeFireMaterial.uniforms.uTime.value = time * this.FIRE_ANIMATE_RATE;
     }
-
-    // Billboard all active tree fires to face the camera
-    if (this.camera) {
-      const cameraPosition = this.camera.object3D.position;
-      this.activeFires.forEach(burnable => {
-        if (burnable.type === 'tree') {
-          burnable.fireEntities.forEach(fireGroup => {
-            const targetPosition = cameraPosition.clone();
-            targetPosition.y = fireGroup.position.y;
-            fireGroup.lookAt(targetPosition);
-          });
-        }
-      });
-    }
-
+    
     const r = this.getReplayInfo();
     if (!r) return;
 
     this.activeFires.forEach(b => {
-      // convert to real seconds so thresholds stay constant when speed changes
-      const realAge = (r.simTime - b.startSimTime) / r.speed;
+      //DO NOT convert to real seconds so thresholds stay constant when speed changes
+      const realAge = (r.simTime - b.startSimTime) ;
 
       if (b.type === 'tree') {
         if (realAge >= this.TREE_EXTINGUISH_DURATION && b.burnStage < 3) {
@@ -70,96 +43,161 @@ AFRAME.registerComponent('fire-manager', {
   },
 
 _initThreeJSResources: function() {
-    const fireAtlasEl = document.querySelector('#fireAtlas');
-    if (!fireAtlasEl) {
-      console.error("Could not find #fireAtlas asset.");
-      return;
+  const fireAtlasEl = document.querySelector('#fireAtlas');
+  if (!fireAtlasEl) {
+    console.error("Could not find #fireAtlas asset.");
+    return;
+  }
+
+  const textureLoader = new THREE.TextureLoader();
+  this.fireGeo = new THREE.PlaneGeometry(1, 1);
+  const COLS = 10;
+  const ROWS = 6;
+
+  textureLoader.load(fireAtlasEl.src, (texture) => {
+    this.animatedTreeFireMaterial = new THREE.MeshBasicMaterial({
+      map: texture.clone(),
+      transparent: true,
+      depthWrite: false
+    });
+    this.animatedTreeFireMaterial.map.repeat.set(1 / COLS, 1 / ROWS);
+    this.animatedTreeFireMaterial.map.needsUpdate = true;
+
+    this.nextInstanceIndex = 0;
+    const maxInstances = 100000;
+
+    const instancedMaterial = new THREE.ShaderMaterial({
+      uniforms: { uTexture: { value: texture } },
+      vertexShader: `
+        precision mediump float;
+        precision mediump int;
+
+        // Built-ins: position, uv, instanceMatrix, modelViewMatrix, projectionMatrix
+        attribute vec2 instanceUV;   // custom per-instance atlas offset
+        varying vec2 vUv;
+
+        void main() {
+          vUv = uv * vec2(1.0/10.0, 1.0/6.0) + instanceUV;
+          vec4 worldPos = instanceMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        precision mediump float;
+
+        uniform sampler2D uTexture;
+        varying vec2 vUv;
+
+        void main() {
+          vec4 c = texture2D(uTexture, vUv);
+          if (c.a < 0.05) discard;
+          gl_FragColor = c;
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+
+    // Two instancers for crossed quads
+    this.groundFiresA = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
+    this.groundFiresB = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
+
+    [this.groundFiresA, this.groundFiresB].forEach(im => {
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.frustumCulled = false;
+    });
+
+    // Per-instance atlas frame (shared on geometry so both instancers get it)
+    const instanceUVs = new Float32Array(maxInstances * 2);
+    for (let i = 0; i < maxInstances; i++) {
+      const randomFrame = Math.floor(Math.random() * (COLS * ROWS));
+      const c = randomFrame % COLS;
+      const r = Math.floor(randomFrame / COLS);
+      instanceUVs[i * 2 + 0] = c / COLS;
+      instanceUVs[i * 2 + 1] = 1.0 - (r + 1) / ROWS;
+    }
+    // Attach to the shared geometry so both A & B see it
+    this.fireGeo.setAttribute('instanceUV', new THREE.InstancedBufferAttribute(instanceUVs, 2));
+
+    // Hide all instances initially
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < maxInstances; i++) {
+      this.groundFiresA.setMatrixAt(i, zero);
+      this.groundFiresB.setMatrixAt(i, zero);
+    }
+    this.groundFiresA.instanceMatrix.needsUpdate = true;
+    this.groundFiresB.instanceMatrix.needsUpdate = true;
+
+    // Add to scene
+    this.sceneEl.object3D.add(this.groundFiresA);
+    this.sceneEl.object3D.add(this.groundFiresB);
+
+    // CODE FOR MINIMAP MARKERS
+    const maxMarkers = 100000; // Max simultaneous markers
+    this._tetraGeoUnit = new THREE.TetrahedronGeometry(1, 0);
+    this._zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+
+    // Yellow instancer
+    this._tetraMatYellow = new THREE.MeshBasicMaterial({
+        color: 0xffd700, transparent: true, depthTest: false, depthWrite: false
+    });
+    this.yellowMarkers = new THREE.InstancedMesh(this._tetraGeoUnit, this._tetraMatYellow, maxMarkers);
+    
+    // Orange instancer
+    this._tetraMatOrange = new THREE.MeshBasicMaterial({
+        color: 0xff4400, transparent: true, depthTest: false, depthWrite: false
+    });
+    this.orangeMarkers = new THREE.InstancedMesh(this._tetraGeoUnit, this._tetraMatOrange, maxMarkers);
+
+    // Configure both instancers
+    [this.yellowMarkers, this.orangeMarkers].forEach(instancer => {
+        instancer.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        instancer.layers.set(7); // Make sure they are on the minimap layer
+        instancer.renderOrder = 9999;
+        instancer.frustumCulled = false;
+        this.sceneEl.object3D.add(instancer);
+        
+        // Hide all instances initially
+        for (let i = 0; i < maxMarkers; i++) {
+            instancer.setMatrixAt(i, this._zeroMatrix);
+        }
+    });
+
+    // For managing available instance slots
+    this.nextMarkerIndex = 0;
+    this.availableMarkerIndices = [];
+
+    //tree fires
+    const maxTreeFires = 7000; // Set a reasonable max
+    this.treeFireMaterial = createTreeFireMaterial(); // Use the function from Step 1
+    this.treeFires = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(1, 1), 
+        this.treeFireMaterial, 
+        maxTreeFires
+    );
+    this.treeFires.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.treeFires.frustumCulled = false;
+
+    // Create a buffer attribute for the random start times
+    const startTimes = new Float32Array(maxTreeFires);
+    for (let i = 0; i < maxTreeFires; i++) {
+        startTimes[i] = Math.random() * 1000; // Random offset
+    }
+    this.treeFires.geometry.setAttribute('aStartTime', new THREE.InstancedBufferAttribute(startTimes, 1));
+    
+    // Hide all instances initially
+    const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < maxTreeFires; i++) {
+        this.treeFires.setMatrixAt(i, zeroMatrix);
     }
 
-    const textureLoader = new THREE.TextureLoader();
-    this.fireGeo = new THREE.PlaneGeometry(1, 1);
-    const COLS = 10;
-    const ROWS = 6;
+    this.sceneEl.object3D.add(this.treeFires);
 
-    textureLoader.load(fireAtlasEl.src, (texture) => {
-      this.animatedTreeFireMaterial = new THREE.MeshBasicMaterial({
-        map: texture.clone(),
-        transparent: true,
-        depthWrite: false
-      });
-      this.animatedTreeFireMaterial.map.repeat.set(1 / COLS, 1 / ROWS);
-      this.animatedTreeFireMaterial.map.needsUpdate = true;
-
-      this.nextInstanceIndex = 0;
-      const maxInstances = 50000;
-
-      const instancedMaterial = new THREE.ShaderMaterial({
-        uniforms: { uTexture: { value: texture } },
-        vertexShader: `
-          precision mediump float;
-          precision mediump int;
-
-          // Built-ins: position, uv, instanceMatrix, modelViewMatrix, projectionMatrix
-          attribute vec2 instanceUV;   // custom per-instance atlas offset
-          varying vec2 vUv;
-
-          void main() {
-            vUv = uv * vec2(1.0/10.0, 1.0/6.0) + instanceUV;
-            vec4 worldPos = instanceMatrix * vec4(position, 1.0);
-            gl_Position = projectionMatrix * modelViewMatrix * worldPos;
-          }
-        `,
-        fragmentShader: `
-          precision mediump float;
-
-          uniform sampler2D uTexture;
-          varying vec2 vUv;
-
-          void main() {
-            vec4 c = texture2D(uTexture, vUv);
-            if (c.a < 0.05) discard;
-            gl_FragColor = c;
-          }
-        `,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending
-      });
-
-      // Two instancers for crossed quads
-      this.groundFiresA = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
-      this.groundFiresB = new THREE.InstancedMesh(this.fireGeo, instancedMaterial, maxInstances);
-
-      [this.groundFiresA, this.groundFiresB].forEach(im => {
-        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        im.frustumCulled = false;
-      });
-
-      // Per-instance atlas frame (shared on geometry so both instancers get it)
-      const instanceUVs = new Float32Array(maxInstances * 2);
-      for (let i = 0; i < maxInstances; i++) {
-        const randomFrame = Math.floor(Math.random() * (COLS * ROWS));
-        const c = randomFrame % COLS;
-        const r = Math.floor(randomFrame / COLS);
-        instanceUVs[i * 2 + 0] = c / COLS;
-        instanceUVs[i * 2 + 1] = 1.0 - (r + 1) / ROWS;
-      }
-      // Attach to the shared geometry so both A & B see it
-      this.fireGeo.setAttribute('instanceUV', new THREE.InstancedBufferAttribute(instanceUVs, 2));
-
-      // Hide all instances initially
-      const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-      for (let i = 0; i < maxInstances; i++) {
-        this.groundFiresA.setMatrixAt(i, zero);
-        this.groundFiresB.setMatrixAt(i, zero);
-      }
-      this.groundFiresA.instanceMatrix.needsUpdate = true;
-      this.groundFiresB.instanceMatrix.needsUpdate = true;
-
-      // Add to scene
-      this.sceneEl.object3D.add(this.groundFiresA);
-      this.sceneEl.object3D.add(this.groundFiresB);
+    // Pool for managing available instance indices
+    this.nextTreeFireIndex = 0;
+    this.availableTreeFireIndices = [];
 
       console.log('[fire-manager] All fire resources are loaded and ready.');
       this.el.emit('fire-resources-ready');
@@ -271,27 +309,32 @@ _initThreeJSResources: function() {
     const pos = burnable.pos;
 
     if (burnable.type === 'tree') {
+
+      let instanceId;
+      if (this.availableTreeFireIndices.length > 0) {
+          instanceId = this.availableTreeFireIndices.pop();
+      } else {
+          instanceId = this.nextTreeFireIndex++;
+      }
+
+      burnable.fireInstanceId = instanceId; // Store for extinguishing
+
       const tree = burnable.sourceObject;
       const h = tree.height * 1.5;
       const cd = tree.crownDiameter * 2;
-      const firePosY = pos[1] + (h / 2) - 0.15 * h;
-
-      if (!this.animatedTreeFireMaterial) return;
-
-      const fireMesh1 = new THREE.Mesh(this.fireGeo, this.animatedTreeFireMaterial);
-      const fireMesh2 = new THREE.Mesh(this.fireGeo, this.animatedTreeFireMaterial);
-      fireMesh2.rotation.y = Math.PI / 2;
-
-      const fireGroup = new THREE.Group();
-      fireGroup.add(fireMesh1);
-      fireGroup.add(fireMesh2);
-      fireGroup.position.set(pos[0], firePosY, pos[2]);
-      fireGroup.scale.set(cd, h, cd);
+      const firePosY = burnable.pos[1] + (h / 2) - 0.15 * h;
+      
+      const matrix = new THREE.Matrix4();
+      matrix.compose(
+          new THREE.Vector3(burnable.pos[0], firePosY, burnable.pos[2]),
+          new THREE.Quaternion(), // Rotation is handled by the shader
+          new THREE.Vector3(cd, h, cd)
+      );
+      
+      this.treeFires.setMatrixAt(instanceId, matrix);
+      this.treeFires.instanceMatrix.needsUpdate = true;
 
       this.addMinimapTetra(burnable);
-
-      this.sceneEl.object3D.add(fireGroup);
-      burnable.fireEntities.push(fireGroup);
 
       // Stage 0 spread for the tree's square
       const planeEl = document.querySelector('#segmented-plane');
@@ -300,53 +343,62 @@ _initThreeJSResources: function() {
 
     } else {
       this.igniteSquareFace(burnable.sourceObject);
-      return; // important: skip the tree-only stage code below
+      return; 
     }
   },
 
   addMinimapTetra(burnable) {
-    const THREE = window.THREE;
     if (!burnable || (burnable.type !== 'tree' && burnable.type !== 'squareFace')) return;
-    if (burnable.minimapMarker) return;
+    if (burnable.minimapInstanceId !== undefined) return; // Already has a marker
 
-    // dimensions
-    const width  = 0.85;
-    const height = 1.25;
-
-    if (!this._tetraGeoUnit) this._tetraGeoUnit = new THREE.TetrahedronGeometry(1, 0);
-    if (!this._tetraMatYellow) {
-      this._tetraMatYellow = new THREE.MeshBasicMaterial({
-        color: 0xffd700, transparent: true, depthTest: false, depthWrite: false
-      });
-    }
-    if (!this._tetraMatOrange) {
-      this._tetraMatOrange = new THREE.MeshBasicMaterial({
-        color: 0xff4400, transparent: true, depthTest: false, depthWrite: false
-      });
-    }
-
-    const pos = burnable.pos || [0, 0, 0];
-    let y = pos[1];
-    if (burnable.type === 'tree') {
-      const h = (burnable.sourceObject && burnable.sourceObject.height) || 2;
-      y = pos[1] + h + 0.5;
+    let instanceId;
+    if (this.availableMarkerIndices.length > 0) {
+        instanceId = this.availableMarkerIndices.pop();
     } else {
-      y = pos[1] + 1.0;
+        instanceId = this.nextMarkerIndex++;
     }
+
+    // Check if we've exceeded the max number of instances
+    if (instanceId >= this.yellowMarkers.count) {
+        console.warn("Exceeded max minimap marker instances.");
+        this.availableMarkerIndices.push(instanceId);
+        return;
+    }
+    
+    burnable.minimapInstanceId = instanceId;
+
+ 
+    const matrix = new THREE.Matrix4();
+    const pos = burnable.pos || [0, 0, 0];
+    const width = 0.85;
+    const height = 1.25;
+    let y = pos[1];
+    
+    if (burnable.type === 'tree') {
+        const h = (burnable.sourceObject && burnable.sourceObject.height) || 2;
+        y = pos[1] + h + 0.5;
+    } else {
+        y = pos[1] + 1.0;
+    }
+    
+    matrix.compose(
+        new THREE.Vector3(pos[0], y, pos[2]),
+        new THREE.Quaternion(), // No rotation
+        new THREE.Vector3(width, height, width)
+    );
 
     const useYellow = Math.random() < 0.75;
-    const marker = new THREE.Mesh(this._tetraGeoUnit, useYellow ? this._tetraMatYellow : this._tetraMatOrange);
-    marker.layers.set(7);
-    marker.renderOrder = 9999;
-    marker.position.set(pos[0], y, pos[2]);
+    if (useYellow) {
+        this.yellowMarkers.setMatrixAt(instanceId, matrix);
+        this.orangeMarkers.setMatrixAt(instanceId, this._zeroMatrix); // Hide in other
+    } else {
+        this.orangeMarkers.setMatrixAt(instanceId, matrix);
+        this.yellowMarkers.setMatrixAt(instanceId, this._zeroMatrix); // Hide in other
+    }
 
-    // non-uniform scale: width (X/Z), height (Y)
-    marker.scale.set(width, height, width);
 
-    const parent = (this.treeEl && this.treeEl.object3D) || this.sceneEl.object3D;
-    parent.add(marker);
-
-    burnable.minimapMarker = marker;
+    this.yellowMarkers.instanceMatrix.needsUpdate = true;
+    this.orangeMarkers.instanceMatrix.needsUpdate = true;
   },
 
   extinguish: function (burnable, isFullyBurnt = false) {
@@ -357,9 +409,13 @@ _initThreeJSResources: function() {
     burnable.burnTimers = {};
 
     if (burnable.type === 'tree') {
-      //remove flame quads
-      (burnable.fireEntities || []).forEach(obj => this.sceneEl.object3D.remove(obj));
-      burnable.fireEntities.length = 0;
+      if (burnable.fireInstanceId !== undefined) {
+          const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+          this.treeFires.setMatrixAt(burnable.fireInstanceId, zeroMatrix);
+          this.treeFires.instanceMatrix.needsUpdate = true;
+          this.availableTreeFireIndices.push(burnable.fireInstanceId);
+          burnable.fireInstanceId = undefined;
+      }
 
       if (!isFullyBurnt) {
         burnable.burnStage = -1;
@@ -401,7 +457,22 @@ _initThreeJSResources: function() {
       burnable.isBurning = false;
       burnable.burnStage = isFullyBurnt ? 3 : -1;
     }
+    if (burnable.minimapInstanceId !== undefined) {
+        const instanceId = burnable.minimapInstanceId;
 
+        // Hide the marker by setting its matrix to a zero scale
+        this.yellowMarkers.setMatrixAt(instanceId, this._zeroMatrix);
+        this.orangeMarkers.setMatrixAt(instanceId, this._zeroMatrix);
+        this.yellowMarkers.instanceMatrix.needsUpdate = true;
+        this.orangeMarkers.instanceMatrix.needsUpdate = true;
+
+        // Make the index available for reuse
+        this.availableMarkerIndices.push(instanceId);
+
+        // Clear the reference
+        burnable.minimapInstanceId = undefined;
+    }
+    
     this.activeFires.delete(burnable.id);
   },
   
@@ -631,3 +702,80 @@ setupReplay () {
   }
 });
 
+function createTreeFireMaterial() {
+  const fireAtlasEl = document.querySelector('#fireAtlas');
+  const texture = new THREE.TextureLoader().load(fireAtlasEl.src);
+
+  // Sprite-atlas sanity
+  texture.flipY = false; // we handle Y in UVs below
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter; // or THREE.NearestFilter for pixel art
+  texture.magFilter = THREE.LinearFilter;
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime:      { value: 0 },      // ms
+      uTexture:   { value: texture },
+      uCols:      { value: 10.0 },   // atlas columns
+      uRows:      { value: 6.0  },   // atlas rows
+      uDuration:  { value: 1000.0 }, // ms per loop
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uCols;
+      uniform float uRows;
+      uniform float uDuration;
+
+      attribute float aStartTime;      // per-instance random in [0,1)
+      varying vec2 vUv;
+
+      void main() {
+        // 1) Frame selection, stable for any time sign
+        float frameCount   = uCols * uRows;
+        float progress     = fract(uTime / uDuration + aStartTime);
+        float currentFrame = floor(progress * frameCount + 1e-6);
+
+        // Correct row/col math
+        float col = mod(currentFrame, uCols);
+        float row = floor(currentFrame / uCols);
+
+        // UV into the tile (origin at bottom-left since flipY=false)
+        vec2 tileSize   = vec2(1.0 / uCols, 1.0 / uRows);
+        vec2 tileOrigin = vec2(col, row) * tileSize;
+        vUv = vec2(uv.x, 1.0 - uv.y) * tileSize + tileOrigin;
+
+        // 2) View-space billboard using instance transform
+        vec4 worldPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec4 viewPos  = modelViewMatrix * worldPos;
+
+        // Use instance scale for sprite size
+        vec3 scale = vec3(
+          length(instanceMatrix[0].xyz),
+          length(instanceMatrix[1].xyz),
+          length(instanceMatrix[2].xyz)
+        );
+        viewPos.xyz += position * scale;
+
+        gl_Position = projectionMatrix * viewPos;
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uTexture;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 color = texture2D(uTexture, vUv);
+        if (color.a < 0.05) discard;
+        gl_FragColor = color;
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: THREE.AdditiveBlending
+  });
+
+  return material;
+}

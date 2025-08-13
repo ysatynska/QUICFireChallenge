@@ -4,7 +4,6 @@
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
-    <a-scene exr-environment-map="src: /assets/atlases/mountains.exr;"></a-scene>
   <div id="controls-container">
     <div class="controls-header">
       <span>Simulation Controls</span>
@@ -57,10 +56,11 @@
     </div>
   </div>
 
-  <a-scene minimap-overlay="width:192; height:192; pixelRatio:0.5; intervalMs:1000; yOffset:150; viewFrac: 0.45;" simulation-controls exr-environment-map="src: /assets/atlases/mountains.exr;">
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:1000; viewFrac: 0.45;" simulation-controls exr-environment-map="src: /assets/atlases/mountains.exr;">
     <a-assets>
       <!-- UI -->
       <img id="compass"     src="/assets/ui/compass_new.png">
+      <img id="mmbg"     src="/assets/ui/mm_bg.png">
       <!-- Plain textures -->
       <img id="diff"        src="/assets/textures/arizona.jpg">
       <img id="disp"        src="/assets/textures/disp.png">
@@ -94,6 +94,7 @@
       id="camera"
       look-controls
       simple-navmesh-constraint
+      wasd-controls="acceleration:10"
         >
       <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 90">
         <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
@@ -102,7 +103,7 @@
     
     <a-entity 
       id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 20"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200"
       fire-manager
       fire-from-logs = "speed: 30"
     >

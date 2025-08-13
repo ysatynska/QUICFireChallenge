@@ -114,8 +114,8 @@ AFRAME.registerComponent('camera-controls', {
 
     // elevation (not rotated)
     const dy =
-        (f.up   ?  1 : 0) +
-        (f.down ? -1 : 0);
+        (f.up   ?  5 : 0) +
+        (f.down ? -5 : 0);
     if (dy !== 0) this.el.object3D.position.y += dy * elevationSpeed * dt;
   }
 });
@@ -151,7 +151,12 @@ AFRAME.registerComponent("minimap-overlay", {
       this.miniRenderer.setClearAlpha(0);
       this.miniRenderer.setPixelRatio(this.data.pixelRatio);
 
+      this.backgroundSrc = document.querySelector("#mmbg").src;
+
       const dom = this.miniRenderer.domElement;
+      dom.style.backgroundImage = `url(${this.backgroundSrc})`;
+      dom.style.backgroundSize = "contain"; 
+      dom.style.backgroundPosition = "center";
       dom.style.position = "fixed";
       dom.style.left = "12px";
       dom.style.top  = "12px";
@@ -179,6 +184,7 @@ AFRAME.registerComponent("minimap-overlay", {
       this._computeAndApplyLocation();
 
       this.miniCam.layers.enable(7);
+      this.miniCam.layers.disable(0);
 
       this._resize = () => {
         const h = Math.max(1, Math.floor(window.innerHeight * this.data.viewFrac));
@@ -208,7 +214,7 @@ AFRAME.registerComponent("minimap-overlay", {
       this._arrowEnt.setAttribute("minimap-arrow", {
         src: "assets/ui/minimap-arrow.png"
       });
-      // add to the camera so it tracks the active camera
+      // // add to the camera so it tracks the active camera
       document.querySelector("#camera").appendChild(this._arrowEnt);
 
       this._acc = this.data.intervalMs;
@@ -240,14 +246,18 @@ AFRAME.registerComponent("minimap-overlay", {
     this.miniCam.lookAt(centerX, 0, centerZ);
   },
 
-  tick: function (t, dt) {
+tick: function (t, dt) {
     if (!this.miniRenderer || !this.miniCam || !this.scene) return;
     this._acc += dt;
     if (this._acc < this.data.intervalMs) return;
     this._acc = 0;
-    this.miniRenderer.render(this.scene, this.miniCam);
-  },
 
+    //to make sure bg doesn't affect the minimap
+    const originalBackground = this.scene.background;
+    this.scene.background = null;
+    this.miniRenderer.render(this.scene, this.miniCam);
+    this.scene.background = originalBackground;
+  },
   remove: function () {
     if (this._resize) window.removeEventListener("resize", this._resize);
     if (this.miniRenderer) {
