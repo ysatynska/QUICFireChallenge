@@ -1,3 +1,5 @@
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
+
 //PRE: PLANE ID MUST BE "segmented-plane".
 AFRAME.registerComponent("input-data-from-file", {
   schema: {
@@ -192,106 +194,135 @@ AFRAME.registerComponent("add-elevation", {
 //navmesh
 AFRAME.registerComponent('simple-navmesh-constraint', {
   schema: {
-    enabled: {
-      default: true
-    },
-    navmesh: {
-      default: ''
-    },
-    fall: {
-      default: 0.5
-    },
-    height: {
-      default: .8
-    },
-    exclude: {
-      default: ''
-    },
-    xzOrigin: {
-      default: ''
-    }
+    enabled: { default: true },
+    navmesh: { default: '' },
+    fall: { default: 0.5 },
+    height: { default: 0.8 },
+    exclude: { default: '' },
+    xzOrigin: { default: '' }
   },
 
   init: function () {
+    // ---- BVH: patch THREE once ----
+    this._patchThreeForBVH();
+
     const planeEl = document.querySelector('#segmented-plane');
-    if(!planeEl.hasFinished){
-      planeEl.addEventListener('plane-completed', () => { 
+    if (!planeEl) {
+      console.warn('simple-navmesh-constraint: #segmented-plane not found in DOM!');
+    }
+
+    if (planeEl && !planeEl.hasFinished) {
+      planeEl.addEventListener('plane-completed', () => {
         this.planeReady = true;
         this.updateNavmeshEntities();
-      }, { once: true }); 
-    }
-    else{
+        this._buildBVHForNavmesh();       // <-- build BVH when ready
+      }, { once: true });
+    } else {
       this.planeReady = true;
       this.updateNavmeshEntities();
+      this._buildBVHForNavmesh();         // <-- build BVH immediately
     }
-    document.querySelector('#segmented-plane')
 
     this.onSceneUpdated = this.onSceneUpdated.bind(this);
-
     this.el.sceneEl.addEventListener('child-attached', this.onSceneUpdated);
     this.el.sceneEl.addEventListener('child-detached', this.onSceneUpdated);
 
     this.objects = [];
     this.excludes = [];
+    this._bvhMeshes = [];
   },
 
   remove: function () {
     this.el.sceneEl.removeEventListener('child-attached', this.onSceneUpdated);
     this.el.sceneEl.removeEventListener('child-detached', this.onSceneUpdated);
+    this._disposeBVH();
   },
 
   onSceneUpdated: function (evt) {
-    // We already have an update on the way
-    if (this.entitiesChanged) { return; }
-  
+    if (this.entitiesChanged) return;
+
     const navmeshSelector = this.data.navmesh;
     const excludeSelector = this.data.exclude;
-  
-    // If both are empty, just return.
-    if (!navmeshSelector && !excludeSelector) { return; }
-  
-    // If we have a navmesh selector, check it
+
+    if (!navmeshSelector && !excludeSelector) return;
+
     if (navmeshSelector && navmeshSelector.length > 0 && evt.detail.el.matches(navmeshSelector)) {
       this.entitiesChanged = true;
     }
-  
-    // If we have an exclude selector, check it
+
     if (excludeSelector && excludeSelector.length > 0 && evt.detail.el.matches(excludeSelector)) {
       this.entitiesChanged = true;
     }
   },
-  
+
+  // ---- BVH helpers ----
+  _patchThreeForBVH: function () {
+    const THREE = AFRAME.THREE || window.THREE;
+    if (!THREE) return;
+
+    // Idempotent patch
+    if (!THREE.BufferGeometry.prototype.computeBoundsTree) {
+      THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+      THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+    }
+    if (THREE.Mesh.prototype.raycast !== acceleratedRaycast) {
+      THREE.Mesh.prototype.raycast = acceleratedRaycast;
+    }
+  },
+
+  _buildBVHForNavmesh: function () {
+    const planeEl = document.querySelector('#segmented-plane');
+    if (!planeEl || !planeEl.object3D) return;
+
+    // Build BVH for every Mesh under the segmented plane
+    const meshes = [];
+    planeEl.object3D.traverse(obj => {
+      if (obj.isMesh && obj.geometry && !obj.geometry.boundsTree) {
+        // Some A-Frame geometries are BufferGeometry already
+        try {
+          obj.geometry.computeBoundsTree();
+          meshes.push(obj);
+        } catch (e) {
+          console.warn('BVH build failed for mesh', obj, e);
+        }
+      }
+    });
+    this._bvhMeshes = meshes;
+    this._bvhReady = true;
+  },
+
+  _disposeBVH: function () {
+    if (!this._bvhMeshes) return;
+    for (const m of this._bvhMeshes) {
+      if (m && m.geometry && m.geometry.disposeBoundsTree) {
+        try { m.geometry.disposeBoundsTree(); } catch {}
+      }
+    }
+    this._bvhMeshes.length = 0;
+    this._bvhReady = false;
+  },
 
   updateNavmeshEntities: function () {
-    if (!this.planeReady) { return; }
+    if (!this.planeReady) return;
     this.objects.length = 0;
     this.excludes.length = 0;
-  
-    // 1) Instead of using this.data.navmesh, we use #segmented-plane
-    const planeEl = document.querySelector('#segmented-plane')
-    if (!planeEl) {
-      console.warn('simple-navmesh-constraint: #segmented-plane not found in DOM!');
-    } else {
-      // 2) Push its THREE.Object3D into this.objects
-      this.objects.push(planeEl.object3D);
-    }
-  
-    // dont need this for now, but eh
+
+    const planeEl = document.querySelector('#segmented-plane');
+    if (planeEl) this.objects.push(planeEl.object3D);
+
     if (this.data.exclude.length > 0) {
       for (const excluded of document.querySelectorAll(this.data.exclude)) {
         this.objects.push(excluded.object3D);
         this.excludes.push(excluded);
       }
     }
-  
+
     this.entitiesChanged = false;
   },
-  
 
   update: function () {
     this.lastPosition = null;
     this.xzOrigin = this.data.xzOrigin ? this.el.querySelector(this.data.xzOrigin) : this.el;
-
     this.updateNavmeshEntities();
   },
 
@@ -299,44 +330,36 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
     const nextPosition = new THREE.Vector3();
     const tempVec = new THREE.Vector3();
     const scanPattern = [
-      [0,1], // Default the next location
-      [0,0.5], // Check that the path to that location was fine
-      [30,0.4], // A little to the side shorter range
-      [-30,0.4], // A little to the side shorter range
-      [60,0.2], // Moderately to the side short range
-      [-60,0.2], // Moderately to the side short range
-      [80,0.06], // Perpendicular very short range
-      [-80,0.06], // Perpendicular very short range
+      [0,1],[0,0.5],[30,0.4],[-30,0.4],[60,0.2],[-60,0.2],[80,0.06],[-80,0.06],
     ];
     const down = new THREE.Vector3(0,-1,0);
     const raycaster = new THREE.Raycaster();
+    raycaster.firstHitOnly = true; // <-- BVH fast-path (returns earliest hit)
     const gravity = -1;
     const maxYVelocity = 0.5;
     const results = [];
     let yVel = 0;
     let firstTry = true;
-    
+
     return function tick(time, delta) {
       if (this.data.enabled === false) return;
-      if (this.entitiesChanged) {
-        this.updateNavmeshEntities();
-      }
+      if (this.entitiesChanged) this.updateNavmeshEntities();
       if (this.lastPosition === null) {
         firstTry = true;
         this.lastPosition = new THREE.Vector3();
         this.xzOrigin.object3D.getWorldPosition(this.lastPosition);
         if (this.data.xzOrigin) this.lastPosition.y -= this.xzOrigin.object3D.position.y;
       }
-      
+
       const el = this.el;
       if (this.objects.length === 0) return;
 
       this.xzOrigin.object3D.getWorldPosition(nextPosition);
       if (this.data.xzOrigin) nextPosition.y -= this.xzOrigin.object3D.position.y;
       if (nextPosition.distanceTo(this.lastPosition) <= 0.01) return;
-      
+
       let didHit = false;
-      // So that it does not get stuck it takes as few samples around the user and finds the most appropriate
+
       scanPatternLoop:
       for (const [angle, distance] of scanPattern) {
         tempVec.subVectors(nextPosition, this.lastPosition);
@@ -347,47 +370,34 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
         tempVec.y -= this.data.height;
         raycaster.set(tempVec, down);
         raycaster.far = this.data.fall > 0 ? this.data.fall + maxYVelocity : Infinity;
+
         raycaster.intersectObjects(this.objects, true, results);
-        
+
         if (results.length) {
-          // If it hit something we want to avoid then ignore it and stop looking
           for (const result of results) {
-            if(this.excludes.includes(result.object.el)) {
-              results.splice(0);
+            if (this.excludes.includes(result.object.el)) {
+              results.length = 0; // faster clear
               continue scanPatternLoop;
             }
           }
           const hitPos = results[0].point;
-          results.splice(0);
+          results.length = 0;
           hitPos.y += this.data.height;
 
-          // ========
-          //  GRAVITY 
-          // ========
-          // if (nextPosition.y - (hitPos.y - yVel*2) > 0.01) {
-          //   yVel += Math.max(gravity * delta * 0.001, -maxYVelocity);
-          //   hitPos.y = nextPosition.y + yVel;
-          // } else {
-          //   yVel = 0;
-          // }
-          
           tempVec.copy(hitPos);
           this.xzOrigin.object3D.parent.worldToLocal(tempVec);
           tempVec.sub(this.xzOrigin.object3D.position);
           if (this.data.xzOrigin) tempVec.y += this.xzOrigin.object3D.position.y;
           this.el.object3D.position.add(tempVec);
-          
+
           this.lastPosition.copy(hitPos);
           didHit = true;
           break;
         }
-        
       }
-      
-      if (didHit) {
-        firstTry = false;
-      }
-      
+
+      if (didHit) firstTry = false;
+
       if (!firstTry && !didHit) {
         this.el.object3D.position.copy(this.lastPosition);
         this.el.object3D.parent.worldToLocal(this.el.object3D.position);

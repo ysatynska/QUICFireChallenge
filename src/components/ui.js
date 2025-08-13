@@ -13,7 +13,6 @@ AFRAME.registerComponent('compass-rotate', {
   }
 });
 
-
 AFRAME.registerComponent('simulation-controls', {
   init () {
     const treesEntity = document.querySelector('#trees-entity');
@@ -28,31 +27,32 @@ AFRAME.registerComponent('simulation-controls', {
     } else {
       this.setupControls(treesEntity);
     }
-    
-    
   },
 
   setupControls (treesEntity) {
     /* ---------- DOM refs ---------- */
-    const $ = id => document.getElementById(id);
-    const contentEl    = $('controls-content');
-    const loadingEl    = $('controls-loading-state');
-    const minimizeBtn  = $('minimize-button');
-    const simSpeedSlider  = $('speed-slider');
-    const movSpeedSlider  = $('mov-speed-slider');
-    const speedValueEl = $('speed-value');
-    const movSpeedValueEl  = $('mov-speed-value');
+    const contentEl    = document.getElementById('controls-content');
+    const loadingEl    = document.getElementById('controls-loading-state');
+    const minimizeBtn  = document.getElementById('minimize-button');
+    const simSpeedSlider  = document.getElementById('speed-slider');
+    const speedValueEl = document.getElementById('speed-value');
 
-    const startBtn  = $('initial-start-button');
-    const pauseBtn  = $('pause-resume-button');
-    const resetBtn  = $('reset-button');
+    // movement speed slider refs
+    const movSpeedSlider  = document.getElementById('mov-speed-slider');
+    const movSpeedValueEl  = document.getElementById('mov-speed-value');
+    const navmeshMovSpeedSlider = document.getElementById('navmesh-mov-speed-slider');
+    const navmeshMovSpeedValue = document.getElementById('navmesh-mov-speed-value');
+    
+    const startBtn  = document.getElementById('initial-start-button');
+    const pauseBtn  = document.getElementById('pause-resume-button');
+    const resetBtn  = document.getElementById('reset-button');
 
-    const groundCB    = $('toggle-ground');
-    const treeFireCB  = $('toggle-treefires');
-    const treesCB     = $('toggle-trees');
-    const navmeshCB   = $('toggle-navmesh'); 
-    const statsCB     = $('toggle-stats');
-    const minimapCB   = $('toggle-minimap');
+    const groundCB    = document.getElementById('toggle-ground');
+    const treeFireCB  = document.getElementById('toggle-treefires');
+    const treesCB     = document.getElementById('toggle-trees');
+    const navmeshCB   = document.getElementById('toggle-navmesh'); 
+    const statsCB     = document.getElementById('toggle-stats');
+    const minimapCB   = document.getElementById('toggle-minimap');
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
@@ -113,7 +113,6 @@ AFRAME.registerComponent('simulation-controls', {
       }
     }); 
 
-    //saves schema between toggles
     minimapCB.addEventListener('change', function (e) {
       if (!e.target.checked) {
         sceneEl._savedMinimapData = JSON.parse(JSON.stringify(sceneEl.getAttribute('minimap-overlay')));
@@ -136,7 +135,6 @@ AFRAME.registerComponent('simulation-controls', {
       if (fireLogs?.isPlaying) pauseBtn.click();
       const v = e.target.checked;
       treesEntity.object3D.visible = v;
-      /* sync tree-fire checkbox */
       if (treeFireCB.checked !== v) {
       treeFireCB.checked = v;
       treeFireCB.dispatchEvent(new Event('change'));
@@ -151,21 +149,30 @@ AFRAME.registerComponent('simulation-controls', {
       }
     });
 
+    // GHOST MOVEMENT SPEED CODE
     //ASSUMES RESOLUTION OF 2m
     // ---- movement speed (1 scene unit = 2 m real) ----
-    // load: convert stored scene-units → real m/s for the slider
     const sceneSpeed = cameraEl.getAttribute('camera-controls')?.speed ?? 25;  // scene units /s
     movSpeedSlider.value      = sceneSpeed * 2;       // real m/s
-    console.log(cameraEl.getAttribute('camera-controls')?.speed);
-    console.log(sceneSpeed," ", movSpeedSlider.value);
     movSpeedValueEl.textContent = `${movSpeedSlider.value} m/s`;
 
     movSpeedSlider.addEventListener('input', e => {
       const real   = parseFloat(e.target.value); // what user sees, m/s
       const scene  = real / 2;                   // convert to scene units
       movSpeedValueEl.textContent = `${real.toFixed(1)} m/s`;
-      console.log("changing speed to ",scene);
       cameraEl.setAttribute('camera-controls', 'speed', scene);
+    });
+
+    // NAVMESH MOVEMENT SPEED CODE
+    const wasdControls = cameraEl.getAttribute('wasd-controls');
+    const initialAcceleration = wasdControls?.acceleration ?? 20;
+    navmeshMovSpeedSlider.value = initialAcceleration;
+    navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)} m/s`;
+
+    navmeshMovSpeedSlider.addEventListener('input', e => {
+      const newAcceleration = parseFloat(e.target.value);
+      navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} m/s`;
+      cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
     });
 
     //==========================
@@ -181,14 +188,14 @@ AFRAME.registerComponent('simulation-controls', {
         findLandingSpot();
         if (comp) {
           cameraEl.setAttribute('simple-navmesh-constraint', 'enabled', true);
-          cameraEl.setAttribute('camera-controls', 'fly', false);
+          cameraEl.setAttribute('wasd-controls', 'fly', false);
           comp.updateNavmeshEntities(); // refresh targets
         } else {
           cameraEl.setAttribute('simple-navmesh-constraint', 'enabled: true');
         }
       } else {
         if (comp) cameraEl.setAttribute('simple-navmesh-constraint', 'enabled', false);
-        cameraEl.setAttribute('camera-controls', 'fly', true);
+        cameraEl.setAttribute('wasd-controls', 'fly', true);
       }
     });
     
