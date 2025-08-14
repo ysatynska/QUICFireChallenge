@@ -101,14 +101,14 @@
       simple-navmesh-constraint
       wasd-controls="acceleration:20"
         >
-      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 90">
+      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
         <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
       </a-entity>
     </a-camera>
     
     <a-entity 
       id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 20"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 50"
       fire-manager
       fire-from-logs = "speed: 30"
     >

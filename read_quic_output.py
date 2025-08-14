@@ -6,7 +6,6 @@ import argparse
 import re
 import sys
 import zipfile
-import tempfile
 from pathlib import Path
 from tqdm import tqdm
 

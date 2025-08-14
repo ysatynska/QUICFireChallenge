@@ -7,8 +7,8 @@
     "start": "python starter.py"
   },
   "author": "Liz Satynska & Moazzam Maan",
-  "license": "ISC",
-  "description": "idek dawg",
+  "license": "MIT",
+  "description": "QUIC-Fire Output visualization web-tool",
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.0.0",
     "aframe": "^1.5.0",

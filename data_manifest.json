@@ -525,39 +525,39 @@
   "Ft_Huachuca_TechChallenge_bigfire_newfuels": {
     "inputs": {
       "Ft_Huachuca_TechChallenge_bigfire_newfuels/Output/QF_elevation.bin": {
-        "mtimeMs": 1749233529000,
+        "mtimeMs": 1755105895667,
         "path": "Ft_Huachuca_TechChallenge_bigfire_newfuels/Output/QF_elevation.bin",
         "size": 1341396
       },
       "Ft_Huachuca_TechChallenge_bigfire_newfuels/Output/mburnt_integ.zip": {
-        "mtimeMs": 1749226482000,
+        "mtimeMs": 1755106505673,
         "path": "Ft_Huachuca_TechChallenge_bigfire_newfuels/Output/mburnt_integ.zip",
         "size": 825127368
       },
       "Ft_Huachuca_TechChallenge_bigfire_newfuels/QU_simparams.inp": {
-        "mtimeMs": 1751640969871,
+        "mtimeMs": 1755105895582,
         "path": "Ft_Huachuca_TechChallenge_bigfire_newfuels/QU_simparams.inp",
-        "size": 1587
+        "size": 1588
       },
       "Ft_Huachuca_TechChallenge_bigfire_newfuels/final_treelist.txt": {
-        "mtimeMs": 1749233528000,
+        "mtimeMs": 1755105895591,
         "path": "Ft_Huachuca_TechChallenge_bigfire_newfuels/final_treelist.txt",
         "size": 2570006
       }
     },
     "outputs": {
       "public/data/fire/fire_logs": {
-        "mtimeMs": 1754865685404,
+        "mtimeMs": 1755106839191,
         "path": "public/data/fire/fire_logs",
         "size": 422943
       },
       "public/data/terrain/dem.csv": {
-        "mtimeMs": 1754865685427,
+        "mtimeMs": 1755106839212,
         "path": "public/data/terrain/dem.csv",
         "size": 1006028
       },
       "public/data/trees/treelist.csv": {
-        "mtimeMs": 1754865685538,
+        "mtimeMs": 1755106839327,
         "path": "public/data/trees/treelist.csv",
         "size": 2137860
       }
