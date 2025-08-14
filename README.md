@@ -19,7 +19,9 @@ This guide will walk you through setting up and running the QUIC-Fire visualizat
 
 ---
 
-## Step 0 (skip if already have numpy and tqdm installed): Install Python dependencies from `requirements.txt`
+## Step 0: Install Python dependencies from `requirements.txt`
+
+Skip to Step 1 if already have numpy and tqdm installed.
 
 From the repository root, run:
 ```bash
@@ -73,7 +75,7 @@ The provided QUIC-Fire directory **must** contain:
 - `Output/QF_elevation.bin`
 - `Output/mburnt_integ.zip`
 - `QU_simparams.inp`
-- `final_treelist.txt`
+- `final_treelist.txt` (can be named differently as long as the name contains 'treelist')
 
 ---
 
