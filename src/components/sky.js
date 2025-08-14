@@ -1,5 +1,26 @@
 import { EXRLoader } from 'https://esm.sh/three/examples/jsm/loaders/EXRLoader.js';
 
+/**
+ * Component: exr-environment-map
+ *
+ * Purpose:
+ *   Loads an EXR (HDRI) equirectangular texture and applies it to the scene as both
+ *   environment (for reflections) and visible background. Optionally spawns a sky dome
+ *   that either autorotates or is locked to the active camera.
+ *
+ * Schema:
+ *   - src {asset}           URL/asset id of the EXR texture to load.
+ *   - autorotate {boolean}  When true, creates a sky dome that rotates over time. Default: false.
+ *   - rotationSpeed {number} Angular speed for autorotation in radians/second. Default: 0.05.
+ *   - lockToCamera {boolean} When true, parents the sky dome to the active camera and disables rotation. Default: false.
+ *
+ * Preconditions:
+ *   - Attached to the <a-scene> entity (uses scene-level camera and events).
+ *   - Global THREE and EXRLoader are available.
+ *   - A valid EXR source is provided via `src` and is fetchable (CORS/paths configured).
+ *   - An active camera will exist (A-Frame will emit 'camera-set-active'); required when lockToCamera=true.
+ *   - A-Frame’s <a-sky> primitive is available to host the sky dome.
+ */
 AFRAME.registerComponent('exr-environment-map', {
   schema: {
     src: { type: 'asset' },

@@ -478,7 +478,7 @@ def convert_treelist_to_csv(treelist_path: str | Path, output_csv_path: str | Pa
             writer.writerow(output_column_names)
             writer.writerows(tree_data)
 
-        print(f"✅ Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
+        print(f"Converted {len(tree_data)} trees from {treelist_path.name} to {output_csv_path}")
 
 
     # ----------------------------------------------------------------------

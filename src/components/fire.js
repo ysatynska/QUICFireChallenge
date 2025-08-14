@@ -1,3 +1,33 @@
+/**
+/**
+ * Component: fire-manager
+ *
+ * Purpose:
+ *   Orchestrates and animates wildfire effects: tracks active fires, advances burn stages based on
+ *   simulation time, renders ground and tree flames via instanced meshes, and places/removes
+ *   minimap markers for burning items.
+ *
+ * Schema:
+ *   None.
+ *
+ * Preconditions:
+ *   - A-Frame scene is initialized (this.el.sceneEl exists).
+ *   - window.THREE is available with: TextureLoader, PlaneGeometry, TetrahedronGeometry, InstancedMesh,
+ *     ShaderMaterial, MeshBasicMaterial, Matrix4, Vector3, Quaternion, DynamicDrawUsage, DoubleSide,
+ *     AdditiveBlending.
+ *   - An asset with id "#fireAtlas" exists and loads successfully (its .src is valid) for the ground-fire atlas.
+ *   - A global function createTreeFireMaterial() exists and returns a THREE.ShaderMaterial that:
+ *       • exposes a uniforms.uTime number,
+ *       • is compatible with an instanced float attribute named 'aStartTime'.
+ *   - An element "#segmented-plane" exists and exposes a 2D array squareFaces indexable as [z][x].
+ *   - To advance fires over time: the same entity has a 'fire-from-logs' component exposing
+ *       { simulationReady:boolean, simulationTime:number, data:{ speed:number } }.
+ *   - External callers wait for this component to emit 'fire-resources-ready' before calling
+ *       igniteTree / igniteSquareFace / ignite (instancers must be initialized).
+ *   - Arguments passed to public methods are well-formed:
+ *       • igniteTree(treeData): { id, pos:[x,y,z], burnStage, height, crownDiameter, sourceObject?:{mesh?} }.
+ *       • igniteSquareFace(squareFace): { id, pos:[x,y,z], burnStage? }.
+ */
 AFRAME.registerComponent('fire-manager', {
   init: function() {
     this.sceneEl = this.el.sceneEl;
@@ -610,6 +640,29 @@ _initThreeJSResources: function() {
   },
 });
 
+/**
+ * Component: fire-from-logs
+ *
+ * Purpose:
+ *   Replays ignition events from a timestamped log into the scene, advancing simulated time
+ *   at a configurable rate and delegating visual effects to the 'fire-manager' component.
+ *
+ * Schema:
+ *   - src {string}        Filename under '/data/fire/' to fetch and parse. Each valid data line begins
+ *                         with a numeric timestamp followed by coordinate pairs.
+ *   - speed {number}      Playback rate multiplier for simulation time (1 = real time).
+ *   - resolution {number} Multiplier applied to log coordinates before indexing the grid.
+ *
+ * Preconditions:
+ *   - Runs inside an initialized A-Frame scene (this.el.sceneEl exists).
+ *   - The hosting entity will emit 'all-trees-loaded' after this component’s init (triggers log loading).
+ *   - An element '#segmented-plane' exists and exposes a 2D array 'squareFaces' addressable as [y][x].
+ *   - The same entity has a 'fire-manager' component exposing igniteTree(...) and igniteSquareFace(...).
+ *   - The log file is reachable at '/data/fire/' + src (CORS-permitted) and lines parse to a numeric
+ *     timestamp followed by coordinate pairs.
+ *   - Browser provides fetch and requestAnimationFrame.
+ *   - A DOM element with id 'pause-resume-button' exists (invoked when replay auto-pauses at end).
+ */
 AFRAME.registerComponent('fire-from-logs', {
   schema: {
     src: {type: 'string', default: 'fire_logs'},
@@ -762,6 +815,24 @@ setupReplay () {
   }
 });
 
+/**
+ * createTreeFireMaterial()
+ *
+ * Expects:
+ * - Global THREE available.
+ * - A DOM/asset element with id "#fireAtlas" whose .src points to a sprite atlas image.
+ * - Atlas laid out in uCols × uRows tiles (defaults used here: 10 × 6).
+ * - The consumer will use this with a THREE.InstancedMesh built from PlaneGeometry(1,1).
+ * - The InstancedMesh geometry provides a per-instance float attribute 'aStartTime' in [0,1).
+ * - Caller will advance animation by updating material.uniforms.uTime (milliseconds) each frame.
+ *
+ * Outputs:
+ * - A THREE.ShaderMaterial configured to:
+ *     • sample frames from the atlas via (uCols, uRows, uDuration) and 'aStartTime'
+ *     • billboard in view space and size from instanceMatrix scale
+ *     • render with additive blending, transparent=true, depthWrite=false, depthTest=true
+ *     • use linear filtering, no mipmaps, clamp-to-edge; UVs computed per frame/tile
+ */
 function createTreeFireMaterial() {
   const fireAtlasEl = document.querySelector('#fireAtlas');
   const texture = new THREE.TextureLoader().load(fireAtlasEl.src);

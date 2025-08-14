@@ -1,5 +1,21 @@
-// Rotates the compass so its red arrow keeps pointing toward
-//      world –Z (north). Attach to the HUD parent, NOT to the camera.
+/**
+ * Component: compass-rotate
+ *
+ * Purpose:
+ *   Counter-rotates a HUD or UI compass element so it always points to world north as the camera yaws.
+ *   Supports a user defined clockwise offset.
+ *
+ * Schema:
+ *   - CW_Offset {number}
+ *       Clockwise heading offset in degrees. Positive values rotate the compass clockwise.
+ *       Use to align the compass texture or to set magnetic vs true north. Default: 0.
+ *
+ * Preconditions:
+ *   - window.THREE is loaded and THREE.MathUtils.degToRad is available.
+ *   - The scene has an active camera at el.sceneEl.camera.el with a valid object3D and rotation.y.
+ *   - The entity that uses this component has a writable object3D.rotation.z.
+ *   - The compass graphic is oriented so a positive rotation about +Z spins it clockwise on screen.
+ */
 AFRAME.registerComponent('compass-rotate', {
   schema:{
     CW_Offset:  { type: "number", default: 0 },
@@ -13,6 +29,39 @@ AFRAME.registerComponent('compass-rotate', {
   }
 });
 
+/**
+ * Component: simulation-controls
+ *
+ * Purpose:
+ *   Wires a control panel to a running fire simulation. Handles panel visibility, playback
+ *   (start, pause/resume, reset), simulation speed, movement speed sliders, stats toggle,
+ *   minimap overlay toggle with state restore, and navmesh constraint toggle with safe
+ *   landing via raycasting onto the segmented plane.
+ *
+ * Schema:
+ *   None.
+ *
+ * Preconditions:
+ *   - Global THREE is available.
+ *   - DOM elements exist by id:
+ *       controls-content, controls-loading-state, minimize-button,
+ *       speed-slider, speed-value,
+ *       mov-speed-slider, mov-speed-value,
+ *       navmesh-mov-speed-slider, navmesh-mov-speed-value,
+ *       initial-start-button, pause-resume-button, reset-button,
+ *       toggle-ground, toggle-treefires, toggle-trees, toggle-navmesh,
+ *       toggle-stats, toggle-minimap.
+ *   - Scene and entities:
+ *       a-scene present, #camera exists, #segmented-plane exists and provides
+ *       segLenW, segLenH, and a mesh with geometry attributes.position.
+ *       #trees-entity exists and either sets all_trees_loaded true or fires all-trees-loaded.
+ *   - Components and APIs:
+ *       treesEntity has fire-from-logs (play, togglePause, resetSimulation, isPlaying, data.speed).
+ *       treesEntity has fire-manager (extinguishAllFires, activeFires with type and fireEntities,
+ *       groundFiresA and groundFiresB visibility).
+ *       #camera uses camera-controls (speed) and wasd-controls (acceleration, fly).
+ *       simple-navmesh-constraint is installed on #camera and supports enabled and updateNavmeshEntities.
+ */
 AFRAME.registerComponent('simulation-controls', {
   init () {
     const treesEntity = document.querySelector('#trees-entity');
@@ -279,6 +328,287 @@ AFRAME.registerComponent('simulation-controls', {
       const localCorner = new THREE.Vector3(positions[cornerIdx], positions[cornerIdx + 1], positions[cornerIdx + 2]);
       const worldCorner = planeMesh.localToWorld(localCorner.clone());
       teleportCamera(worldCorner);
+    }
+  }
+});
+
+/**
+ * Component: minimap-overlay
+ *
+ * Purpose:
+ *   Renders a top-down minimap as a fixed overlay using a secondary Three.js camera and renderer.
+ *   Appends a transparent WebGL canvas with a background image (#mmbg), auto-sizes with the window,
+ *   and redraws on a timer. Supports perspective or orthographic projection.
+ *
+ * Schema:
+ *   - pixelRatio {number}     Renderer pixel ratio for clarity vs performance. Default: 0.5.
+ *   - intervalMs {number}     Milliseconds between re-renders. Default: 250.
+ *   - orthographic {boolean}  Use OrthographicCamera when true, else PerspectiveCamera. Default: false.
+ *   - attachTo {string}       CSS selector to attach the canvas. "body" uses document.body. Default: "body".
+ *   - fov {number}            Vertical FOV in degrees for perspective mode. Default: 30.
+ *   - near {number}           Near clipping plane distance. Default: 0.1.
+ *   - far {number}            Far clipping plane distance. Default: 10000.
+ *   - orthoHalf {number}      Half width used to set the orthographic frustum. Default: 500.
+ *   - viewFrac {number}       Fraction of window height for minimap size (square). Default: 0.2.
+ *
+ * Preconditions:
+ *   - window.THREE is loaded and provides WebGLRenderer, Cameras, Vector3.
+ *   - An element with id "#segmented-plane" exists, exposes segLenW, segLenH, remainingElevationData,
+ *     and fires the "plane-completed" event before minimap init.
+ *   - An image or asset with id "#mmbg" exists and has a valid .src for the canvas background.
+ *   - A camera entity with id "#camera" exists. The component attaches a child entity with the "minimap-arrow" component.
+ *   - The "minimap-arrow" component and its asset "assets/ui/minimap-arrow.png" are available.
+ *   - Objects you want visible on the minimap are on layer 7 (miniCam enables layer 7 and disables 0), or adjust layers.
+ *   - The DOM node referenced by `attachTo` exists, or use "body".
+ */
+AFRAME.registerComponent("minimap-overlay", {
+  schema: {
+    pixelRatio:  { type: "number", default: 0.5 },
+    intervalMs:  { type: "number", default: 250 },
+    orthographic:{ type: "boolean",default: false },
+    attachTo:    { type: "string", default: "body" },
+    fov:         { type: "number", default: 30 },
+    near:        { type: "number", default: 0.1 },
+    far:         { type: "number", default: 10000 },
+    orthoHalf:   { type: "number", default: 500 },
+    viewFrac:    { type: "number", default: 0.2 }
+  },
+
+  init: function () {
+    const planeEl = document.querySelector("#segmented-plane");
+    planeEl.addEventListener("plane-completed", () => {
+      const THREE = window.THREE;
+
+      this.miniRenderer = new THREE.WebGLRenderer({
+        antialias: false,
+        alpha: true,
+        powerPreference: "low-power",
+        stencil: false,
+        depth: true,
+        preserveDrawingBuffer: false
+      });
+      this.miniRenderer.shadowMap.enabled = false;
+      this.miniRenderer.setClearAlpha(0);
+      this.miniRenderer.setPixelRatio(this.data.pixelRatio);
+
+      this.backgroundSrc = document.querySelector("#mmbg").src;
+
+      const dom = this.miniRenderer.domElement;
+      dom.style.backgroundImage = `url(${this.backgroundSrc})`;
+      dom.style.backgroundSize = "contain"; 
+      dom.style.backgroundPosition = "center";
+      dom.style.position = "fixed";
+      dom.style.left = "12px";
+      dom.style.top  = "12px";
+      dom.style.pointerEvents = "none";
+      dom.style.zIndex = "999";
+
+      dom.style.boxSizing = "border-box";
+      dom.style.border = "1px solid rgba(255,255,255,0.9)"; 
+      dom.style.borderRadius = "5px";                      
+      dom.style.boxShadow = "0 6px 18px rgba(0,0,0,0.35)";  
+
+      const parent =
+        this.data.attachTo === "body"
+          ? document.body
+          : document.querySelector(this.data.attachTo);
+      parent.appendChild(dom);
+
+      this.scene = this.el.sceneEl.object3D;
+      if (this.data.orthographic) {
+        this.miniCam = new THREE.OrthographicCamera(-1, 1, 1, -1, this.data.near, this.data.far);
+      } else {
+        this.miniCam = new THREE.PerspectiveCamera(this.data.fov, 1, this.data.near, this.data.far);
+      }
+
+      this._computeAndApplyLocation();
+
+      this.miniCam.layers.enable(7);
+      this.miniCam.layers.disable(0);
+
+      this._resize = () => {
+        const h = Math.max(1, Math.floor(window.innerHeight * this.data.viewFrac));
+        const w = h;
+        this.miniRenderer.setSize(w, h, false);
+        dom.style.width = w + "px";
+        dom.style.height = h + "px";
+        if (this.miniCam.isPerspectiveCamera) {
+          this.miniCam.aspect = w / h;
+          this.miniCam.updateProjectionMatrix();
+        } else {
+          const aspect = w / h;
+          const halfW = this.data.orthoHalf;
+          const halfH = halfW / aspect;
+          this.miniCam.left = -halfW;
+          this.miniCam.right =  halfW;
+          this.miniCam.top =    halfH;
+          this.miniCam.bottom = -halfH;
+          this.miniCam.updateProjectionMatrix();
+        }
+      };
+      this._resize();
+      window.addEventListener("resize", this._resize);
+
+      // create the arrow entity and attach the component
+      this._arrowEnt = document.createElement("a-entity");
+      this._arrowEnt.setAttribute("minimap-arrow", {
+        src: "assets/ui/minimap-arrow.png"
+      });
+      // // add to the camera so it tracks the active camera
+      document.querySelector("#camera").appendChild(this._arrowEnt);
+
+      this._acc = this.data.intervalMs;
+    }, { once: true });
+  },
+
+  _computeAndApplyLocation: function () {
+    const THREE = window.THREE;
+    const planeEl = document.querySelector("#segmented-plane");
+    const segLenW = parseFloat(planeEl.segLenW);
+    const segLenH = parseFloat(planeEl.segLenH);
+    const padding = 1.12;
+
+    const centerX = segLenW / 2;
+    const centerZ = segLenH / 2;
+
+    const aspect = window.innerWidth / window.innerHeight;
+    const vfovRad = (this.data.fov * Math.PI) / 180;
+    const hfovRad = 2 * Math.atan(aspect * Math.tan(vfovRad / 2));
+
+    const halfNeeded = Math.max(segLenW, segLenH) * 0.5 * padding;
+    const halfAngleLim = Math.min(vfovRad / 2, hfovRad / 2);
+    const requiredY = halfNeeded / Math.tan(halfAngleLim);
+
+    const maxElevationInPlane = Math.max(...planeEl.remainingElevationData.filter(Number.isFinite));
+
+    const finalPos = new THREE.Vector3(centerX, requiredY + maxElevationInPlane, centerZ);
+    this.miniCam.position.copy(finalPos);
+    this.miniCam.lookAt(centerX, 0, centerZ);
+  },
+
+tick: function (t, dt) {
+    if (!this.miniRenderer || !this.miniCam || !this.scene) return;
+    this._acc += dt;
+    if (this._acc < this.data.intervalMs) return;
+    this._acc = 0;
+
+    //to make sure bg doesn't affect the minimap
+    const originalBackground = this.scene.background;
+    this.scene.background = null;
+    this.miniRenderer.render(this.scene, this.miniCam);
+    this.scene.background = originalBackground;
+  },
+  remove: function () {
+    if (this._resize) window.removeEventListener("resize", this._resize);
+    if (this.miniRenderer) {
+      const el = this.miniRenderer.domElement;
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      this.miniRenderer.dispose();
+    }
+    document.querySelector("#camera").removeChild(this._arrowEnt);
+  }
+});
+
+/**
+ * Component: minimap-arrow
+ *
+ * Purpose:
+ *   Follows the parent entity (e.g., the active camera) with a textured, top-down arrow
+ *   placed on a specified Three.js layer for rendering in a minimap.
+ *
+ * Schema:
+ *   - src {string}           Image URL/path for the arrow texture (expects transparency).
+ *   - heightOffset {number}  World-space vertical offset above the tracked entity, in units. Default: 50.
+ *   - layer {number}         Three.js render layer for the arrow (must match the minimap camera’s enabled layer). Default: 7.
+ *
+ * Preconditions:
+ *   - window.THREE is available and the A-Frame scene is running.
+ *   - An element with id "#segmented-plane" exists and exposes a numeric segLenH used to size the arrow.
+ *   - This component is attached to the entity you want the arrow to follow (commonly the active camera entity).
+ *   - The texture provided via `src` is reachable and has transparency for proper compositing.
+ *   - The minimap camera is configured to render the same `layer` value; other layers may be disabled.
+ */
+AFRAME.registerComponent("minimap-arrow", {
+  schema: {
+    src:          { type: "string" },
+    heightOffset: { type: "number", default: 50 },
+    layer:        { type: "number", default: 7 }
+  },
+
+  init: function () {
+    const THREE = window.THREE;
+
+    this._setLayerDeep = (obj, layer) => {
+      if (!obj) return;
+      obj.layers.set(layer);
+      obj.traverse(child => child.layers.set(layer));
+    };
+
+    this.arrowEl = document.createElement("a-entity");
+    const plane = document.querySelector("#segmented-plane");
+    this.data.size = Math.floor(plane.segLenH / 10);
+
+    this.arrowEl.setAttribute("geometry", {
+      primitive: "plane",
+      width: this.data.size,
+      height: this.data.size
+    });
+    this.arrowEl.setAttribute("material", {
+      src: this.data.src,
+      transparent: true,
+      shader: "flat",
+      side: "double",
+      alphaTest: 0.01
+    });
+
+    // front face points downward toward a top-down camera
+    this.arrowEl.setAttribute("rotation", "-90 0 0");
+
+    // put the wrapper object on the target layer + its children
+    this.arrowEl.object3D.layers.set(this.data.layer);
+    this._onMeshReady = (e) => {
+      if (e.detail?.type !== "mesh") return;
+      const mesh = this.arrowEl.getObject3D("mesh");
+      if (mesh) {
+        this._setLayerDeep(mesh, this.data.layer);
+        mesh.renderOrder = 999;
+      }
+    };
+    this.arrowEl.addEventListener("object3dset", this._onMeshReady);
+
+    // add to scene
+    this.el.sceneEl.appendChild(this.arrowEl);
+
+    // cache vectors for tick()
+    this.worldPos = new THREE.Vector3();
+    this.worldDir = new THREE.Vector3();
+
+    // also try immediately in case mesh already exists
+    const existing = this.arrowEl.getObject3D("mesh");
+    if (existing) this._setLayerDeep(existing, this.data.layer);
+  },
+
+  tick: function () {
+    // follow the parent (camera)
+    this.el.object3D.getWorldPosition(this.worldPos);
+    this.arrowEl.object3D.position.set(
+      this.worldPos.x + this.data.size / 2,
+      this.worldPos.y + this.data.heightOffset,
+      this.worldPos.z - this.data.size / 2
+    );
+
+    // face camera yaw
+    this.el.object3D.getWorldDirection(this.worldDir);
+    const yaw = Math.atan2(this.worldDir.x, this.worldDir.z);
+    this.arrowEl.object3D.rotation.y = yaw;
+  },
+
+  remove: function () {
+    if (this._onMeshReady) {
+      this.arrowEl.removeEventListener("object3dset", this._onMeshReady);
+    }
+    if (this.arrowEl && this.arrowEl.parentNode) {
+      this.el.sceneEl.removeChild(this.arrowEl);
     }
   }
 });

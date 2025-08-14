@@ -1,6 +1,24 @@
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
 
-//PRE: PLANE ID MUST BE "segmented-plane".
+/**
+ * Component: input-data-from-file
+ *
+ * Purpose:
+ *   Loads a terrain text file, parses the first line for segment dimensions, stores the remaining
+ *   elevation data on the entity, configures the plane geometry accordingly, and emits 'segments-ready'.
+ *
+ * Schema:
+ *   - filename {string}  File name under '/data/terrain/' to fetch and parse. Default: 'inputdata.txt'.
+ *
+ * Preconditions:
+ *   - Attached to the entity with id 'segmented-plane'.
+ *   - A-Frame scene is initialized (this.el.sceneEl exists).
+ *   - Browser supports fetch, and GET to '/data/terrain/{filename}' is allowed (same-origin/CORS).
+ *   - File is non-empty, contains at least one newline, and its first line has two integers:
+ *     segments_height and segments_width (whitespace-separated). Remainder of the file is essentially
+ *     a heightmap (also whitespace-separated).
+ *   - The entity permits setting its 'geometry' component (primitive 'plane').
+ */
 AFRAME.registerComponent("input-data-from-file", {
   schema: {
     filename: { type: "string", default: "inputdata.txt" },
@@ -60,7 +78,29 @@ AFRAME.registerComponent("input-data-from-file", {
   },
 });
 
-//PRE: PLANE ID MUST BE "segmented-plane". must also include the other comp.
+/**
+ * Component: add-elevation
+ *
+ * Purpose:
+ *   Converts parsed elevation text into a height-mapped plane. Rebuilds indexed geometry,
+ *   assigns UVs, constructs per-cell metadata (squareFaces), rotates the mesh upright,
+ *   teleports the camera to a corner, and emits 'plane-completed'.
+ *
+ * Schema:
+ *   None.
+ *
+ * Preconditions:
+ *   - Attached to the entity with id 'segmented-plane'.
+ *   - A-Frame scene is initialized (this.el.sceneEl exists).
+ *   - window.THREE is available (BufferGeometry, BufferAttribute, Vector3).
+ *   - The same entity has 'input-data-from-file' which has:
+ *       • emitted 'segments-ready',
+ *       • set numeric segLenH and segLenW,
+ *       • provided remainingElevationData as a newline/comma-separated list of heights
+ *         matching segLenH * segLenW.
+ *   - The entity’s geometry has been set to a plane so that getObject3D('mesh') returns a mesh
+ *     by the time modifyVertices() runs.
+ */
 AFRAME.registerComponent("add-elevation", {
   init: function () {
     const el = this.el;
@@ -191,7 +231,29 @@ AFRAME.registerComponent("add-elevation", {
   },
 });
 
-//navmesh
+/**
+ * Component: simple-navmesh-constraint
+ *
+ * Purpose:
+ *   Keeps an entity sliding along terrain by raycasting downward and snapping to the first
+ *   eligible surface each frame; uses BVH-accelerated raycasts when available.
+ *
+ * Schema:
+ *   - enabled {boolean}   Toggles the constraint on/off each tick. Default: true.
+ *   - fall {number}       Extra downward probe distance beyond stand height, in world units. Default: 0.5.
+ *   - height {number}     Desired stand height above the hit surface (e.g., character eye height). Default: 0.8.
+ *   - exclude {string}    CSS selector of elements to ignore as hit surfaces.
+ *   - xzOrigin {string}   Optional child selector used as movement origin; if empty, the entity itself is used.
+ *
+ * Preconditions:
+ *   - Global THREE is available (Vector3, Raycaster).
+ *   - BVH helpers from three-mesh-bvh are defined in scope before init:
+ *       computeBoundsTree, disposeBoundsTree, acceleratedRaycast.
+ *   - The constrained entity has an object3D that can be repositioned every tick.
+ *   - To actually constrain to terrain: an element '#segmented-plane' exists, has a Mesh with geometry,
+ *     and has emitted 'plane-completed' (or is already finished) so BVH building can run.
+ *   - If 'xzOrigin' is provided, the queried child exists and has an object3D; its parent exists.
+ */
 AFRAME.registerComponent('simple-navmesh-constraint', {
   schema: {
     enabled: { default: true },

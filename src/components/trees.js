@@ -1,5 +1,27 @@
 import { Tree } from '@dgreenheck/ez-tree';
 
+/**
+ * Component: tree-terrain
+ *
+ * Purpose:
+ *   Loads tree records from a CSV, converts coordinates to scene units, optionally samples terrain
+ *   elevation, instantiates tree meshes from JSON presets, adds them to the scene, and (when available)
+ *   registers them into the segmented plane’s squareFaces grid.
+ *
+ * Schema:
+ *   - filename {string}          CSV under '/data/trees/' containing tree rows (id,x,y,height,clearStem,crownDiameter,radius,...).
+ *   - elevation {boolean}        If true, samples heights from an elevation file to place trees on terrain.
+ *   - elevation_data {string}    Elevation file path under '/data/terrain/' used when elevation=true.
+ *   - every_n_th_tree {number}   Loads every Nth row. Default: 1.
+ *
+ * Preconditions:
+ *   - Global THREE is available (Cache, FileLoader, Vector3).
+ *   - The entity '#segmented-plane' exists and has fired 'segments-ready' with numeric segLenW and segLenH properties.
+ *   - CSV '/data/trees/{filename}' is reachable and rows provide numeric columns for x,y,height (and optional crown data).
+ *   - If elevation=true: '/data/terrain/{elevation_data}' exists, contains numeric grid, and can be parsed into a rect matrix.
+ *   - If tree coordinates exceed 2×(segLenW, segLenH): '/data/coordinates/sw_corner_utm.txt' exists for global→planar conversion.
+ *   - A global Tree class is available (from EZTree) with .generate(), and JSON presets under '/assets/tree_jsons/{species}/{size}.json' loadable.
+ */
 AFRAME.registerComponent("tree-terrain", {
   schema: {
     filename: { type: "string" },
@@ -237,61 +259,5 @@ AFRAME.registerComponent("tree-terrain", {
     const Z  = R1  * (1 - dy) + R2  * dy;
 
     return Z;
-  },
-});
-
-AFRAME.registerComponent('tree-raycaster', {
-  init: function () {
-    this.el.sceneEl.addEventListener('all-trees-loaded', this.setup.bind(this));
-  },
-
-  setup: function () {
-    console.log("ADDING TREE RAYCASTER");
-    this.camera = document.querySelector('#camera');
-    this.raycaster = new THREE.Raycaster();
-    this.clickPoint = new THREE.Vector2();
-    
-    this.fireManager = document.querySelector('#trees-entity').components['fire-manager'];
-    
-    this.treesContainer = document.querySelector('#trees-entity').object3D;
-    if (!this.treesContainer) {
-        console.error('The "#trees-entity" container was not found in the scene!');
-        return;
-    }
-    
-    this.onClick = this.onClick.bind(this);
-    this.el.sceneEl.canvas.addEventListener('click', this.onClick);
-  },
-
-  onClick: function (event) {
-    if (!this.treesContainer) return;
-    this.clickPoint.x = (event.clientX / window.innerWidth) * 2 - 1;
-    this.clickPoint.y = -(event.clientY / window.innerHeight) * 2 + 1;
-    this.raycaster.setFromCamera(this.clickPoint, this.camera.getObject3D('camera'));
-
-    // Intersect with the children of our container
-    const intersects = this.raycaster.intersectObjects(this.treesContainer.children, true);
-
-    if (intersects.length > 0) {
-      let obj = intersects[0].object;
-      
-      // FIX: Traverse up until we find the object with our treeData in userData.
-      while (obj && !obj.userData.treeData) {
-          obj = obj.parent;
-      }
-
-      if (obj && obj.userData.treeData) {
-        const treeData = obj.userData.treeData;
-        console.log(`Clicked on ${treeData.id}`);
-        // Tell the fire manager to handle it.
-        this.fireManager.toggleFire(treeData);
-      }
-    }
-  },
-  remove: function () {
-    this.el.sceneEl.removeEventListener('all-trees-loaded', this.setup);
-    if (this.el.sceneEl.canvas) {
-      this.el.sceneEl.canvas.removeEventListener('click', this.onClick);
-    }
   },
 });
