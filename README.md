@@ -90,4 +90,5 @@ The provided QUIC-Fire directory **must** contain:
 
 - Use `requirements.txt` to ensure the installation of the correct Python dependencies.
 - Using a virtual environment is optional but helps avoid dependency conflicts.
+- By default, the simulation is displayin every 5th tree. You can change that on line 111 of "index.html".
 

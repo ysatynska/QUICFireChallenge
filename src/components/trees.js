@@ -87,7 +87,6 @@ AFRAME.registerComponent("tree-terrain", {
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
       if ( i % this.data.every_n_th_tree !==0 ) continue;
-      console.log("Loading a tree");
       const tree_id = tree_csv_data[0];
   
       let x, y;
@@ -99,7 +98,7 @@ AFRAME.registerComponent("tree-terrain", {
         y = parseFloat(tree_csv_data[2]) / 2;
       }
 
-      // if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area for dolan
+      if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area for dolan
       const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
       if (elevation === null) {
         continue;
