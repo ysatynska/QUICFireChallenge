@@ -592,9 +592,9 @@ AFRAME.registerComponent("minimap-arrow", {
     // follow the parent (camera)
     this.el.object3D.getWorldPosition(this.worldPos);
     this.arrowEl.object3D.position.set(
-      this.worldPos.x + this.data.size / 2,
+      this.worldPos.x + this.data.size / 2 + 3,
       this.worldPos.y + this.data.heightOffset,
-      this.worldPos.z - this.data.size / 2
+      this.worldPos.z - this.data.size / 2 - 5
     );
 
     // face camera yaw
