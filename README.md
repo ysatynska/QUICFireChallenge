@@ -9,6 +9,7 @@ This tool visualizes fire spread data from QUIC-Fire outputs using A-Frame, a we
 To run this tool, you must have the following software installed on your system:
 
 - **Python:** Tested with versions **3.12.9** and **3.13.4**. It is recommended to use a Python version within this range.
+- **Node.js:** Instructions on the official [Node.ss website](https://nodejs.org/en/download/).
 - **pnpm:** Required to install Node.js dependencies. Install pnpm by following the instructions on the official [pnpm website](https://pnpm.io/installation).
 
 ---
@@ -90,5 +91,5 @@ The provided QUIC-Fire directory **must** contain:
 
 - Use `requirements.txt` to ensure the installation of the correct Python dependencies.
 - Using a virtual environment is optional but helps avoid dependency conflicts.
-- By default, the simulation is displayin every 5th tree. You can change that on line 111 of "index.html".
+- By default, the simulation is displaying every 5th tree. You can change that on line 111 of "index.html".
 

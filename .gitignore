@@ -3,3 +3,6 @@ Ft_Huachuca_TechChallenge_bigfire_newfuels/
 Ft_Huachuca_TechChallenge_rxfire_newfuels
 Dolan_defaultTrees/
 /public/data/
+.DS_Store
+.run_config.json
+data_manifest.json

@@ -333,183 +333,6 @@ AFRAME.registerComponent('simulation-controls', {
 });
 
 /**
- * Component: minimap-overlay
- *
- * Purpose:
- *   Renders a top-down minimap as a fixed overlay using a secondary Three.js camera and renderer.
- *   Appends a transparent WebGL canvas with a background image (#mmbg), auto-sizes with the window,
- *   and redraws on a timer. Supports perspective or orthographic projection.
- *
- * Schema:
- *   - pixelRatio {number}     Renderer pixel ratio for clarity vs performance. Default: 0.5.
- *   - intervalMs {number}     Milliseconds between re-renders. Default: 250.
- *   - orthographic {boolean}  Use OrthographicCamera when true, else PerspectiveCamera. Default: false.
- *   - attachTo {string}       CSS selector to attach the canvas. "body" uses document.body. Default: "body".
- *   - fov {number}            Vertical FOV in degrees for perspective mode. Default: 30.
- *   - near {number}           Near clipping plane distance. Default: 0.1.
- *   - far {number}            Far clipping plane distance. Default: 10000.
- *   - orthoHalf {number}      Half width used to set the orthographic frustum. Default: 500.
- *   - viewFrac {number}       Fraction of window height for minimap size (square). Default: 0.2.
- *
- * Preconditions:
- *   - window.THREE is loaded and provides WebGLRenderer, Cameras, Vector3.
- *   - An element with id "#segmented-plane" exists, exposes segLenW, segLenH, remainingElevationData,
- *     and fires the "plane-completed" event before minimap init.
- *   - An image or asset with id "#mmbg" exists and has a valid .src for the canvas background.
- *   - A camera entity with id "#camera" exists. The component attaches a child entity with the "minimap-arrow" component.
- *   - The "minimap-arrow" component and its asset "assets/ui/minimap-arrow.png" are available.
- *   - Objects you want visible on the minimap are on layer 7 (miniCam enables layer 7 and disables 0), or adjust layers.
- *   - The DOM node referenced by `attachTo` exists, or use "body".
- */
-AFRAME.registerComponent("minimap-overlay", {
-  schema: {
-    pixelRatio:  { type: "number", default: 0.5 },
-    intervalMs:  { type: "number", default: 250 },
-    orthographic:{ type: "boolean",default: false },
-    attachTo:    { type: "string", default: "body" },
-    fov:         { type: "number", default: 30 },
-    near:        { type: "number", default: 0.1 },
-    far:         { type: "number", default: 10000 },
-    orthoHalf:   { type: "number", default: 500 },
-    viewFrac:    { type: "number", default: 0.2 }
-  },
-
-  init: function () {
-    const planeEl = document.querySelector("#segmented-plane");
-    planeEl.addEventListener("plane-completed", () => {
-      const THREE = window.THREE;
-
-      this.miniRenderer = new THREE.WebGLRenderer({
-        antialias: false,
-        alpha: true,
-        powerPreference: "low-power",
-        stencil: false,
-        depth: true,
-        preserveDrawingBuffer: false
-      });
-      this.miniRenderer.shadowMap.enabled = false;
-      this.miniRenderer.setClearAlpha(0);
-      this.miniRenderer.setPixelRatio(this.data.pixelRatio);
-
-      this.backgroundSrc = document.querySelector("#mmbg").src;
-
-      const dom = this.miniRenderer.domElement;
-      dom.style.backgroundImage = `url(${this.backgroundSrc})`;
-      dom.style.backgroundSize = "contain"; 
-      dom.style.backgroundPosition = "center";
-      dom.style.position = "fixed";
-      dom.style.left = "12px";
-      dom.style.top  = "12px";
-      dom.style.pointerEvents = "none";
-      dom.style.zIndex = "999";
-
-      dom.style.boxSizing = "border-box";
-      dom.style.border = "1px solid rgba(255,255,255,0.9)"; 
-      dom.style.borderRadius = "5px";                      
-      dom.style.boxShadow = "0 6px 18px rgba(0,0,0,0.35)";  
-
-      const parent =
-        this.data.attachTo === "body"
-          ? document.body
-          : document.querySelector(this.data.attachTo);
-      parent.appendChild(dom);
-
-      this.scene = this.el.sceneEl.object3D;
-      if (this.data.orthographic) {
-        this.miniCam = new THREE.OrthographicCamera(-1, 1, 1, -1, this.data.near, this.data.far);
-      } else {
-        this.miniCam = new THREE.PerspectiveCamera(this.data.fov, 1, this.data.near, this.data.far);
-      }
-
-      this._computeAndApplyLocation();
-
-      this.miniCam.layers.enable(7);
-      this.miniCam.layers.disable(0);
-
-      this._resize = () => {
-        const h = Math.max(1, Math.floor(window.innerHeight * this.data.viewFrac));
-        const w = h;
-        this.miniRenderer.setSize(w, h, false);
-        dom.style.width = w + "px";
-        dom.style.height = h + "px";
-        if (this.miniCam.isPerspectiveCamera) {
-          this.miniCam.aspect = w / h;
-          this.miniCam.updateProjectionMatrix();
-        } else {
-          const aspect = w / h;
-          const halfW = this.data.orthoHalf;
-          const halfH = halfW / aspect;
-          this.miniCam.left = -halfW;
-          this.miniCam.right =  halfW;
-          this.miniCam.top =    halfH;
-          this.miniCam.bottom = -halfH;
-          this.miniCam.updateProjectionMatrix();
-        }
-      };
-      this._resize();
-      window.addEventListener("resize", this._resize);
-
-      // create the arrow entity and attach the component
-      this._arrowEnt = document.createElement("a-entity");
-      this._arrowEnt.setAttribute("minimap-arrow", {
-        src: "assets/ui/minimap-arrow.png"
-      });
-      // // add to the camera so it tracks the active camera
-      document.querySelector("#camera").appendChild(this._arrowEnt);
-
-      this._acc = this.data.intervalMs;
-    }, { once: true });
-  },
-
-  _computeAndApplyLocation: function () {
-    const THREE = window.THREE;
-    const planeEl = document.querySelector("#segmented-plane");
-    const segLenW = parseFloat(planeEl.segLenW);
-    const segLenH = parseFloat(planeEl.segLenH);
-    const padding = 1.12;
-
-    const centerX = segLenW / 2;
-    const centerZ = segLenH / 2;
-
-    const aspect = window.innerWidth / window.innerHeight;
-    const vfovRad = (this.data.fov * Math.PI) / 180;
-    const hfovRad = 2 * Math.atan(aspect * Math.tan(vfovRad / 2));
-
-    const halfNeeded = Math.max(segLenW, segLenH) * 0.5 * padding;
-    const halfAngleLim = Math.min(vfovRad / 2, hfovRad / 2);
-    const requiredY = halfNeeded / Math.tan(halfAngleLim);
-
-    const maxElevationInPlane = Math.max(...planeEl.remainingElevationData.filter(Number.isFinite));
-
-    const finalPos = new THREE.Vector3(centerX, requiredY + maxElevationInPlane, centerZ);
-    this.miniCam.position.copy(finalPos);
-    this.miniCam.lookAt(centerX, 0, centerZ);
-  },
-
-tick: function (t, dt) {
-    if (!this.miniRenderer || !this.miniCam || !this.scene) return;
-    this._acc += dt;
-    if (this._acc < this.data.intervalMs) return;
-    this._acc = 0;
-
-    //to make sure bg doesn't affect the minimap
-    const originalBackground = this.scene.background;
-    this.scene.background = null;
-    this.miniRenderer.render(this.scene, this.miniCam);
-    this.scene.background = originalBackground;
-  },
-  remove: function () {
-    if (this._resize) window.removeEventListener("resize", this._resize);
-    if (this.miniRenderer) {
-      const el = this.miniRenderer.domElement;
-      if (el && el.parentNode) el.parentNode.removeChild(el);
-      this.miniRenderer.dispose();
-    }
-    document.querySelector("#camera").removeChild(this._arrowEnt);
-  }
-});
-
-/**
  * Component: minimap-arrow
  *
  * Purpose:
@@ -612,3 +435,253 @@ AFRAME.registerComponent("minimap-arrow", {
     }
   }
 });
+
+/**
+ * Component: minimap-overlay
+ *
+ * Purpose:
+ *   Creates a floating minimap overlay rendered with its own WebGLRenderer and camera.
+ *   Displays a static background snapshot of the full scene (layer 0) and continuously
+ *   renders overlay elements (layer 7) at a throttled interval. Camera placement ensures
+ *   the entire segmented plane is visible, with support for both perspective and
+ *   orthographic projection.
+ *
+
+ *
+ * Schema:
+ *   - pixelRatio   {number}   Rendering pixel ratio. Default: 0.5.
+ *   - intervalMs   {number}   Interval in ms between minimap renders. Default: 250.
+ *   - orthographic {boolean}  Use OrthographicCamera if true; PerspectiveCamera otherwise. Default: false.
+ *   - attachTo     {string}   Selector of parent to attach minimap canvas to, or "body". Default: "body".
+ *   - fov          {number}   Perspective field of view (degrees). Default: 30.
+ *   - near         {number}   Near clipping plane. Default: 0.1.
+ *   - far          {number}   Far clipping plane. Default: 10000.
+ *   - orthoHalf    {number}   Half-width for orthographic frustum. Default: 500.
+ *   - viewFrac     {number}   Fraction of window height for minimap size (square). Default: 0.2.
+ *
+ * Preconditions:
+ *   - window.THREE is available and an A-Frame scene is running.
+ *   - A "#segmented-plane" entity exists, exposing segLenW and segLenH.
+ *   - A "#camera" entity exists to host the minimap arrow overlay.
+ *   - If "#trees-entity" is present, it will emit "all-trees-loaded" after "plane-completed".
+ */
+AFRAME.registerComponent("minimap-overlay", {
+  schema: {
+    pixelRatio:   { type: "number",  default: 0.5 },
+    intervalMs:   { type: "number",  default: 250 },
+    orthographic: { type: "boolean", default: false },
+    attachTo:     { type: "string",  default: "body" },
+    fov:          { type: "number",  default: 30 },
+    near:         { type: "number",  default: 0.1 },
+    far:          { type: "number",  default: 10000 },
+    orthoHalf:    { type: "number",  default: 500 },
+    viewFrac:     { type: "number",  default: 0.2 }
+  },
+
+  init: function () {
+    // ensure functions keeps component `this`
+    this._firstRun = this._firstRun.bind(this);
+    this._secondRun = this._secondRun.bind(this); 
+    const planeEl = document.querySelector("#segmented-plane");
+    if (planeEl) {
+      planeEl.addEventListener("plane-completed", this._firstRun, { once: true });
+    } else {
+      // if trees not present yet, retry after scene loads
+      this.el.sceneEl.addEventListener("loaded", () => {
+        const planeElv2 = document.querySelector("#segmented-plane");
+        if (planeElv2) planeElv2.addEventListener("plane-completed", this._firstRun, { once: true });
+      }, { once: true });
+    }
+  },
+
+  _firstRun : function() {
+    this._initializeMinimapOverlay();
+    document.querySelector("#trees-entity").addEventListener("all-trees-loaded", 
+      this._secondRun, {once: true});
+  },
+
+  _secondRun : function() {
+    console.log(this.miniCam);
+    console.log(this.miniRenderer);
+    this.miniCam.layers.disable(7);
+    this.miniCam.layers.enable(0);
+
+    this._stillURL = this._captureStillURL();
+    if (this._stillURL) {
+      this.miniRenderer.domElement.style.backgroundImage = `url(${this._stillURL})`;
+    }
+
+    // switch to overlay layer 7
+    this.miniCam.layers.disable(0);
+    this.miniCam.layers.enable(7);
+  },
+
+  // capture current scene (with transparent bg) and return data URL
+  _captureStillURL: function () {
+    if (!this.scene || !this.miniRenderer || !this.miniCam) return "";
+    const originalBackground = this.scene.background;
+    this.scene.background = null;
+    this.miniRenderer.render(this.scene, this.miniCam);
+    let url = "";
+    try {
+      url = this.miniRenderer.domElement.toDataURL("image/png");
+    } catch (e) {
+      url = "";
+    }
+    this.scene.background = originalBackground;
+    return url;
+  },
+
+  _initializeMinimapOverlay: function () {
+    const THREE = window.THREE;
+
+    // renderer (transparent, low-power, capture enabled)
+    this.miniRenderer = new THREE.WebGLRenderer({
+      antialias: false,
+      alpha: true,
+      powerPreference: "low-power",
+      stencil: false,
+      depth: true,
+      preserveDrawingBuffer: true
+    });
+    this.miniRenderer.shadowMap.enabled = false;
+    this.miniRenderer.setClearAlpha(0);
+    this.miniRenderer.setPixelRatio(this.data.pixelRatio);
+
+    // canvas styling
+    const dom = this.miniRenderer.domElement;
+    dom.style.backgroundSize = "contain";
+    dom.style.backgroundPosition = "center";
+    dom.style.backgroundRepeat = "no-repeat";
+    dom.style.position = "fixed";
+    dom.style.left = "12px";
+    dom.style.top  = "12px";
+    dom.style.pointerEvents = "none";
+    dom.style.zIndex = "999";
+    dom.style.boxSizing = "border-box";
+    dom.style.border = "1px solid rgba(255,255,255,0.9)";
+    dom.style.borderRadius = "5px";
+    dom.style.boxShadow = "0 6px 18px rgba(0,0,0,0.35)";
+
+    const parent = (this.data.attachTo === "body") ? document.body : document.querySelector(this.data.attachTo);
+    parent.appendChild(dom);
+
+    // scene + camera
+    this.scene = this.el.sceneEl.object3D;
+    if (this.data.orthographic) {
+      this.miniCam = new THREE.OrthographicCamera(-1, 1, 1, -1, this.data.near, this.data.far);
+    } else {
+      this.miniCam = new THREE.PerspectiveCamera(this.data.fov, 1, this.data.near, this.data.far);
+    }
+
+    // position camera like original
+    this._computeAndApplyLocation();
+
+    // start in layer 0 for snapshot
+    this.miniCam.layers.enable(0);
+    this.miniCam.layers.disable(7);
+
+    // size + resize
+    this._resize = () => {
+      const h = Math.max(1, Math.floor(window.innerHeight * this.data.viewFrac));
+      const w = h;
+      this.miniRenderer.setSize(w, h, false);
+      dom.style.width = w + "px";
+      dom.style.height = h + "px";
+
+      if (this.miniCam.isPerspectiveCamera) {
+        this.miniCam.aspect = w / h;
+        this.miniCam.updateProjectionMatrix();
+      } else {
+        const aspect = w / h;
+        const halfW = this.data.orthoHalf;
+        const halfH = halfW / aspect;
+        this.miniCam.left = -halfW;
+        this.miniCam.right =  halfW;
+        this.miniCam.top =    halfH;
+        this.miniCam.bottom = -halfH;
+        this.miniCam.updateProjectionMatrix();
+      }
+    };
+    this._resize();
+    window.addEventListener("resize", this._resize);
+
+    // take picture (layer 0) and save URL
+    this._stillURL = this._captureStillURL();
+
+    // apply still as canvas background
+    if (this._stillURL) {
+      dom.style.backgroundImage = `url(${this._stillURL})`;
+    }
+
+    // switch to overlay layer 7
+    this.miniCam.layers.disable(0);
+    this.miniCam.layers.enable(7);
+
+    // arrow overlay bound to main camera
+    this._arrowEnt = document.createElement("a-entity");
+    this._arrowEnt.setAttribute("minimap-arrow", { src: "assets/ui/minimap-arrow.png" });
+    const mainCamEl = document.querySelector("#camera");
+    if (mainCamEl) mainCamEl.appendChild(this._arrowEnt);
+
+    // render throttle
+    this._acc = this.data.intervalMs;
+  },
+
+  _computeAndApplyLocation: function () {
+    const THREE = window.THREE;
+    const planeEl = document.querySelector("#segmented-plane");
+    if (!planeEl) return;
+
+    const segLenW = parseFloat(planeEl.segLenW);
+    const segLenH = parseFloat(planeEl.segLenH);
+    const padding = 1.12;
+
+    const centerX = segLenW / 2;
+    const centerZ = segLenH / 2;
+
+    const aspect = window.innerWidth / window.innerHeight;
+    const vfovRad = (this.data.fov * Math.PI) / 180;
+    const hfovRad = 2 * Math.atan(aspect * Math.tan(vfovRad / 2));
+
+    const halfNeeded = Math.max(segLenW, segLenH) * 0.5 * padding;
+    const halfAngleLim = Math.min(vfovRad / 2, hfovRad / 2);
+    const requiredY = halfNeeded / Math.tan(halfAngleLim);
+
+    const elevArr = Array.isArray(planeEl.remainingElevationData) ? planeEl.remainingElevationData : [];
+    const finiteElev = elevArr.filter(Number.isFinite);
+    const maxElevationInPlane = finiteElev.length ? Math.max(...finiteElev) : 0;
+
+    const finalPos = new THREE.Vector3(centerX, requiredY + maxElevationInPlane, centerZ);
+    this.miniCam.position.copy(finalPos);
+    this.miniCam.lookAt(centerX, 0, centerZ);
+  },
+
+  tick: function (t, dt) {
+    if (!this.miniRenderer || !this.miniCam || !this.scene) return;
+    this._acc += dt;
+    if (this._acc < this.data.intervalMs) return;
+    this._acc = 0;
+
+    const originalBackground = this.scene.background;
+    this.scene.background = null;
+    this.miniRenderer.render(this.scene, this.miniCam);
+    this.scene.background = originalBackground;
+  },
+
+  remove: function () {
+    if (this._resize) window.removeEventListener("resize", this._resize);
+    if (this.miniRenderer) {
+      const el = this.miniRenderer.domElement;
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      this.miniRenderer.dispose();
+      this.miniRenderer = null;
+    }
+    const camEl = document.querySelector("#camera");
+    if (camEl && this._arrowEnt && this._arrowEnt.parentNode === camEl) {
+      camEl.removeChild(this._arrowEnt);
+    }
+    this._arrowEnt = null;
+  }
+});
+
