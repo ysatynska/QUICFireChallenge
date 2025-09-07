@@ -118,10 +118,11 @@ AFRAME.registerComponent('simulation-controls', {
     }
     if (k.toLowerCase() === 'i') this.moveUp = true;
     if (k.toLowerCase() === 'k') this.moveDown = true;
-    if (k === 'ArrowLeft') this.arrowLeft = true;
-    if (k === 'ArrowRight') this.arrowRight = true;
-    if (k === 'ArrowUp') this.arrowUp = true;
-    if (k === 'ArrowDown') this.arrowDown = true;
+    if (k === 'ArrowLeft'  || k === 'a' || k === 'A') this.arrowLeft = true;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') this.arrowRight = true;
+    if (k === 'ArrowUp'    || k === 'w' || k === 'W') this.arrowUp = true;
+    if (k === 'ArrowDown'  || k === 's' || k === 'S') this.arrowDown = true;
+
   },
 
   onKeyUp(e) {
@@ -131,10 +132,10 @@ AFRAME.registerComponent('simulation-controls', {
     }
     if (k.toLowerCase() === 'i') this.moveUp = false;
     if (k.toLowerCase() === 'k') this.moveDown = false;
-    if (k === 'ArrowLeft') this.arrowLeft = false;
-    if (k === 'ArrowRight') this.arrowRight = false;
-    if (k === 'ArrowUp') this.arrowUp = false;
-    if (k === 'ArrowDown') this.arrowDown = false;
+    if (k === 'ArrowLeft'  || k === 'a' || k === 'A') this.arrowLeft = false;
+    if (k === 'ArrowRight' || k === 'd' || k === 'D') this.arrowRight = false;
+    if (k === 'ArrowUp'    || k === 'w' || k === 'W') this.arrowUp = false;
+    if (k === 'ArrowDown'  || k === 's' || k === 'S') this.arrowDown = false;
   },
 
   // Get camera-relative forward/right, flattened to XZ
@@ -205,10 +206,10 @@ AFRAME.registerComponent('simulation-controls', {
     const resetBtn = document.getElementById('reset-button');
     const groundCB = document.getElementById('toggle-ground');
     const treeFireCB = document.getElementById('toggle-treefires');
-    const treesCB = document.getElementById('toggle-trees');
     const navmeshCB = document.getElementById('toggle-navmesh');
     const statsCB = document.getElementById('toggle-stats');
     const minimapCB = document.getElementById('toggle-minimap');
+    const treesList = document.getElementById('tree-filter');
 
     /* ---------- A-Frame/Three refs ---------- */
     const sceneEl = document.querySelector('a-scene');
@@ -276,15 +277,96 @@ AFRAME.registerComponent('simulation-controls', {
         if (b.type === 'tree') b.fireEntities.forEach(g => g.visible = v);
       });
     });
-    treesCB.addEventListener('change', e => {
-      if (fireLogs?.isPlaying) pauseBtn.click();
-      const v = e.target.checked;
-      treesEntity.object3D.visible = v;
-      if (treeFireCB.checked !== v) {
-        treeFireCB.checked = v;
-        treeFireCB.dispatchEvent(new Event('change'));
-      }
+    treesList.addEventListener('change', (e) => {
+      applyTreeFilter(e.target.value);
     });
+
+    if (!treesEntity.filteredOutBurning) treesEntity.filteredOutBurning = new Map();
+    // START: Helpers for treeFilter
+    function eachTree(cb) {
+      if (Array.isArray(treesEntity.treeDataList)) {
+        for (const td of treesEntity.treeDataList) if (td) cb(td);
+      } else {
+        for (const mesh of treesEntity.object3D.children) {
+          const td = mesh?.userData?.treeData;
+          if (td) cb(td);
+        }
+      }
+    }
+
+    function stashAndExtinguish(td) {
+      if (!fireMgr) return;
+      const b = fireMgr.activeFires?.get(td.id);
+      if (b && b.type === 'tree') {
+        // remember original timing/stage so we can restore the burn progress
+        treesEntity.filteredOutBurning.set(td.id, {
+          startSimTime: b.startSimTime,
+          burnStage: b.burnStage
+        });
+        fireMgr.extinguish(b, false); // soft; removes visuals and active state
+      }
+    }
+
+    function maybeReignite(td) {
+      if (!fireMgr) return;
+      const saved = treesEntity.filteredOutBurning.get(td.id);
+      if (!saved) return;
+
+      // Recreate a burnable with preserved start time & stage
+      fireMgr.ignite({
+        id: td.id,
+        type: 'tree',
+        pos: td.pos,
+        isBurning: false,
+        burnStage: saved.burnStage >= 0 ? saved.burnStage : 0,
+        fireEntities: [],
+        burnTimers: {},
+        sourceObject: td,
+        startSimTime: saved.startSimTime
+      });
+
+      treesEntity.filteredOutBurning.delete(td.id);
+    }
+
+    // filter application
+    function applyTreeFilter(value) {
+      if (!treesEntity) return;
+
+      if (value === 'none') {
+        // stash+extinguish all burning trees, then hide container
+        eachTree(td => stashAndExtinguish(td));
+        treesEntity.object3D.visible = false;
+        treesEntity.currentTreeFilter = 'none';
+        return;
+      }
+
+      // container must be visible for per-tree visibility
+      treesEntity.object3D.visible = true;
+
+      if (value === 'all') {
+        eachTree(td => {
+          if (td.mesh) td.mesh.visible = true;
+          maybeReignite(td); // restore any fires we killed due to filtering
+        });
+        treesEntity.currentTreeFilter = 'all';
+        return;
+      }
+
+      // species mode
+      const target = value; // 'pine' | 'aspen' | 'oak'
+      eachTree(td => {
+        const show = td.species === target;
+        if (td.mesh) td.mesh.visible = show;
+        if (show) {
+          maybeReignite(td);        // bring fire back for matching trees
+        } else {
+          stashAndExtinguish(td);   // hide i.e stash & kill the fire
+        }
+      });
+      treesEntity.currentTreeFilter = target;
+    }
+    //END: Helpers for treeFilter
+
     statsCB.addEventListener('change', e => {
       if (statsCB.checked) sceneEl.setAttribute('stats', '');
       else sceneEl.removeAttribute('stats');
@@ -502,18 +584,21 @@ AFRAME.registerComponent("minimap-overlay", {
   },
 
   init: function () {
-    // ensure functions keeps component `this`
     this._firstRun = this._firstRun.bind(this);
     this._secondRun = this._secondRun.bind(this); 
-    const planeEl = document.querySelector("#segmented-plane");
-    if (planeEl) {
-      planeEl.addEventListener("plane-completed", this._firstRun, { once: true });
+    const scene = this.el.sceneEl || this.el;
+    const waitForSkybox = () => {
+      if (scene._skyboxReadyFlag) {
+        this._firstRun();
+      } else {
+        scene.addEventListener('skybox-loaded', this._firstRun, { once: true });
+      }
+    };
+
+    if (scene.hasLoaded) {
+      waitForSkybox();
     } else {
-      // if trees not present yet, retry after scene loads
-      this.el.sceneEl.addEventListener("loaded", () => {
-        const planeElv2 = document.querySelector("#segmented-plane");
-        if (planeElv2) planeElv2.addEventListener("plane-completed", this._firstRun, { once: true });
-      }, { once: true });
+      scene.addEventListener('loaded', waitForSkybox, { once: true });
     }
   },
 

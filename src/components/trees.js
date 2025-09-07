@@ -75,6 +75,7 @@ AFRAME.registerComponent("tree-terrain", {
     const rows = data.trim().split('\n');
     treesContainer.totalTrees = rows.length -1;
     treesContainer.treeCounter = 0;
+    treesContainer.treeDataList = []
 
     const outOfBounds = this.areTreesOutOfBounds(rows, planeEl.segLenW, planeEl.segLenH);
     // outOfBounds: true => coordinates are global
@@ -161,6 +162,7 @@ AFRAME.registerComponent("tree-terrain", {
 
       // adding the tree model directly to this component's entity object
       treesContainer.object3D.add(tree);
+      treesContainer.treeDataList.push(treeData);
       ++treesContainer.treeCounter;
     }
     console.log(`Finished trees!. Total Trees Loaded: ${treesContainer.treeCounter}`);

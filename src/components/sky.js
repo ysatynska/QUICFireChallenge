@@ -78,6 +78,7 @@ AFRAME.registerComponent('exr-environment-map', {
       }
 
       console.log('EXR environment map loaded.');
+      sceneEl.emit('skybox-loaded');
     }, undefined, (err) => {
       console.error('Failed to load EXR:', err);
     });
