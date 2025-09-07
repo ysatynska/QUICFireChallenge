@@ -50,6 +50,10 @@ AFRAME.registerComponent("tree-terrain", {
       361: "aspen", 542: "aspen", 818: "oak", 821: "oak", 981: "oak", 1000: "ash",
     };
 
+    this.data.spcdOptions = {
+      0: "pine", 1: "ash", 2: "oak", 3: "aspen",
+    }
+
     const planeEl = document.querySelector('#segmented-plane');
     let elevation_matrix = [];
     let numRows = 0;
@@ -104,9 +108,9 @@ AFRAME.registerComponent("tree-terrain", {
         continue;
       }
 
-      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) : .3;
+      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .1 : .3;
       const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3]) / 2 : 5;
-      const species = "oak";
+      const species = this.data.spcdOptions[(i/this.data.every_n_th_tree)%4];
       const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
       const json_file = `${species}/${size}.json`;
 
@@ -119,7 +123,7 @@ AFRAME.registerComponent("tree-terrain", {
       
       tree.options.branch.radius["0"] = radius;
       tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
-      tree.options.branch.start["1"] = Math.max(0, 1 - crownRatio);
+      tree.options.branch.start["1"] = crownRatio > 0 ? Math.max(0, 1 - crownRatio) : 0;
       
       try {
         tree.generate();
