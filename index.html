@@ -39,13 +39,34 @@
 
         <div class="control-row">
           <label for="tree-filter">Tree Filter</label>
-          <select id="tree-filter" class="control-input">
-            <option value="all" selected>All</option>
-            <option value="pine">Pine</option>
-            <option value="aspen">Aspen</option>
-            <option value="oak">Oak</option>
-            <option value="none">None</option>
-          </select>
+          <div class="control-row" id="tree-filter">
+            <fieldset class="control-input" aria-label="Tree species filter">
+              <legend style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
+                Tree species
+              </legend>
+
+              <label for="sp-pine" style="margin-right:10px;">
+                <input id="sp-pine" type="checkbox" name="species" value="pine" checked>
+                Pine
+              </label>
+
+              <label for="sp-aspen" style="margin-right:10px;">
+                <input id="sp-aspen" type="checkbox" name="species" value="aspen" checked>
+                Aspen
+              </label>
+
+              <label for="sp-oak" style="margin-right:10px;">
+                <input id="sp-oak" type="checkbox" name="species" value="oak" checked>
+                Oak
+              </label>
+
+              <label for="sp-ash" style="margin-right:10px;">
+                <input id="sp-ash" type="checkbox" name="species" value="ash" checked>
+                Ash
+              </label>
+            </fieldset>
+          </div>
+
         </div>
         <div class="control-row checkbox">
           <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
@@ -62,12 +83,16 @@
         <div class="control-row checkbox">
          <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
         </div>
+        <div class="control-row checkbox">
+         <label><input id="treeBetaCB" type="checkbox"> Enable Tree Optimization (Beta)</label>
+        </div>
       </div>
 
     </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:1000; viewFrac: 0.45;" simulation-controls exr-environment-map="src: /assets/atlases/mountains.exr;">
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:1000; viewFrac: 0.45;" simulation-controls 
+           exr-environment-map="src: /assets/atlases/mountains.exr;">
     <a-assets>
       <!-- UI -->
       <img id="compass"     src="/assets/ui/compass_new.png">
@@ -114,7 +139,8 @@
     
     <a-entity 
       id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 100"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
+      radius-simplifier="radius:75; intervalMs:1000; center: camera"
       fire-manager
       fire-from-logs = "speed: 30"
     >

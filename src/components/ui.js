@@ -246,6 +246,7 @@ AFRAME.registerComponent('simulation-controls', {
       pauseBtn.textContent = playing ? 'Pause' : 'Resume';
     });
     resetBtn.addEventListener('click', () => {
+      if (pauseBtn.textContent == 'Pause') pauseBtn.click();
       fireLogs?.resetSimulation();
       fireMgr.extinguishAllFires();
       startBtn.classList.remove('hidden');
@@ -278,10 +279,18 @@ AFRAME.registerComponent('simulation-controls', {
       });
     });
     treesList.addEventListener('change', (e) => {
-      applyTreeFilter(e.target.value);
+      const t = e.target;
+      if (!t || !(t.matches && t.matches('input[type="checkbox"][name="species"]'))) return;
+
+      const checked = new Set(
+        Array.from(treesList.querySelectorAll('input[type="checkbox"][name="species"]:checked'))
+          .map(cb => cb.value)
+      );
+      applyTreeFilter(checked); // pass Set of selected species
     });
 
     if (!treesEntity.filteredOutBurning) treesEntity.filteredOutBurning = new Map();
+
     // START: Helpers for treeFilter
     function eachTree(cb) {
       if (Array.isArray(treesEntity.treeDataList)) {
@@ -298,12 +307,11 @@ AFRAME.registerComponent('simulation-controls', {
       if (!fireMgr) return;
       const b = fireMgr.activeFires?.get(td.id);
       if (b && b.type === 'tree') {
-        // remember original timing/stage so we can restore the burn progress
         treesEntity.filteredOutBurning.set(td.id, {
           startSimTime: b.startSimTime,
           burnStage: b.burnStage
         });
-        fireMgr.extinguish(b, false); // soft; removes visuals and active state
+        fireMgr.extinguish(b, false);
       }
     }
 
@@ -312,7 +320,6 @@ AFRAME.registerComponent('simulation-controls', {
       const saved = treesEntity.filteredOutBurning.get(td.id);
       if (!saved) return;
 
-      // Recreate a burnable with preserved start time & stage
       fireMgr.ignite({
         id: td.id,
         type: 'tree',
@@ -332,40 +339,77 @@ AFRAME.registerComponent('simulation-controls', {
     function applyTreeFilter(value) {
       if (!treesEntity) return;
 
+      // New path: Set/Array of species for multi-select
+      if (value && (value instanceof Set || Array.isArray(value))) {
+        const selected = value instanceof Set ? value : new Set(value);
+        const ALL = new Set(['pine', 'aspen', 'oak', 'ash']);
+
+        if (selected.size === 0) {
+          eachTree(td => stashAndExtinguish(td));
+          treesEntity.object3D.visible = false;
+          treesEntity.currentTreeFilter = 'none';
+          return;
+        }
+
+        treesEntity.object3D.visible = true;
+
+        const isAll = selected.size === ALL.size && [...selected].every(s => ALL.has(s));
+        if (isAll) {
+          eachTree(td => {
+            if (td.mesh) td.mesh.visible = true;
+            maybeReignite(td);
+          });
+          treesEntity.currentTreeFilter = 'all';
+          return;
+        }
+
+        // custom mix
+        eachTree(td => {
+          const show = selected.has(td.species);
+          if (td.mesh) td.mesh.visible = show;
+          if (show) {
+            maybeReignite(td);
+          } else {
+            stashAndExtinguish(td);
+          }
+        });
+        treesEntity.currentTreeFilter = Array.from(selected).sort();
+        return;
+      }
+
+      // Legacy single-value support: 'none' | 'all' | species (incl. 'ash')
       if (value === 'none') {
-        // stash+extinguish all burning trees, then hide container
         eachTree(td => stashAndExtinguish(td));
         treesEntity.object3D.visible = false;
         treesEntity.currentTreeFilter = 'none';
         return;
       }
 
-      // container must be visible for per-tree visibility
       treesEntity.object3D.visible = true;
 
       if (value === 'all') {
         eachTree(td => {
           if (td.mesh) td.mesh.visible = true;
-          maybeReignite(td); // restore any fires we killed due to filtering
+          maybeReignite(td);
         });
         treesEntity.currentTreeFilter = 'all';
         return;
       }
 
-      // species mode
-      const target = value; // 'pine' | 'aspen' | 'oak'
+      // species mode: 'pine' | 'aspen' | 'oak' | 'ash'
+      const target = value;
       eachTree(td => {
         const show = td.species === target;
         if (td.mesh) td.mesh.visible = show;
         if (show) {
-          maybeReignite(td);        // bring fire back for matching trees
+          maybeReignite(td);
         } else {
-          stashAndExtinguish(td);   // hide i.e stash & kill the fire
+          stashAndExtinguish(td);
         }
       });
       treesEntity.currentTreeFilter = target;
     }
-    //END: Helpers for treeFilter
+    // END: Helpers for treeFilter
 
     statsCB.addEventListener('change', e => {
       if (statsCB.checked) sceneEl.setAttribute('stats', '');
