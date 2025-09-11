@@ -1,11 +1,11 @@
->> Improve tree_stages timers. timers are buggy right now. supposed to be 5 seconds irl time but changing speed midway fucks it up
+>>> fix minimap so when u turn it off -> on it doesnt retake a picture    DONE
 
->> do something about speed on navmesh? navmesh speed change = not possible
+>>> remove the ghost slider or fix it                                     DONE
 
->> end of fire needs to pause it
+>>> check why reset doesnt work sometimes                                 DONE
 
->> read the resolution from simparam
+>>> fix instanced ..? (maybe)
 
->> swcorner
+>>> attach minimap arrow to camera                                        DONE
 
->> minimap is not dynamic
+>>> reset the fire when ends                                              DONE

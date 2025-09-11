@@ -39,8 +39,32 @@ AFRAME.registerComponent('fire-manager', {
     this.TREE_STAGE2_DURATION = 240;
     this.TREE_EXTINGUISH_DURATION = 360;
     this.FIRE_ANIMATE_RATE = 0.3; // higher = faster tree fire animation
+    this._allTimers = new Set();
 
+  },
 
+  _setTimer(fn, ms, burnable, key) {
+    const id = setTimeout(() => {
+      this._allTimers.delete(id);
+      fn();
+    }, ms);
+    this._allTimers.add(id);
+    if (burnable) {
+      burnable.burnTimers = burnable.burnTimers || {};
+      burnable.burnTimers[key] = id;
+    }
+    return id;
+  },
+
+  _clearAllTimers() {
+    // clear timers attached to active burnables
+    this.activeFires.forEach(b => {
+      Object.values(b.burnTimers || {}).forEach(clearTimeout);
+      b.burnTimers = {};
+    });
+    // clear any strays
+    for (const id of this._allTimers) clearTimeout(id);
+    this._allTimers.clear();
   },
 
   tick: function (time, deltaTime) {
@@ -432,7 +456,10 @@ _initThreeJSResources: function() {
   },
 
   extinguish: function (burnable, isFullyBurnt = false) {
-    if (!burnable || !this.activeFires.has(burnable.id)) return;
+    if (!burnable || !this.activeFires.has(burnable.id)) {
+      console.log(`Error extinguishing ${burnable.id}.`);
+      return;
+    }
 
     // stop timers
     Object.values(burnable.burnTimers || {}).forEach(clearTimeout);
@@ -461,9 +488,11 @@ _initThreeJSResources: function() {
           }
 
           //restore leaves
-          if (burnable.originalLeavesMat && leavesMesh) {
-            leavesMesh.material = burnable.originalLeavesMat;
-            leavesMesh.visible  = true;
+          if (leavesMesh) {
+            if (burnable.originalLeavesMat) {
+              leavesMesh.material = burnable.originalLeavesMat;
+            }
+            leavesMesh.visible = true;              // always unhide
             leavesMesh.material.needsUpdate = true;
           }
         }
@@ -511,10 +540,10 @@ _initThreeJSResources: function() {
       hardResetAllocators = true,
       zeroAllInstancers = true,
       resetSquareFlags = true,
-      pauseReplay = false
+      pauseReplay = true,        // make true so upstream cannot re-ignite
+      deepPlaneRestore = true    // new option
     } = opts;
 
-    // Optional: pause upstream ignition
     if (pauseReplay) {
       const replay = this.el.components['fire-from-logs'];
       if (replay) {
@@ -523,14 +552,15 @@ _initThreeJSResources: function() {
       }
     }
 
-    // Extinguish each active burnable so materials, leaves, markers, and timers are restored
+    // Stop any pending spreads
+    this._clearAllTimers();
+
+    // Restore anything still tracked as active
     this.activeFires.forEach(b => this.extinguish(b, false));
     this.activeFires.clear();
 
-    // Bulk sweep for safety
+    // Zero instancers and reset allocators, same as your code
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-
-    // Ground fire instancers
     if (this.groundFiresA && this.groundFiresB && zeroAllInstancers) {
       for (let i = 0; i < this.groundFiresA.count; i++) {
         this.groundFiresA.setMatrixAt(i, zero);
@@ -539,16 +569,10 @@ _initThreeJSResources: function() {
       this.groundFiresA.instanceMatrix.needsUpdate = true;
       this.groundFiresB.instanceMatrix.needsUpdate = true;
     }
-
-    // Tree fire instancer
     if (this.treeFires && zeroAllInstancers) {
-      for (let i = 0; i < this.treeFires.count; i++) {
-        this.treeFires.setMatrixAt(i, zero);
-      }
+      for (let i = 0; i < this.treeFires.count; i++) this.treeFires.setMatrixAt(i, zero);
       this.treeFires.instanceMatrix.needsUpdate = true;
     }
-
-    // Minimap markers
     if (this.yellowMarkers && this.orangeMarkers && zeroAllInstancers) {
       for (let i = 0; i < this.yellowMarkers.count; i++) {
         this.yellowMarkers.setMatrixAt(i, zero);
@@ -558,7 +582,6 @@ _initThreeJSResources: function() {
       this.orangeMarkers.instanceMatrix.needsUpdate = true;
     }
 
-    // Reset allocators and free lists
     if (hardResetAllocators) {
       this.nextInstanceIndex = 0;
 
@@ -569,8 +592,8 @@ _initThreeJSResources: function() {
       this.availableMarkerIndices = [];
     }
 
-    // Clear per square spread flags so future spread can work
-    if (resetSquareFlags) {
+    // New: sweep the plane and restore every tree
+    if (deepPlaneRestore) {
       const planeEl = document.querySelector('#segmented-plane');
       const grid = planeEl && planeEl.squareFaces;
       if (Array.isArray(grid)) {
@@ -579,25 +602,53 @@ _initThreeJSResources: function() {
           if (!Array.isArray(row)) continue;
           for (let x = 0; x < row.length; x++) {
             const sf = row[x];
-            if (sf && sf.onFire) sf.onFire = false;
+            if (!sf) continue;
+            if (resetSquareFlags) {
+              sf.onFire = false;
+              sf.burnStage = -1;
+            }
+            if (Array.isArray(sf.trees)) {
+              for (const tree of sf.trees) {
+                this._restoreTreeVisuals(tree);
+              }
+            }
           }
         }
       }
     }
   },
 
+  _cacheOriginalTreeMaterials(tree) {
+    const m = tree.mesh;
+    if (!m || !m.branchesMesh || !m.leavesMesh) return;
+    const ud = m.userData || (m.userData = {});
+    if (!ud._origBranchesMat) ud._origBranchesMat = m.branchesMesh.material;
+    if (!ud._origLeavesMat)   ud._origLeavesMat   = m.leavesMesh.material;
+  },
+
+  _restoreTreeVisuals(tree) {
+    const m = tree.mesh;
+    if (!m) return;
+    const ud = m.userData || {};
+    if (m.branchesMesh && ud._origBranchesMat) m.branchesMesh.material = ud._origBranchesMat;
+    if (m.leavesMesh && ud._origLeavesMat) {
+      m.leavesMesh.material = ud._origLeavesMat;
+      m.leavesMesh.visible  = true;
+    }
+    tree.burnStage = -1;
+  },
+
   stage0Burn: function(burnable, squareFace) {
     if (!this.activeFires.has(burnable.id)) return;
     burnable.burnStage = 0;
-    setTimeout(() => {
+    this._setTimer(() => {
+      if (!this.activeFires.has(burnable.id)) return; // guard if reset happened
       if (squareFace && !squareFace.onFire) {
-        squareFace.trees.forEach(neighborTreeData => {
-            this.igniteTree(neighborTreeData);
-        });
+        squareFace.trees.forEach(t => this.igniteTree(t));
         squareFace.onFire = true;
       }
-      delete burnable.burnTimers.stage0;
-    }, 1000);
+      if (burnable.burnTimers) delete burnable.burnTimers.stage0;
+    }, 1000, burnable, 'stage0');
   },
 
   stage1Burn: function(burnable) {
@@ -607,21 +658,19 @@ _initThreeJSResources: function() {
     if (burnable.type === 'tree') {
       const tree = burnable.sourceObject;
       if (!tree.mesh || !tree.mesh.branchesMesh || !tree.mesh.leavesMesh) return;
+
+      this._cacheOriginalTreeMaterials(tree); // <— add this
+
       const { branchesMesh, leavesMesh } = tree.mesh;
-      
-      burnable.originalMaterial = branchesMesh.material;
-
-      if (!burnable.originalBranchesMat) burnable.originalBranchesMat = branchesMesh.material;
-      if (!burnable.originalLeavesMat)   burnable.originalLeavesMat   = leavesMesh.material;
-
       const tex = new THREE.TextureLoader().load('/assets/textures/burnt-wood.jpg');
       tex.center.set(0.5, 0.5);
       tex.rotation = Math.PI / 2;
+
       branchesMesh.material = branchesMesh.material.clone();
       branchesMesh.material.map = tex;
       branchesMesh.material.color.multiplyScalar(0.5);
       branchesMesh.material.needsUpdate = true;
-      
+
       leavesMesh.material = leavesMesh.material.clone();
       leavesMesh.material.color.lerp(new THREE.Color(0x000000), 1.0);
       leavesMesh.material.needsUpdate = true;
@@ -770,7 +819,7 @@ setupReplay () {
       if (this.simulationTime > this.END_TIME) {
         if (this.isPlaying) {
             console.log('[fire-from-logs] Replay finished.');
-            document.getElementById('pause-resume-button').click(); //pauses the simulation
+            document.getElementById('reset-button').click(); //RESETS the simulation
         }
         return;
       }
