@@ -131,8 +131,6 @@ AFRAME.registerComponent('simulation-controls', {
     const simSpeedSlider  = document.getElementById('speed-slider');
     const speedValueEl = document.getElementById('speed-value');
 
-    const movSpeedSlider  = document.getElementById('mov-speed-slider');
-    const movSpeedValueEl  = document.getElementById('mov-speed-value');
     const navmeshMovSpeedSlider = document.getElementById('navmesh-mov-speed-slider');
     const navmeshMovSpeedValue = document.getElementById('navmesh-mov-speed-value');
     
@@ -200,7 +198,7 @@ AFRAME.registerComponent('simulation-controls', {
     });
 
     groundCB?.addEventListener('change', e => {
-      if (fireLogs?.isPlaying) pauseBtn.click();
+      // if (fireLogs?.isPlaying) pauseBtn.click();
       const v = e.target.checked;
       if (fireMgr?.groundFiresA) {
         fireMgr.groundFiresA.visible = v;
@@ -219,7 +217,6 @@ AFRAME.registerComponent('simulation-controls', {
 
     treeFireCB?.addEventListener('change', e => {
       // if (fireLogs?.isPlaying) pauseBtn.click();
-        if (fireLogs?.isPlaying) pauseBtn.click();
         const v = e.target.checked;
         if (!fireMgr) return;
 
@@ -227,22 +224,29 @@ AFRAME.registerComponent('simulation-controls', {
         if (fireMgr.treeFires) fireMgr.treeFires.visible = v;
     });
 
-    // ===== New multi-select tree filtering (simplified, drop-in) =====
 
-    function eachTree(cb) {
-      if (Array.isArray(treesEntity.treeDataList)) {
-        for (const td of treesEntity.treeDataList) if (td) cb(td);
-      } else {
-        for (const mesh of treesEntity.object3D.children) {
-          const td = mesh?.userData?.treeData;
-          if (td) cb(td);
-        }
+    // ===== Species filter for INSTANCED trees (bucket-level) =====
+    // Plan: hide/show tree BUCKETS per species; keep fire (flame) logic per-species.
+
+    const ALL_SPECIES = new Set(['pine', 'aspen', 'oak', 'ash']);
+    const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
+
+    function getTreeTerrain() {
+      return document.querySelector('[tree-terrain]')?.components['tree-terrain'];
+    }
+
+    // Toggle all instanced meshes (branches/leaves) for a given species
+    function setSpeciesBucketsVisible(tt, species, show) {
+      if (!tt?.bucketMeshes) return;
+      const prefix = species + '|';
+      for (const [key, meshes] of tt.bucketMeshes) {
+        if (!key.startsWith(prefix)) continue;
+        if (meshes.branchesIM) meshes.branchesIM.visible = show;
+        if (meshes.leavesIM)   meshes.leavesIM.visible   = show;
       }
     }
 
-    // Hide/show a single tree's flame by writing its instanced matrix
-    const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
-
+    // Fire matrices for tree flames
     function computeTreeFireMatrix(td) {
       const h = td.height * 1.5;
       const cd = td.crownDiameter * 2;
@@ -256,88 +260,79 @@ AFRAME.registerComponent('simulation-controls', {
       return m;
     }
 
-    function setTreeFireVisible(fireMgr, td, show) {
-      const b = fireMgr?.activeFires?.get(td.id);
-      if (!b || b.type !== 'tree' || b.fireInstanceId === undefined || !fireMgr.treeFires) return;
-      const m = show ? computeTreeFireMatrix(td) : ZERO_MAT;
-      fireMgr.treeFires.setMatrixAt(b.fireInstanceId, m);
+    // Toggle flames for all ACTIVE fires of a species
+    function setSpeciesFlamesVisible(fireMgr, species, show) {
+      if (!fireMgr?.treeFires) return;
+      const allowFlames = !window.treeFireCB || window.treeFireCB.checked; // respect global flames toggle if present
+      fireMgr.activeFires.forEach(b => {
+        if (b.type !== 'tree') return;
+        const td = b.sourceObject;
+        if (!td || td.species !== species) return;
+        if (b.fireInstanceId === undefined) return;
+        const m = (show && allowFlames) ? computeTreeFireMatrix(td) : ZERO_MAT;
+        fireMgr.treeFires.setMatrixAt(b.fireInstanceId, m);
+      });
       fireMgr.treeFires.instanceMatrix.needsUpdate = true;
     }
 
+    // Main apply
     function applyTreeFilter(value) {
-      if (!treesEntity) return;
+      const tt = getTreeTerrain();
+      if (!treesEntity || !tt) return;
 
-      // Multi-select array/set path
+      // Multi-select (Set or Array)
       if (value && (value instanceof Set || Array.isArray(value))) {
         const selected = value instanceof Set ? value : new Set(value);
-        const ALL = new Set(['pine', 'aspen', 'oak', 'ash']);
 
-        // none selected: hide all trees and flames
         if (selected.size === 0) {
-          treesEntity.object3D.visible = false;
-          eachTree(td => {
-            if (td.mesh) td.mesh.visible = false;
-            setTreeFireVisible(fireMgr, td, false);
+          // none: hide all buckets + flames
+          ALL_SPECIES.forEach(s => {
+            setSpeciesBucketsVisible(tt, s, false);
+            setSpeciesFlamesVisible(fireMgr, s, false);
           });
           treesEntity.currentTreeFilter = 'none';
           return;
         }
 
-        treesEntity.object3D.visible = true;
-
-        // all selected: show all trees and flames
-        const isAll = selected.size === ALL.size && [...selected].every(s => ALL.has(s));
-        if (isAll) {
-          eachTree(td => {
-            if (td.mesh) td.mesh.visible = true;
-            setTreeFireVisible(fireMgr, td, true);
-          });
-          treesEntity.currentTreeFilter = 'all';
-          return;
-        }
-
-        // custom mix
-        eachTree(td => {
-          const show = selected.has(td.species);
-          if (td.mesh) td.mesh.visible = show;
-          setTreeFireVisible(fireMgr, td, show);
+        const isAll = selected.size === ALL_SPECIES.size && [...selected].every(s => ALL_SPECIES.has(s));
+        ALL_SPECIES.forEach(s => {
+          const show = isAll || selected.has(s);
+          setSpeciesBucketsVisible(tt, s, show);
+          setSpeciesFlamesVisible(fireMgr, s, show);
         });
-        treesEntity.currentTreeFilter = Array.from(selected).sort();
+        treesEntity.currentTreeFilter = isAll ? 'all' : Array.from(selected).sort();
         return;
       }
 
-      // Legacy single-value path
+      // Legacy single-value: 'none' | 'all' | species string
       if (value === 'none') {
-        treesEntity.object3D.visible = false;
-        eachTree(td => {
-          if (td.mesh) td.mesh.visible = false;
-          setTreeFireVisible(fireMgr, td, false);
+        ALL_SPECIES.forEach(s => {
+          setSpeciesBucketsVisible(tt, s, false);
+          setSpeciesFlamesVisible(fireMgr, s, false);
         });
         treesEntity.currentTreeFilter = 'none';
         return;
       }
 
-      treesEntity.object3D.visible = true;
-
       if (value === 'all') {
-        eachTree(td => {
-          if (td.mesh) td.mesh.visible = true;
-          setTreeFireVisible(fireMgr, td, true);
+        ALL_SPECIES.forEach(s => {
+          setSpeciesBucketsVisible(tt, s, true);
+          setSpeciesFlamesVisible(fireMgr, s, true);
         });
         treesEntity.currentTreeFilter = 'all';
         return;
       }
 
-      // species string
-      const target = value;
-      eachTree(td => {
-        const show = td.species === target;
-        if (td.mesh) td.mesh.visible = show;
-        setTreeFireVisible(fireMgr, td, show);
+      // Single species
+      ALL_SPECIES.forEach(s => {
+        const show = s === value;
+        setSpeciesBucketsVisible(tt, s, show);
+        setSpeciesFlamesVisible(fireMgr, s, show);
       });
-      treesEntity.currentTreeFilter = target;
+      treesEntity.currentTreeFilter = value;
     }
 
+    // UI wiring
     treesList?.addEventListener('change', (e) => {
       const t = e.target;
       if (!t || !(t.matches && t.matches('input[type="checkbox"][name="species"]'))) return;

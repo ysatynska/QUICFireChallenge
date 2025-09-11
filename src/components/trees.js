@@ -27,7 +27,7 @@ AFRAME.registerComponent("tree-terrain", {
     filename: { type: "string" },
     elevation: { type: "boolean", default: false },
     elevation_data: { type: "string" },
-    every_n_th_tree: {type: "number", default: 1},
+    every_n_th_tree: { type: "number", default: 1 },
   },
 
   init: function () {
@@ -35,26 +35,31 @@ AFRAME.registerComponent("tree-terrain", {
     if (planeEl.segmentsReady) {
       this.loadTrees();
     } else {
-      planeEl.addEventListener('segments-ready', () => {
-        this.loadTrees();
-      }, { once: true });
+      planeEl.addEventListener('segments-ready', () => this.loadTrees(), { once: true });
     }
   },
 
   loadTrees: async function () {
     const treesContainer = this.el;
 
+    // Caches / buckets for instancing
+    this.bucketPrototypes = new Map(); // bucketKey -> {branchesGeo, branchesMat, leavesGeo, leavesMat, flags}
+    this.assetTextCache = new Map();   // assetKey -> JSON text
+    this.bucketPositions = new Map();  // bucketKey -> Array<[x,y,z]>
+    this.bucketMeshes = new Map();     // bucketKey -> {branchesIM, leavesIM}
+    this.bucketCount = 0;
+
+    // species mappings
     this.data.spcdToCategory = {
       15: "pine", 81: "pine", 117: "pine", 119: "pine", 122: "pine", 127: "pine",
       202: "pine", 801: "pine", 805: "pine", 815: "pine", 312: "aspen",
       361: "aspen", 542: "aspen", 818: "oak", 821: "oak", 981: "oak", 1000: "ash",
     };
-
-    this.data.spcdOptions = {
-      0: "pine", 1: "ash", 2: "oak", 3: "aspen",
-    }
+    this.data.spcdOptions = { 0: "pine", 1: "ash", 2: "oak", 3: "aspen" };
 
     const planeEl = document.querySelector('#segmented-plane');
+
+    // Elevation
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
@@ -71,31 +76,32 @@ AFRAME.registerComponent("tree-terrain", {
       }
     }
 
+    // CSV
     const data = await this.readData(`/data/trees/${this.data.filename}`);
     const rows = data.trim().split('\n');
-    treesContainer.totalTrees = rows.length -1;
+    treesContainer.totalTrees = rows.length - 1;
     treesContainer.treeCounter = 0;
-    treesContainer.treeDataList = []
+    treesContainer.treeDataList = [];
 
+    // bounds mode
     const outOfBounds = this.areTreesOutOfBounds(rows, planeEl.segLenW, planeEl.segLenH);
-    // outOfBounds: true => coordinates are global
-    console.log("out of bounds")
-    let [x0, y0] = [0,0];
-    if (outOfBounds) { //tree coordinates are global. 
-      console.log( `Cooridinates are global. Calculating planar coordinates...`);
+    let [x0, y0] = [0, 0];
+    if (outOfBounds) {
       const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
       [x0, y0] = sw_corner.trim().split(',').map(Number);
-    } else {
-      console.log( `Cooridinates are planar...`);
     }
-    console.log( `Approximately ${Math.floor(rows.length/this.data.every_n_th_tree)} Total Trees`)
+
+    console.log(`Approximately ${Math.floor(rows.length / this.data.every_n_th_tree)} Total Trees`);
+
+    // ---------- PASS 1: parse & bin; generate prototype once per bucket ----------
     for (let i = 1; i < rows.length; i++) {
       const tree_csv_data = rows[i].split(',');
-      if ( i % this.data.every_n_th_tree !==0 ) continue;
+      if (i % this.data.every_n_th_tree !== 0) continue;
+
       const tree_id = tree_csv_data[0];
-  
+
       let x, y;
-      if (outOfBounds){
+      if (outOfBounds) {
         x = (parseFloat(tree_csv_data[1]) - x0) / 2;
         y = (parseFloat(tree_csv_data[2]) - y0) / 2;
       } else {
@@ -103,39 +109,81 @@ AFRAME.registerComponent("tree-terrain", {
         y = parseFloat(tree_csv_data[2]) / 2;
       }
 
-      if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue; // if the tree is in the barracks area for dolan
-      const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
-      if (elevation === null) {
-        continue;
-      }
+      // barracks exclusion
+      if (this.isInsideRotatedBox(x, -(y - numRows + 1))) continue;
 
+      const elevation = this.data.elevation ? this.getElevation(x, y, elevation_matrix) : 0;
+      if (elevation === null) continue;
+
+      // per-tree attrs (unchanged)
       const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .1 : .3;
       const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3]) / 2 : 5;
-      const species = this.data.spcdOptions[(i/this.data.every_n_th_tree)%4];
-      const size = height < 3 ? 'xxsmall' : height < 9 ? 'xsmall' : height < 14 ? 'small' : height < 21 ? 'medium' : height < 31 ? 'large' : 'xlarge';
+      const species = this.data.spcdOptions[(i / this.data.every_n_th_tree) % 4];
+      const size =
+        height < 3  ? 'xxsmall' :
+        height < 9  ? 'xsmall'  :
+        height < 14 ? 'small'   :
+        height < 21 ? 'medium'  :
+        height < 31 ? 'large'   : 'xlarge';
       const json_file = `${species}/${size}.json`;
 
-      const tree = new Tree();
-      const tree_json = await this.readData(`/assets/tree_jsons/${json_file}`);
-      tree.options = JSON.parse(tree_json);
-      
       const crownRatio = tree_csv_data[4] ? (height - parseFloat(tree_csv_data[4])) / height : .7;
-      const crownDiameter = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) : height * .35 ;
-      
-      tree.options.branch.radius["0"] = radius;
-      tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
-      tree.options.branch.start["1"] = crownRatio > 0 ? Math.max(0, 1 - crownRatio) : 0;
-      
-      try {
-        tree.generate();
-      } catch (err) {
-        console.warn("Skipping tree due to generate() error:", err);
-        continue;
-      }
-      
-      const pos = [x, elevation, -(y - numRows + 1)];
-      tree.position.set(pos[0], pos[1], pos[2]);
+      const crownDiameter = tree_csv_data[5] ? parseFloat(tree_csv_data[5]) : height * .35;
 
+      // bucket key (species × integer height)
+      const bucketKey = `${species}|${Math.floor(height)}`;
+
+      // Ensure prototype exists (one generate per bucket)
+      if (!this.bucketPrototypes.has(bucketKey)) {
+        const assetKey = json_file;
+        let optionsText = this.assetTextCache.get(assetKey);
+        if (!optionsText) {
+          optionsText = await this.readData(`/assets/tree_jsons/${json_file}`);
+          this.assetTextCache.set(assetKey, optionsText);
+        }
+        const optionsObj = JSON.parse(optionsText);
+
+        const tree = new Tree();
+        tree.options = optionsObj;
+        tree.options.branch.radius["0"] = radius;
+        tree.options.branch.length["0"] = (species !== "pine") ? height - tree.options.branch.length["1"] : height;
+        tree.options.branch.start["1"] = crownRatio > 0 ? Math.max(0, 1 - crownRatio) : 0;
+
+        try {
+          tree.generate();
+        } catch (err) {
+          console.warn("Skipping bucket due to generate() error on first tree:", err);
+          // No prototype -> skip this tree (and re-attempt when another tree of this bucket appears)
+          continue;
+        }
+
+        const proto = {
+          branchesGeo: tree.branchesMesh.geometry,
+          branchesMat: tree.branchesMesh.material,
+          leavesGeo:   tree.leavesMesh.geometry,
+          leavesMat:   tree.leavesMesh.material,
+          flags: {
+            branchesCast: tree.branchesMesh.castShadow,
+            branchesRecv: tree.branchesMesh.receiveShadow,
+            leavesCast:   tree.leavesMesh.castShadow,
+            leavesRecv:   tree.leavesMesh.receiveShadow,
+          }
+        };
+        this.bucketPrototypes.set(bucketKey, proto);
+        this.bucketCount++;
+      }
+
+      // Record transform (position only for now)
+      const pos = [x, elevation, -(y - numRows + 1)];
+      let list = this.bucketPositions.get(bucketKey);
+      if (!list) {
+        list = [];
+        this.bucketPositions.set(bucketKey, list);
+      }
+      const instanceIndex = list.length;
+      list.push(pos);
+
+      // Tree data record (no .mesh; store bucket & instance index)
       const treeData = {
         id: `tree_${tree_id}`,
         isBurning: false,
@@ -143,29 +191,104 @@ AFRAME.registerComponent("tree-terrain", {
         fireEntities: [],
         burnTimers: {},
         pos: pos,
-        mesh: tree,
         height: height,
         crownDiameter: crownDiameter,
-        species: species
+        species: species,
+        bucketKey: bucketKey,
+        instanceIndex: instanceIndex
       };
-
-      tree.userData.treeData = treeData;
 
       if (planeEl && planeEl.squareFaces) {
         const sf_z = Math.floor(pos[2]);
         const sf_x = Math.floor(pos[0]);
         const squareFace = planeEl.squareFaces[sf_z]?.[sf_x];
-        if (squareFace) {
-          squareFace.trees.push(treeData);
-        }
+        if (squareFace) squareFace.trees.push(treeData);
       }
 
-      // adding the tree model directly to this component's entity object
-      treesContainer.object3D.add(tree);
       treesContainer.treeDataList.push(treeData);
       ++treesContainer.treeCounter;
     }
-    console.log(`Finished trees!. Total Trees Loaded: ${treesContainer.treeCounter}`);
+
+    function normalizeLeafMaterial(mat) {
+      // Handle material arrays (pick first for instancing)
+      const base = Array.isArray(mat) ? mat[0] : mat;
+      const m = base.clone();
+      // Common leaf settings that make instancing behave
+      if (m.transparent || m.alphaMap || m.opacity < 1) {
+        m.transparent = true;
+        if (m.alphaTest == null) m.alphaTest = 0.5; // cutout leaves
+        m.depthWrite = false;                        // avoid Z writing issues
+      }
+      m.side = THREE.DoubleSide;                     // quads visible both sides
+      m.needsUpdate = true;
+      return m;
+    }
+
+    // ---------- PASS 2: build InstancedMeshes per bucket and fill transforms ----------
+    const tmpMatrix = new THREE.Matrix4();
+    const tmpPos = new THREE.Vector3();
+    const tmpQuat = new THREE.Quaternion(); // identity rotation
+    const tmpScale = new THREE.Vector3(1, 1, 1); // exact clones for now
+
+    this.bucketPositions.forEach((positions, bucketKey) => {
+      const proto = this.bucketPrototypes.get(bucketKey);
+      if (!proto) return; // safety
+
+      // Make unique geometries so we can attach per-instance attributes
+      const branchesGeo = proto.branchesGeo.clone();
+      const leavesGeo   = proto.leavesGeo.clone();
+
+      // Per-instance "char" factor [0..1], start at 0
+      const aCharB = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
+      const aCharL = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
+      branchesGeo.setAttribute('aChar', aCharB);
+      leavesGeo.setAttribute('aChar', aCharL);
+
+      // Materials (clone so the shader patch doesn't leak to other meshes)
+      const branchesMat = proto.branchesMat.clone();
+      const leavesMat   = normalizeLeafMaterial(proto.leavesMat); // already returns a clone
+
+      addCharShader(branchesMat);
+      addCharShader(leavesMat);
+
+      // branches IM
+      const branchesIM = new THREE.InstancedMesh(branchesGeo, branchesMat, positions.length);
+      branchesIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      branchesIM.name = `branchesIM:${bucketKey}`;
+      branchesIM.castShadow = !!proto.flags.branchesCast;
+      branchesIM.receiveShadow = !!proto.flags.branchesRecv;
+
+      // leaves IM
+      const leavesIM = new THREE.InstancedMesh(leavesGeo, leavesMat, positions.length);
+      leavesIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      leavesIM.name = `leavesIM:${bucketKey}`;
+      leavesIM.castShadow = false;
+      leavesIM.receiveShadow = false;
+
+      // fill matrices
+      for (let idx = 0; idx < positions.length; idx++) {
+        const p = positions[idx];
+        tmpPos.set(p[0], p[1], p[2]);
+        tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
+        branchesIM.setMatrixAt(idx, tmpMatrix);
+        leavesIM.setMatrixAt(idx, tmpMatrix);
+      }
+      branchesIM.instanceMatrix.needsUpdate = true;
+      leavesIM.instanceMatrix.needsUpdate = true;
+
+      // Save handles so fire-manager can tweak per-instance char later
+      this.bucketMeshes.set(bucketKey, {
+        branchesIM, leavesIM,
+        aCharBranches: aCharB,
+        aCharLeaves:   aCharL
+      });
+
+      // add to scene once per bucket
+      treesContainer.object3D.add(branchesIM);
+      treesContainer.object3D.add(leavesIM);
+    });
+
+    console.log(`Finished trees with instancing. Total Trees Loaded: ${treesContainer.treeCounter}. Total Buckets: ${this.bucketCount}`);
     treesContainer.all_trees_loaded = true;
     treesContainer.emit('all-trees-loaded');
   },
@@ -173,12 +296,10 @@ AFRAME.registerComponent("tree-terrain", {
   areTreesOutOfBounds: function (treeRows, boundW, boundH) {
     const limitX = 2 * boundW;
     const limitY = 2 * boundH;
-
     for (let i = 1; i < treeRows.length; i++) {
       const tree_csv_data = treeRows[i].split(',');
       const x = parseFloat(tree_csv_data[1]);
       const y = parseFloat(tree_csv_data[2]);
-
       if (x > limitX || y > limitY) {
         console.warn(`Warning: Tree ID ${tree_csv_data[0]} is out of bounds.`);
         return true;
@@ -188,53 +309,46 @@ AFRAME.registerComponent("tree-terrain", {
   },
 
   isInsideRotatedBox: function (px, pz) {
-  const polygon = [
-    [52.512, 86.047],
-    [60.458, 80.484],
-    [68.488, 91.953],
-    [60.542, 97.516]
-  ];
+    const polygon = [
+      [52.512, 86.047],
+      [60.458, 80.484],
+      [68.488, 91.953],
+      [60.542, 97.516]
+    ];
 
-  const n = polygon.length;
-  const eps = 1e-9;
-  let inside = false;
+    const n = polygon.length;
+    const eps = 1e-9;
+    let inside = false;
 
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = polygon[i][0], zi = polygon[i][1];
-    const xj = polygon[j][0], zj = polygon[j][1];
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = polygon[i][0], zi = polygon[i][1];
+      const xj = polygon[j][0], zj = polygon[j][1];
 
-    const cross = (xj - xi) * (pz - zi) - (zj - zi) * (px - xi);
-    if (Math.abs(cross) <= eps &&
-        px >= Math.min(xi, xj) - eps && px <= Math.max(xi, xj) + eps &&
-        pz >= Math.min(zi, zj) - eps && pz <= Math.max(zi, zj) + eps) {
-      return true;
+      const cross = (xj - xi) * (pz - zi) - (zj - zi) * (px - xi);
+      if (Math.abs(cross) <= eps &&
+          px >= Math.min(xi, xj) - eps && px <= Math.max(xi, xj) + eps &&
+          pz >= Math.min(zi, zj) - eps && pz <= Math.max(zi, zj) + eps) {
+        return true;
+      }
+
+      const crosses = (zi > pz) !== (zj > pz);
+      if (crosses) {
+        const xInt = ((xj - xi) * (pz - zi)) / (zj - zi) + xi;
+        if (px < xInt) inside = !inside;
+      }
     }
+    return inside;
+  },
 
-    const crosses = (zi > pz) !== (zj > pz);
-    if (crosses) {
-      const xInt = ((xj - xi) * (pz - zi)) / (zj - zi) + xi;
-      if (px < xInt) inside = !inside;
-    }
-  }
-  return inside;
-},
-
-
-  readData: function(filename) {
+  readData: function (filename) {
     return new Promise((resolve, reject) => {
       THREE.Cache.enabled = true;
       const loader = new THREE.FileLoader();
-      loader.load(
-        filename,
-        (data) => resolve(data),
-        undefined,
-        (error) => reject(error)
-      );
+      loader.load(filename, (data) => resolve(data), undefined, (error) => reject(error));
     });
   },
 
   getElevation: function (x, y, elevationMatrix) {
-    // grid indices
     const i = Math.floor(x);
     const j = Math.floor(y);
 
@@ -243,26 +357,62 @@ AFRAME.registerComponent("tree-terrain", {
       i + 1 >= elevationMatrix.length ||
       j + 1 >= elevationMatrix[0].length
     ) {
-      console.log(x, y)
-      console.log("tree out of bound")
+      console.log(x, y);
+      console.log("tree out of bound");
       return null;
     }
 
-    // corner values
     const Q11 = elevationMatrix[i][j];
-    const Q21 = elevationMatrix[i+1][j];
-    const Q12 = elevationMatrix[i][j+1];
-    const Q22 = elevationMatrix[i+1][j+1];
+    const Q21 = elevationMatrix[i + 1][j];
+    const Q12 = elevationMatrix[i][j + 1];
+    const Q22 = elevationMatrix[i + 1][j + 1];
 
-    // fractional distances
     const dx = x - i;
     const dy = y - j;
 
-    // bilinear interpolation
     const R1 = Q11 * (1 - dx) + Q21 * dx;
     const R2 = Q12 * (1 - dx) + Q22 * dx;
-    const Z  = R1  * (1 - dy) + R2  * dy;
+    const Z = R1 * (1 - dy) + R2 * dy;
 
     return Z;
   },
 });
+
+
+// stronger char (darker + more desaturated + warm charcoal tint)
+function addCharShader(mat) {
+  mat.onBeforeCompile = (shader) => {
+    // carry per-instance char
+    shader.vertexShader = `
+      attribute float aChar;
+      varying float vChar;
+    ` + shader.vertexShader.replace(
+      'void main() {',
+      'void main() {\n  vChar = aChar;'
+    );
+
+    // darken/desaturate final color; no emissive/glow
+    shader.fragmentShader = `
+      varying float vChar;
+    ` + shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+        vec3 c = gl_FragColor.rgb;
+        float f = clamp(vChar, 0.0, 1.0);
+
+        // desaturate
+        float g = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 desat = mix(c, vec3(g), f * 0.8);
+
+        // darken toward black, then blend slight warm charcoal tint
+        vec3 dark  = mix(desat, vec3(0.0), f * 0.75);
+        vec3 tint  = vec3(0.12, 0.09, 0.07);
+        c = mix(dark, tint, f * 0.25);
+
+        gl_FragColor = vec4(c, gl_FragColor.a);
+        #include <dithering_fragment>
+      `
+    );
+  };
+  mat.needsUpdate = true;
+}

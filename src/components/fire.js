@@ -455,6 +455,69 @@ _initThreeJSResources: function() {
     this.orangeMarkers.instanceMatrix.needsUpdate = true;
   },
 
+  stage0Burn: function(burnable, squareFace) {
+    if (!this.activeFires.has(burnable.id)) return;
+    burnable.burnStage = 0;
+    this._setTimer(() => {
+      if (!this.activeFires.has(burnable.id)) return; // guard if reset happened
+      if (squareFace && !squareFace.onFire) {
+        squareFace.trees.forEach(t => this.igniteTree(t));
+        squareFace.onFire = true;
+      }
+      if (burnable.burnTimers) delete burnable.burnTimers.stage0;
+    }, 1000, burnable, 'stage0');
+  },
+
+  stage1Burn: function (burnable) {
+    if (!this.activeFires.has(burnable.id)) return;
+    burnable.burnStage = 1;
+
+    if (burnable.type !== 'tree') return;
+    const td = burnable.sourceObject;
+    if (!td || td.bucketKey == null || td.instanceIndex == null) return;
+
+    const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+    const bucket = tt?.bucketMeshes?.get(td.bucketKey);
+    if (!bucket) return;
+
+    const i = td.instanceIndex;
+
+    // 1) make it blacker
+    const setChar = (attr, v) => { if (attr) { attr.setX(i, Math.min(1, Math.max(0, v))); attr.needsUpdate = true; } };
+    setChar(bucket.aCharBranches, 0.85);
+    setChar(bucket.aCharLeaves,   0.85);
+
+    // 2) slight canopy shrink (no leaf loss): scale leaves instance only
+    if (bucket.leavesIM) {
+      const m = new THREE.Matrix4();
+      const p = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3();
+      bucket.leavesIM.getMatrixAt(i, m);
+      m.decompose(p, q, s);
+      s.multiplyScalar(0.93);             // gentle shrink
+      m.compose(p, q, s);
+      bucket.leavesIM.setMatrixAt(i, m);
+      bucket.leavesIM.instanceMatrix.needsUpdate = true;
+    }
+  },
+
+  stage2Burn: function (burnable) {
+    if (!this.activeFires.has(burnable.id)) return;
+    burnable.burnStage = 2;
+    if (burnable.type !== 'tree') return;
+
+    const td = burnable.sourceObject;
+    const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+    const bucket = tt?.bucketMeshes?.get(td.bucketKey);
+    if (!bucket) return;
+
+    const i = td.instanceIndex;
+    const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+    bucket.leavesIM.setMatrixAt(i, ZERO);
+    bucket.leavesIM.instanceMatrix.needsUpdate = true;
+  },
+
   extinguish: function (burnable, isFullyBurnt = false) {
     if (!burnable || !this.activeFires.has(burnable.id)) {
       console.log(`Error extinguishing ${burnable.id}.`);
@@ -466,41 +529,60 @@ _initThreeJSResources: function() {
     burnable.burnTimers = {};
 
     if (burnable.type === 'tree') {
+      // Hide/remove the flame instance if present
       if (burnable.fireInstanceId !== undefined) {
-          const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
-          this.treeFires.setMatrixAt(burnable.fireInstanceId, zeroMatrix);
-          this.treeFires.instanceMatrix.needsUpdate = true;
-          this.availableTreeFireIndices.push(burnable.fireInstanceId);
-          burnable.fireInstanceId = undefined;
+        const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+        this.treeFires.setMatrixAt(burnable.fireInstanceId, zeroMatrix);
+        this.treeFires.instanceMatrix.needsUpdate = true;
+        this.availableTreeFireIndices.push(burnable.fireInstanceId);
+        burnable.fireInstanceId = undefined;
       }
 
-      if (!isFullyBurnt) {
-        burnable.burnStage = -1;
+      const td = burnable.sourceObject;
+      const stage = burnable.burnStage;
+      const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+      const bucket = tt?.bucketMeshes?.get(td?.bucketKey);
+      const i = td?.instanceIndex;
 
-        const tree = burnable.sourceObject;
-        if (tree?.mesh) {
-          const {branchesMesh, leavesMesh} = tree.mesh;
+      if (bucket && i != null) {
+        const resetChar = () => {
+          if (bucket.aCharBranches) { bucket.aCharBranches.setX(i, 0); bucket.aCharBranches.needsUpdate = true; }
+          if (bucket.aCharLeaves)   { bucket.aCharLeaves.setX(i, 0);   bucket.aCharLeaves.needsUpdate = true; }
+        };
+        const restoreLeaves = () => {
+          const M = new THREE.Matrix4();
+          M.compose(
+            new THREE.Vector3(td.pos[0], td.pos[1], td.pos[2]),
+            new THREE.Quaternion(),
+            new THREE.Vector3(1, 1, 1)
+          );
+          bucket.leavesIM.setMatrixAt(i, M);
+          bucket.leavesIM.instanceMatrix.needsUpdate = true;
+        };
 
-          //restore bark
-          if (burnable.originalBranchesMat && branchesMesh) {
-            branchesMesh.material = burnable.originalBranchesMat;
-            branchesMesh.material.needsUpdate = true;
+        if (isFullyBurnt) {
+          // Do not restore visuals on auto-extinguish. Keep current char and leaf state.
+          // Optional: ensure leaves stay hidden if we already reached stage 2.
+          if (stage >= 2 && bucket.leavesIM) {
+            const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+            bucket.leavesIM.setMatrixAt(i, ZERO);
+            bucket.leavesIM.instanceMatrix.needsUpdate = true;
           }
-
-          //restore leaves
-          if (leavesMesh) {
-            if (burnable.originalLeavesMat) {
-              leavesMesh.material = burnable.originalLeavesMat;
-            }
-            leavesMesh.visible = true;              // always unhide
-            leavesMesh.material.needsUpdate = true;
-          }
+          // Optional: push char to full if needed
+          // if (bucket.aCharBranches) { bucket.aCharBranches.setX(i, 1); bucket.aCharBranches.needsUpdate = true; }
+          // if (bucket.aCharLeaves)   { bucket.aCharLeaves.setX(i, 1);   bucket.aCharLeaves.needsUpdate = true; }
+          burnable.burnStage = 3;
+        } else {
+          // Manual reset path: fully restore visuals
+          restoreLeaves();
+          resetChar();
+          burnable.burnStage = -1;
         }
       } else {
-        burnable.burnStage = 3; // permanently burnt
+        burnable.burnStage = isFullyBurnt ? 3 : -1;
+      }
     }
-
-    } else {
+    else {
       // squareFace: hide BOTH instanced quads
       const zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -592,100 +674,82 @@ _initThreeJSResources: function() {
       this.availableMarkerIndices = [];
     }
 
-    // New: sweep the plane and restore every tree
+    // Sweep the plane and restore every tree.
+    // GOOD SANITY CHECK TRUST ME I WAS GOING CRAZY 
+    // BEFORE ADDING THIS. FOR SOME REASON THERES ALWAYS SOME 
+    // ANNOYING TREE THAT IS STILL ON FIRE. THE CODE BELOW IS
+    // LORD AND SAVIOUR.
     if (deepPlaneRestore) {
       const planeEl = document.querySelector('#segmented-plane');
       const grid = planeEl && planeEl.squareFaces;
-      if (Array.isArray(grid)) {
+      const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+
+      if (Array.isArray(grid) && tt && tt.bucketMeshes) {
+        const ZERO_CHAR = 0;
+        const makeM = (td) => {
+          const m = new THREE.Matrix4();
+          m.compose(
+            new THREE.Vector3(td.pos[0], td.pos[1], td.pos[2]),
+            new THREE.Quaternion(),
+            new THREE.Vector3(1, 1, 1)
+          );
+          return m;
+        };
+
         for (let z = 0; z < grid.length; z++) {
           const row = grid[z];
           if (!Array.isArray(row)) continue;
+
           for (let x = 0; x < row.length; x++) {
             const sf = row[x];
             if (!sf) continue;
+
             if (resetSquareFlags) {
               sf.onFire = false;
               sf.burnStage = -1;
             }
-            if (Array.isArray(sf.trees)) {
-              for (const tree of sf.trees) {
-                this._restoreTreeVisuals(tree);
+
+            if (!Array.isArray(sf.trees)) continue;
+
+            for (const td of sf.trees) {
+              if (!td) continue;
+
+              // If actively burning, use full extinguish to also clean up flame/markers/etc.
+              const b = this.activeFires.get(td.id);
+              if (b) {
+                this.extinguish(b, false);
+                continue;
               }
+
+              // Lightweight visual restore for non-active trees (instanced pipeline)
+              const bucket = tt.bucketMeshes.get(td.bucketKey);
+              const i = td.instanceIndex;
+              if (!bucket || i == null) { td.burnStage = -1; continue; }
+
+              // reset char per-instance
+              if (bucket.aCharBranches && i < bucket.aCharBranches.count) {
+                bucket.aCharBranches.setX(i, ZERO_CHAR);
+                bucket.aCharBranches.needsUpdate = true;
+              }
+              if (bucket.aCharLeaves && i < bucket.aCharLeaves.count) {
+                bucket.aCharLeaves.setX(i, ZERO_CHAR);
+                bucket.aCharLeaves.needsUpdate = true;
+              }
+
+              // ensure leaves instance is un-shrunk (stage2/3 recovery)
+              if (bucket.leavesIM) {
+                const M = makeM(td);
+                bucket.leavesIM.setMatrixAt(i, M);
+                bucket.leavesIM.instanceMatrix.needsUpdate = true;
+              }
+
+              td.burnStage = -1;
             }
           }
         }
       }
     }
-  },
 
-  _cacheOriginalTreeMaterials(tree) {
-    const m = tree.mesh;
-    if (!m || !m.branchesMesh || !m.leavesMesh) return;
-    const ud = m.userData || (m.userData = {});
-    if (!ud._origBranchesMat) ud._origBranchesMat = m.branchesMesh.material;
-    if (!ud._origLeavesMat)   ud._origLeavesMat   = m.leavesMesh.material;
-  },
-
-  _restoreTreeVisuals(tree) {
-    const m = tree.mesh;
-    if (!m) return;
-    const ud = m.userData || {};
-    if (m.branchesMesh && ud._origBranchesMat) m.branchesMesh.material = ud._origBranchesMat;
-    if (m.leavesMesh && ud._origLeavesMat) {
-      m.leavesMesh.material = ud._origLeavesMat;
-      m.leavesMesh.visible  = true;
-    }
-    tree.burnStage = -1;
-  },
-
-  stage0Burn: function(burnable, squareFace) {
-    if (!this.activeFires.has(burnable.id)) return;
-    burnable.burnStage = 0;
-    this._setTimer(() => {
-      if (!this.activeFires.has(burnable.id)) return; // guard if reset happened
-      if (squareFace && !squareFace.onFire) {
-        squareFace.trees.forEach(t => this.igniteTree(t));
-        squareFace.onFire = true;
-      }
-      if (burnable.burnTimers) delete burnable.burnTimers.stage0;
-    }, 1000, burnable, 'stage0');
-  },
-
-  stage1Burn: function(burnable) {
-    if (!this.activeFires.has(burnable.id)) return;
-    burnable.burnStage = 1;
-
-    if (burnable.type === 'tree') {
-      const tree = burnable.sourceObject;
-      if (!tree.mesh || !tree.mesh.branchesMesh || !tree.mesh.leavesMesh) return;
-
-      this._cacheOriginalTreeMaterials(tree); // <— add this
-
-      const { branchesMesh, leavesMesh } = tree.mesh;
-      const tex = new THREE.TextureLoader().load('/assets/textures/burnt-wood.jpg');
-      tex.center.set(0.5, 0.5);
-      tex.rotation = Math.PI / 2;
-
-      branchesMesh.material = branchesMesh.material.clone();
-      branchesMesh.material.map = tex;
-      branchesMesh.material.color.multiplyScalar(0.5);
-      branchesMesh.material.needsUpdate = true;
-
-      leavesMesh.material = leavesMesh.material.clone();
-      leavesMesh.material.color.lerp(new THREE.Color(0x000000), 1.0);
-      leavesMesh.material.needsUpdate = true;
-    }
-  },
-
-  stage2Burn: function(burnable) {
-    if (!this.activeFires.has(burnable.id)) return;
-    burnable.burnStage = 2;
-    if (burnable.type === 'tree') {
-      const tree = burnable.sourceObject;
-      if (tree.mesh && tree.mesh.leavesMesh) {
-          tree.mesh.leavesMesh.visible = false;
-      }
-    }
   },
 });
 

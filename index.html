@@ -83,9 +83,6 @@
         <div class="control-row checkbox">
          <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
         </div>
-        <div class="control-row checkbox">
-         <label><input id="treeBetaCB" type="checkbox"> Enable Tree Optimization (Beta)</label>
-        </div>
       </div>
 
     </div>
@@ -148,7 +145,6 @@
     <a-entity 
       id = "trees-entity"   
       tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200;"
-      radius-simplifier="radius:75; intervalMs:1000; center: camera"
       fire-manager
       fire-from-logs = "speed: 30"
     >
