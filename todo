@@ -1,11 +1,3 @@
->>> fix minimap so when u turn it off -> on it doesnt retake a picture    DONE
+>>> add collision using enhanced instanced mesh
 
->>> remove the ghost slider or fix it                                     DONE
-
->>> check why reset doesnt work sometimes                                 DONE
-
->>> fix instanced ..? (maybe)
-
->>> attach minimap arrow to camera                                        DONE
-
->>> reset the fire when ends                                              DONE
+>>> change color of trees over time

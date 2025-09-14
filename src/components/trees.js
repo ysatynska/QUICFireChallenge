@@ -45,8 +45,10 @@ AFRAME.registerComponent("tree-terrain", {
     // Caches / buckets for instancing
     this.bucketPrototypes = new Map(); // bucketKey -> {branchesGeo, branchesMat, leavesGeo, leavesMat, flags}
     this.assetTextCache = new Map();   // assetKey -> JSON text
+    this.bucketTrees = new Map();
     this.bucketPositions = new Map();  // bucketKey -> Array<[x,y,z]>
     this.bucketMeshes = new Map();     // bucketKey -> {branchesIM, leavesIM}
+    this.treeById = new Map();
     this.bucketCount = 0;
 
     // species mappings
@@ -195,7 +197,8 @@ AFRAME.registerComponent("tree-terrain", {
         crownDiameter: crownDiameter,
         species: species,
         bucketKey: bucketKey,
-        instanceIndex: instanceIndex
+        instanceIndex: instanceIndex,
+        hiddenBy: null
       };
 
       if (planeEl && planeEl.squareFaces) {
@@ -205,7 +208,13 @@ AFRAME.registerComponent("tree-terrain", {
         if (squareFace) squareFace.trees.push(treeData);
       }
 
+      // add all trees in current bucket to bucketTrees
+      let arr = this.bucketTrees.get(bucketKey);
+      if (!arr) this.bucketTrees.set(bucketKey, (arr = []));
+      arr.push(treeData);
+
       treesContainer.treeDataList.push(treeData);
+      this.treeById.set(treeData.id, treeData);
       ++treesContainer.treeCounter;
     }
 
@@ -241,15 +250,20 @@ AFRAME.registerComponent("tree-terrain", {
       // Per-instance "char" factor [0..1], start at 0
       const aCharB = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
       const aCharL = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
+      const aHideB  = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
+      const aHideL  = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
+
       branchesGeo.setAttribute('aChar', aCharB);
       leavesGeo.setAttribute('aChar', aCharL);
+      branchesGeo.setAttribute('aHide', aHideB);
+      leavesGeo.setAttribute('aHide', aHideL);
 
       // Materials (clone so the shader patch doesn't leak to other meshes)
       const branchesMat = proto.branchesMat.clone();
       const leavesMat   = normalizeLeafMaterial(proto.leavesMat); // already returns a clone
 
-      addCharShader(branchesMat);
-      addCharShader(leavesMat);
+      addCharAndHideShader(branchesMat);
+      addCharAndHideShader(leavesMat);
 
       // branches IM
       const branchesIM = new THREE.InstancedMesh(branchesGeo, branchesMat, positions.length);
@@ -280,7 +294,9 @@ AFRAME.registerComponent("tree-terrain", {
       this.bucketMeshes.set(bucketKey, {
         branchesIM, leavesIM,
         aCharBranches: aCharB,
-        aCharLeaves:   aCharL
+        aCharLeaves:   aCharL,
+        aHideBranches: aHideB,
+        aHideLeaves:   aHideL
       });
 
       // add to scene once per bucket
@@ -379,40 +395,140 @@ AFRAME.registerComponent("tree-terrain", {
 });
 
 
-// stronger char (darker + more desaturated + warm charcoal tint)
-function addCharShader(mat) {
+// add aChar (charring) and aHide (per-instance discard) to material
+function addCharAndHideShader(mat) {
   mat.onBeforeCompile = (shader) => {
-    // carry per-instance char
-    shader.vertexShader = `
-      attribute float aChar;
-      varying float vChar;
-    ` + shader.vertexShader.replace(
-      'void main() {',
-      'void main() {\n  vChar = aChar;'
-    );
+    shader.vertexShader =
+      'attribute float aChar; attribute float aHide; varying float vChar; varying float vHide;\n' +
+      shader.vertexShader.replace('void main() {', 'void main() { vChar = aChar; vHide = aHide;');
 
-    // darken/desaturate final color; no emissive/glow
-    shader.fragmentShader = `
-      varying float vChar;
-    ` + shader.fragmentShader.replace(
-      '#include <dithering_fragment>',
-      `
-        vec3 c = gl_FragColor.rgb;
-        float f = clamp(vChar, 0.0, 1.0);
-
-        // desaturate
-        float g = dot(c, vec3(0.299, 0.587, 0.114));
-        vec3 desat = mix(c, vec3(g), f * 0.8);
-
-        // darken toward black, then blend slight warm charcoal tint
-        vec3 dark  = mix(desat, vec3(0.0), f * 0.75);
-        vec3 tint  = vec3(0.12, 0.09, 0.07);
-        c = mix(dark, tint, f * 0.25);
-
-        gl_FragColor = vec4(c, gl_FragColor.a);
-        #include <dithering_fragment>
-      `
-    );
+    shader.fragmentShader =
+      'varying float vChar; varying float vHide;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <alphatest_fragment>',
+          'if (vHide > 0.5) { discard; }\n#include <alphatest_fragment>'
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `
+            vec3 c = gl_FragColor.rgb;
+            float f = clamp(vChar, 0.0, 1.0);
+            float g = dot(c, vec3(0.299, 0.587, 0.114));
+            vec3 desat = mix(c, vec3(g), f * 0.8);
+            vec3 dark  = mix(desat, vec3(0.0), f * 0.75);
+            vec3 tint  = vec3(0.12, 0.09, 0.07);
+            c = mix(dark, tint, f * 0.25);
+            gl_FragColor = vec4(c, gl_FragColor.a);
+            #include <dithering_fragment>
+          `
+        );
   };
   mat.needsUpdate = true;
 }
+
+//set a char value to instance[index] in the mesh
+export function setChar(attr, index, value) {
+  if (!attr) return;
+  const v = Math.min(1, Math.max(0, value));
+  if (attr.getX(index) === v) return; // tiny optimization
+  attr.setX(index, v);
+  attr.needsUpdate = true;
+}
+
+/**
+ * setSpeciesBucketsVisible
+ *
+ * Toggle visibility of all tree buckets for a given species.
+ *
+ * @param {Object} tt       The tree-terrain component instance. Expected to have:
+ *                          - bucketMeshes: Map of bucketKey -> { branchesIM, leavesIM }
+ *                          - bucketTrees:  Map of bucketKey -> Array<treeData>
+ *                          - hideBucket(): function to mark trees hidden by a reason.
+ *
+ * @param {string} species  The species name (e.g., "oak", "pine") used as the bucketKey prefix.
+ *
+ * @param {boolean} show    Whether to show (true) or hide (false) all buckets for this species.
+ *
+ * @returns {void}          This function does not return anything. It mutates:
+ *                          - Mesh visibility for affected buckets.
+ *                          - Each treeData.hiddenBy field for affected trees.
+ */
+export function setSpeciesBucketsVisible(tt, species, show) {
+  if (!tt?.bucketMeshes) return;
+  const prefix = species + '|';
+
+  // Hide a bucket of trees
+  function hideBucket(tt, bucketKey, reason) {
+    const arr = tt.bucketTrees.get(bucketKey);
+    if (!arr) return;
+
+    for (let i = 0; i < arr.length; i++) {
+      const tree = arr[i];
+      if (tree.hiddenBy === null) {
+        tree.hiddenBy = reason;
+      }
+    }
+  }
+
+  for (const [key, meshes] of tt.bucketMeshes) {
+    if (!key.startsWith(prefix)) continue;
+
+    if (meshes.branchesIM) meshes.branchesIM.visible = show;
+    if (meshes.leavesIM)   meshes.leavesIM.visible   = show;
+
+    // update tree records for this bucket
+    if (!show) {
+      // hiding → mark trees with species
+      hideBucket(tt, key, 'species');
+    } else {
+      // showing → clear hiddenBy back to null
+      const arr = tt.bucketTrees?.get(key);
+      if (arr) {
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i].hiddenBy === 'species') {
+            arr[i].hiddenBy = null;
+          }
+        }
+      }
+    }
+  }
+}
+
+
+/**
+ * Hide a single tree by ID (visual + reason).
+ * Expects: tt.treeById (Map) OR tt.el.treeDataList as Map keyed by id.
+ */
+export function hideTreeById(tt, treeId, reason = "reason_not_provided") {
+  const tree = tt.treeById?.get(treeId) ?? tt.el?.treeDataList?.get?.(treeId);
+  if (!tree) return false;
+
+  const bucket = tt.bucketMeshes.get(tree.bucketKey);
+  if (!bucket) return false;
+
+  const i = tree.instanceIndex;
+  if (bucket.aHideBranches) { bucket.aHideBranches.array[i] = 1; bucket.aHideBranches.needsUpdate = true; }
+  if (bucket.aHideLeaves)   { bucket.aHideLeaves.array[i]   = 1; bucket.aHideLeaves.needsUpdate   = true; }
+
+  tree.hiddenBy = reason;
+  return true;
+}
+
+/** Show a single tree by ID (visual + reason reset). */
+export function showTreeById(tt, treeId, reason) {
+  const tree = tt.treeById?.get(treeId) ?? tt.el?.treeDataList?.get?.(treeId);
+  if (!tree) return false;
+  if (tree.hiddenBy !== reason) return false;
+
+  const bucket = tt.bucketMeshes.get(tree.bucketKey);
+  if (!bucket) return false;
+
+  const i = tree.instanceIndex;
+  if (bucket.aHideBranches) { bucket.aHideBranches.array[i] = 0; bucket.aHideBranches.needsUpdate = true; }
+  if (bucket.aHideLeaves)   { bucket.aHideLeaves.array[i]   = 0; bucket.aHideLeaves.needsUpdate   = true; }
+
+  tree.hiddenBy = null;
+  return true;
+}
+

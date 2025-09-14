@@ -16,7 +16,7 @@
       
       <div class="control-group">
         <div class="control-row">
-          <label for="speed-slider">Simulation Speed</label>
+          <label for="speed-slider">Playback Speed</label>
           <input type="range" id="speed-slider" min="1" max="100" value="1" step="0.5">
           <span id="speed-value">1.0x</span>
         </div>
@@ -25,11 +25,7 @@
           <input type="range" id="mov-speed-slider" min="1" max="200" value="1" step="0.5">
           <span id="mov-speed-value">1.0 m/s</span>
         </div> -->
-        <div class="control-row">
-          <label for="navmesh-mov-speed-slider">Movement Speed</label>
-          <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
-          <span id="navmesh-mov-speed-value">1.0 m/s</span>
-        </div> 
+
         <div class="control-row buttons">
           <button id="initial-start-button">Start Fire</button>
           <button id="pause-resume-button" class="hidden">Pause</button>
@@ -37,6 +33,11 @@
         </div>
       </div>
 
+        <div class="control-row">
+          <label for="tree-slider">% Trees</label>
+          <input id="tree-slider" type="range" min="0" max="100" step="1" value="100">
+          <span id="tree-value">100</span>
+        </div> 
         <div class="control-row">
           <label for="tree-filter">Tree Filter</label>
           <div class="control-row" id="tree-filter">
@@ -68,6 +69,11 @@
           </div>
 
         </div>
+          <div class="control-row">
+            <label for="navmesh-mov-speed-slider">Movement Speed</label>
+            <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
+            <span id="navmesh-mov-speed-value">1.0 m/s</span>
+          </div> 
         <div class="control-row checkbox">
           <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
         </div>
@@ -180,7 +186,7 @@
     
     <a-entity 
       id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1;"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
       fire-manager
       fire-from-logs = "speed: 30"
     >
