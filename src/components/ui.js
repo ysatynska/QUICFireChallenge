@@ -63,31 +63,55 @@ AFRAME.registerComponent('compass-rotate', {
  *       simple-navmesh-constraint is installed on #camera and supports enabled and updateNavmeshEntities.
  */
 AFRAME.registerComponent('simulation-controls', {
+  // init () {
+  //   const treesEntity = document.querySelector('#trees-entity');
+  //   if (!treesEntity) {
+  //     console.error('Controls could not find #trees-entity on initial load.');
+  //     return;
+  //   }
+  //   if (!treesEntity.all_trees_loaded) {
+  //     treesEntity.addEventListener('all-trees-loaded', () => {
+  //       this.setupControls(treesEntity);
+  //     });
+  //   } else {
+  //     this.setupControls(treesEntity);
+  //   }
+
+  //   // ===== Movement (from OLD version) =====
+  //   // Vertical movement only (I/K) when wasd-controls.fly is true.
+  //   this.cameraEl = document.querySelector('#camera');
+  //   this.moveUp = false;
+  //   this.moveDown = false;
+
+  //   this.onKeyDown = this.onKeyDown.bind(this);
+  //   this.onKeyUp = this.onKeyUp.bind(this);
+  //   window.addEventListener('keydown', this.onKeyDown);
+  //   window.addEventListener('keyup', this.onKeyUp);
+  // },
+
   init () {
-    const treesEntity = document.querySelector('#trees-entity');
-    if (!treesEntity) {
-      console.error('Controls could not find #trees-entity on initial load.');
-      return;
-    }
-    if (!treesEntity.all_trees_loaded) {
-      treesEntity.addEventListener('all-trees-loaded', () => {
-        this.setupControls(treesEntity);
-      });
-    } else {
-      this.setupControls(treesEntity);
-    }
+  // Wire controls immediately
+  const treesEntity = document.querySelector('#trees-entity') || this.el; // fallback
+  this.setupControls(treesEntity);
 
-    // ===== Movement (from OLD version) =====
-    // Vertical movement only (I/K) when wasd-controls.fly is true.
-    this.cameraEl = document.querySelector('#camera');
-    this.moveUp = false;
-    this.moveDown = false;
+  // Keep old keyboard helpers
+  this.cameraEl = document.querySelector('#camera');
+  this.moveUp = false;
+  this.moveDown = false;
+  this.onKeyDown = this.onKeyDown.bind(this);
+  this.onKeyUp   = this.onKeyUp.bind(this);
+  window.addEventListener('keydown', this.onKeyDown);
+  window.addEventListener('keyup', this.onKeyUp);
 
-    this.onKeyDown = this.onKeyDown.bind(this);
-    this.onKeyUp = this.onKeyUp.bind(this);
-    window.addEventListener('keydown', this.onKeyDown);
-    window.addEventListener('keyup', this.onKeyUp);
-  },
+  // Optional: when trees finish, nothing breaks; your control callbacks will find their components then.
+  const te = document.querySelector('#trees-entity');
+  if (te && !te.all_trees_loaded) {
+    te.addEventListener('all-trees-loaded', () => {
+      // If you want to refresh any button states after trees load, do it here.
+      // (No need to re-run setupControls unless you want to.)
+    }, { once: true });
+  }
+},
 
   remove () {
     window.removeEventListener('keydown', this.onKeyDown);

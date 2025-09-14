@@ -4,10 +4,11 @@ import path from 'path';
 export default defineConfig({
   //make every import of 'three' resolve to ONE copy
   resolve: {
+    dedupe: ['three'],
     alias: {
-      three: path.resolve(__dirname, 'node_modules/three')
+      three: path.resolve(__dirname, 'node_modules/three'),
+      'three/examples/': path.resolve(__dirname, 'node_modules/three/examples/'),
     },
-    dedupe: ['three']
   },
 
   //ensure Vite pre-bundles that single copy
