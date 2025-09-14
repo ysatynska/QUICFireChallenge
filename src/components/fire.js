@@ -363,6 +363,8 @@ _initThreeJSResources: function() {
     const pos = burnable.pos;
 
     if (burnable.type === 'tree') {
+      
+      if (burnable.sourceObject.hiddenBy !== null) return; //skip hidden trees
 
       let instanceId;
       if (this.availableTreeFireIndices.length > 0) {
@@ -898,6 +900,7 @@ setupReplay () {
     this.isPlaying = true;
     console.log('[fire-from-logs] Simulation Started / Resumed.');
     this.lastTimestamp = 0;
+    treeVisibilityToggle(false);
   },
 
   togglePause() {
@@ -917,16 +920,22 @@ setupReplay () {
     this.simulationTime = 0;
     this.lastProcessedTime = -1;
     
-    if (!this.fireManager) {
-       this.fireManager = this.el.components['fire-manager'];
-    }
-    if (this.fireManager) {
-      this.fireManager.extinguishAllFires();
-    }
-    
+    treeVisibilityToggle(true);
+
     console.log('[fire-from-logs] Simulation Reset.');
   }
 });
+
+function treeVisibilityToggle(enabled) {
+  const disabled = !enabled;
+
+  const slider = document.querySelector('#tree-slider');
+  if (slider) slider.disabled = disabled;
+
+  document.querySelectorAll('#tree-filter input[type="checkbox"]').forEach(cb => {
+    cb.disabled = disabled;
+  });
+}
 
 /**
  * createTreeFireMaterial()

@@ -151,3 +151,16 @@
   border-radius: 6px;
   outline: none;
 }
+
+/* Dim and block interactions when controls are disabled */
+#tree-slider:disabled,
+#tree-filter input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}
+
+/* Also fade the label text for disabled checkboxes (modern browsers) */
+#tree-filter label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed !important;
+}

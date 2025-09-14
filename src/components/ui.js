@@ -29,6 +29,8 @@ AFRAME.registerComponent('compass-rotate', {
   }
 });
 
+import {showTreeById, hideTreeById, setSpeciesBucketsVisible} from './trees'
+
 /**
  * Component: simulation-controls
  *
@@ -133,6 +135,9 @@ AFRAME.registerComponent('simulation-controls', {
 
     const navmeshMovSpeedSlider = document.getElementById('navmesh-mov-speed-slider');
     const navmeshMovSpeedValue = document.getElementById('navmesh-mov-speed-value');
+
+    const treePercentSlider = document.getElementById('tree-slider');
+    const treePercentValue = document.getElementById('tree-value');
     
     const startBtn  = document.getElementById('initial-start-button');
     const pauseBtn  = document.getElementById('pause-resume-button');
@@ -140,7 +145,6 @@ AFRAME.registerComponent('simulation-controls', {
 
     const groundCB    = document.getElementById('toggle-ground');
     const treeFireCB  = document.getElementById('toggle-treefires');
-    const treesCB     = document.getElementById('toggle-trees');            // keep old simple toggle if present
     const navmeshCB   = document.getElementById('toggle-navmesh'); 
     const statsCB     = document.getElementById('toggle-stats');
     const minimapCB   = document.getElementById('toggle-minimap');
@@ -152,6 +156,7 @@ AFRAME.registerComponent('simulation-controls', {
     const planeEl     = document.querySelector('#segmented-plane');
     const fireLogs    = treesEntity.components['fire-from-logs'];
     const fireMgr     = treesEntity.components['fire-manager'];
+    const treeTerrain = treesEntity.components['tree-terrain'];
     const miniMap     = sceneEl.components['minimap-overlay'];
 
     /* ---------- show panel ---------- */
@@ -224,27 +229,51 @@ AFRAME.registerComponent('simulation-controls', {
         if (fireMgr.treeFires) fireMgr.treeFires.visible = v;
     });
 
+    // stable [0,1) per tree id
+    function hash01(str) {
+      let h = 1779033703 ^ str.length;
+      for (let i = 0; i < str.length; i++) {
+        h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19);
+      }
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      h ^= h >>> 16;
+      return (h >>> 0) / 4294967295;
+    }
+
+    // remove ~percent% of trees; respects other reasons (only clears our own)
+    function thinByPercent(tt, percent, reason = "thinning") {
+      const p = Math.max(0, Math.min(100, Number(percent))) / 100;
+      const list = tt.el?.treeDataList;
+      const trees = Array.isArray(list) ? list : list instanceof Map ? Array.from(list.values()) : [];
+      for (let i = 0; i < trees.length; i++) {
+        const t = trees[i];
+        const r = t._rand ?? (t._rand = hash01(t.id));
+        const shouldHide = r < p;
+        if (shouldHide) {
+          if (t.hiddenBy === null) hideTreeById(tt, t.id, reason);
+        } else {
+          if (t.hiddenBy === reason)  showTreeById(tt, t.id, reason);
+        }
+      }
+    }
+
+    let _timer = null; //for debouncing
+    treePercentSlider.addEventListener('input', (e) => {
+      const keep = Math.max(0, Math.min(100, Number(e.target.value) || 0)); // slider = % kept
+      const remove = 100 - keep;                                           
+
+      treePercentValue.textContent = keep + '%'; // display % kept
+
+      clearTimeout(_timer);
+      _timer = setTimeout(() => thinByPercent(treeTerrain, remove), 120);   // pass % removed
+    });
 
     // ===== Species filter for INSTANCED trees (bucket-level) =====
     // Plan: hide/show tree BUCKETS per species; keep fire (flame) logic per-species.
 
     const ALL_SPECIES = new Set(['pine', 'aspen', 'oak', 'ash']);
     const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
-
-    function getTreeTerrain() {
-      return document.querySelector('[tree-terrain]')?.components['tree-terrain'];
-    }
-
-    // Toggle all instanced meshes (branches/leaves) for a given species
-    function setSpeciesBucketsVisible(tt, species, show) {
-      if (!tt?.bucketMeshes) return;
-      const prefix = species + '|';
-      for (const [key, meshes] of tt.bucketMeshes) {
-        if (!key.startsWith(prefix)) continue;
-        if (meshes.branchesIM) meshes.branchesIM.visible = show;
-        if (meshes.leavesIM)   meshes.leavesIM.visible   = show;
-      }
-    }
 
     // Fire matrices for tree flames
     function computeTreeFireMatrix(td) {
@@ -277,7 +306,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     // Main apply
     function applyTreeFilter(value) {
-      const tt = getTreeTerrain();
+      const tt = treeTerrain;
       if (!treesEntity || !tt) return;
 
       // Multi-select (Set or Array)
@@ -303,32 +332,6 @@ AFRAME.registerComponent('simulation-controls', {
         treesEntity.currentTreeFilter = isAll ? 'all' : Array.from(selected).sort();
         return;
       }
-
-      // Legacy single-value: 'none' | 'all' | species string
-      if (value === 'none') {
-        ALL_SPECIES.forEach(s => {
-          setSpeciesBucketsVisible(tt, s, false);
-          setSpeciesFlamesVisible(fireMgr, s, false);
-        });
-        treesEntity.currentTreeFilter = 'none';
-        return;
-      }
-
-      if (value === 'all') {
-        ALL_SPECIES.forEach(s => {
-          setSpeciesBucketsVisible(tt, s, true);
-          setSpeciesFlamesVisible(fireMgr, s, true);
-        });
-        treesEntity.currentTreeFilter = 'all';
-        return;
-      }
-
-      // Single species
-      ALL_SPECIES.forEach(s => {
-        const show = s === value;
-        setSpeciesBucketsVisible(tt, s, show);
-        setSpeciesFlamesVisible(fireMgr, s, show);
-      });
       treesEntity.currentTreeFilter = value;
     }
 
@@ -341,25 +344,6 @@ AFRAME.registerComponent('simulation-controls', {
           .map(cb => cb.value)
       );
       applyTreeFilter(checked);
-    });
-
-    // Keep simple global Trees toggle from OLD if present
-    treesCB?.addEventListener('change', e => {
-      if (fireLogs?.isPlaying) pauseBtn.click();
-      const v = e.target.checked;
-      treesEntity.object3D.visible = v;
-
-      // Also reflect in flames via treeFireCB if you use that global toggle
-      if (treeFireCB && treeFireCB.checked !== v) {
-        treeFireCB.checked = v;
-        treeFireCB.dispatchEvent(new Event('change'));
-      }
-
-      // Ensure per-tree flames match current filter when re-showing the layer
-      if (v) {
-        const current = treesEntity.currentTreeFilter || 'all';
-        applyTreeFilter(current === 'all' ? 'all' : current === 'none' ? 'none' : current);
-      }
     });
 
     statsCB?.addEventListener('change', () => {
