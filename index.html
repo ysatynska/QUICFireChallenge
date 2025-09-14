@@ -123,11 +123,9 @@
 <!-- <a-entity conformal-plane-stack="count: 1; color: #4A4238; opacity: 1; logSrc: data/plume/plume_z002.txt; gainPerHit: 0.35; maxOpacity: 0.9; checkerPreview: false; speed: 30; holdSeconds: 360"></a-entity> -->
 
 <!-- Example: z=1..12, 1 meter spacing, 30 sim-sec/sec, 120s hold -->
-  <a-scene conformal-plume="speed: 30; playing: false">  <!-- 30 sim-seconds/second -->
-    <!-- your terrain entity -->
+  <a-scene conformal-plume="speed: 30; playing: false"> 
     <a-entity id="segmented-plane"></a-entity>
 
-    <!-- manager that spawns 25 slices, 1m apart, using /qu_wplume/plume_z<z>.txt -->
     <a-entity conformal-plume-stack-manager="
         attachTo: #segmented-plane;
         zStart: 0; zCount: 25; zStep: 1;
@@ -137,7 +135,7 @@
         opacity: 0.35; color: #4A4238; additive: false; stride: 1;
         checkerPreview: false;
         startWhenAllReady: true;
-        autoStart: false;
+        autoStart: true;
         clockSpeed: 30
     "></a-entity>
   </a-scene>

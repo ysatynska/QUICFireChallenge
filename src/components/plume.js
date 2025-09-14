@@ -1,26 +1,37 @@
 AFRAME.registerSystem('conformal-plume', {
-  schema: {
-    speed:   {type: 'number', default: 1},   // sim seconds per real second
-    playing: {type: 'boolean', default: false}
-  },
+  schema: { speed: {type:'number', default:1}, playing:{type:'boolean', default:false} },
+
   init() {
-    this.simTime = 0;           // seconds
-    this._lastResetTo = 0;
+    this.simTime = 0;            // seconds
+    this._externalDrive = false; // when true, we mirror an external clock
   },
-  tick(time, dt) {
-    if (!this.data.playing) return;
-    const dtSec = (dt || 0) / 1000;
-    this.simTime += dtSec * (this.data.speed || 1);
+
+  // External drive hooks (fire-from-logs will call these)
+  useExternalClock(on = true) { this._externalDrive = !!on; },
+  syncExternal(simTime, playing) {
+    this._externalDrive = true;
+    this.simTime = Number(simTime) || 0;
+    this.data.playing = !!playing;
   },
+
+  // ✅ One canonical reset API
+  resetClock(t = 0) {
+    this.simTime = Number(t) || 0;
+    // tell all slices to hard-clear their alpha masks and rewind
+    this.el.emit('conformal-plume-reset', { simTime: this.simTime }, false);
+  },
+
   playClock()  { this.data.playing = true;  },
   pauseClock() { this.data.playing = false; },
-  resetClock(t = 0) {
-    this.simTime = t;
-    this._lastResetTo = t;
-    // Let listeners hard-reset their buffers
-    this.el.emit('conformal-plume-reset', {simTime: t}, false);
+
+  tick(time, dt) {
+    if (this._externalDrive || !this.data.playing) return;
+    const dtSec = (dt || 0) / 1000;
+    this.simTime += dtSec * (this.data.speed || 1);
   }
 });
+
+
 
 AFRAME.registerComponent('conformal-plume-stack-manager', {
   schema: {
@@ -853,7 +864,6 @@ AFRAME.registerComponent('conformal-plane-stack', {
   },
 
   async _loadLog(src) {
-    console.log(src)
     const txt = await fetch(src).then(r => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.text();

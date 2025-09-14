@@ -844,12 +844,13 @@ setupReplay () {
       console.error('[fire-from-logs] Prerequisites for replay are missing.'); 
       return;
     }
-     this.plumeSys   = this.el.sceneEl.systems['conformal-plume'];
+    this.plumeSys = this.el.sceneEl.systems['conformal-plume'];
     if (this.plumeSys) {
       this.plumeSys.useExternalClock(true);
-      this.plumeSys.syncExternal(0, false);   // paused at t=0
-      this.plumeSys.resetAndBroadcast(0);     // clear all plume masks
+      this.plumeSys.syncExternal(0, false); // paused at t=0
+      this.plumeSys.resetClock(0);          // clear all plume slices
     }
+
     
     this.simulationTime = 0;
     this.lastProcessedTime = -1;
@@ -893,9 +894,7 @@ setupReplay () {
         }
         return;
       }
-      if (this.plumeSys) {
-        this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
-      }
+      if (this.plumeSys) this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
     };
     
     requestAnimationFrame(this.gameLoop);
@@ -936,7 +935,7 @@ setupReplay () {
     }
     if (this.plumeSys) {
       this.plumeSys.syncExternal(0, false);
-      this.plumeSys.resetAndBroadcast(0);
+      this.plumeSys.resetClock(0);
     }
     console.log('[fire-from-logs] Simulation Reset.');
   }
