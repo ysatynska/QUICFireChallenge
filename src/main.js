@@ -1,8 +1,8 @@
 import 'aframe'
 import 'aframe-extras'
 import './components/plane.js';
-import './components/plume.js';
-// import './components/plume_beta.js';
+// import './components/plume.js';
+import './components/plume_beta.js';
 import './components/trees.js';
 import './components/ui.js';
 import './components/fire.js';

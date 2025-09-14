@@ -99,8 +99,10 @@
   </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls webxr="optionalFeatures: local-floor">
-
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
+           simulation-controls 
+           exr-environment-map="src: /assets/atlases/mountains.exr;"
+           conformal-plume="speed: 30; playing: false">
     <a-assets>
       <!-- UI -->
       <img id="compass" src="/assets/ui/compass_new.png">
@@ -215,31 +217,44 @@
       side: double
     ">
     </a-entity>
+    <!-- Plume stack manager: does NOT auto-start; waits until you click Start -->
+    <a-entity
+      id="plumeManager"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+
+        zStart: 0;
+        zCount: 24;
+        zStep: 1;
+        digits: 3;
+        logPattern: /data/plume/plume_z${z}.txt;
+
+        baseOffsetY: 1.5;
+        spacing: 1.0;
+
+        opacity: 0.45;
+        color: #2b2b2b;
+        wireframe: false;
+        additive: false;
+        stride: 1;
+        checkerPreview: false;
+        polygonEps: 2;
+
+        holdSeconds: 360;
+        updateIntervalMs: 100;
+
+        startWhenAllReady: true;
+        autoStart: false;
+        clockSpeed: 30
+      "
+    ></a-entity>
+
 
 <!-- <a-entity conformal-plane-stack="count: 1; color: #4A4238; opacity: 1; logSrc: data/plume/plume_z002.txt; gainPerHit: 0.35; maxOpacity: 0.9; checkerPreview: false; speed: 30; holdSeconds: 360"></a-entity> -->
 
-<!-- Example: z=1..12, 1 meter spacing, 30 sim-sec/sec, 120s hold -->
-  <a-scene conformal-plume="speed: 30; playing: false"> 
-    <a-entity id="segmented-plane"></a-entity>
-
-    <a-entity conformal-plume-stack-manager="
-        attachTo: #segmented-plane;
-        zStart: 0; zCount: 25; zStep: 1;
-        digits: 3;
-        logPattern: /data/plume/plume_z${z}.txt;
-        baseOffsetY: 1.5; spacing: 1.0;
-        opacity: 0.35; color: #4A4238; additive: false; stride: 1;
-        checkerPreview: false;
-        startWhenAllReady: true;
-        autoStart: true;
-        clockSpeed: 30
-    "></a-entity>
-  </a-scene>
-
-
     <!-- Sheds -->
-    <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
-    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
+    <!-- <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
+    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box> -->
     
     <a-camera 
       id="camera"
@@ -259,13 +274,13 @@
       </a-entity>
     </a-camera>
     
-    <!-- <a-entity 
+    <a-entity 
       id = "trees-entity"   
       tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1;"
       fire-manager
       fire-from-logs = "speed: 30"
     >
-    </a-entity> -->
+    </a-entity>
 
     </a-entity>
     <a-entity id="trees-entity"
