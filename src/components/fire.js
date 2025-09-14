@@ -1,3 +1,5 @@
+import { setChar } from "./trees";
+
 /**
 /**
  * Component: fire-manager
@@ -35,11 +37,24 @@ AFRAME.registerComponent('fire-manager', {
     this.activeFires = new Map();
     this._initThreeJSResources();
     this.GROUND_EXTINGUISH_DURATION = 240;
-    this.TREE_STAGE1_DURATION = 120;
+    this.TREE_STAGE1_DURATION = 120; this.CHAR_TARGET = 0.85;  this._charSet = new Set(); 
     this.TREE_STAGE2_DURATION = 240;
     this.TREE_EXTINGUISH_DURATION = 360;
     this.FIRE_ANIMATE_RATE = 0.3; // higher = faster tree fire animation
     this._allTimers = new Set();
+
+    this._simTimePrev = null; //last seen sim time. to use for charring but could be used anywhere
+
+    //cache references
+    this.treeTerrainComp = this.el.components['tree-terrain']; 
+    const flog = this.el.components['fire-from-logs'];
+    if (flog && flog.simulationReady) {
+      this.fireLogsComp = flog;
+    } else {
+      this.el.addEventListener('firelogs-ready', e => {
+        this.fireLogsComp = e.detail?.comp || this.el.components['fire-from-logs'];
+      }, { once: true });
+    }
 
   },
 
@@ -75,6 +90,8 @@ AFRAME.registerComponent('fire-manager', {
     
     const r = this.getReplayInfo();
     if (!r) return;
+
+    this._updateChar(r);
 
     this.activeFires.forEach(b => {
       //DO NOT convert to real seconds so thresholds stay constant when speed changes
@@ -267,10 +284,9 @@ _initThreeJSResources: function() {
   },
 
   getReplayInfo () {
-  const replay = this.el.components['fire-from-logs'];
-  if (!replay || !replay.simulationReady) return null;
-  return { simTime: replay.simulationTime, speed: replay.data.speed || 1 };
-},
+  if (!this.fireLogsComp || !this.fireLogsComp.simulationReady) return null;
+  return { simTime: this.fireLogsComp.simulationTime, speed: this.fireLogsComp.data.speed || 1 };
+  },
 
   igniteTree: function(treeData) {
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
@@ -457,8 +473,43 @@ _initThreeJSResources: function() {
     this.orangeMarkers.instanceMatrix.needsUpdate = true;
   },
 
+  //Charring functions
+  _startChar(burnable) { this._charSet.add(burnable); },
+  _stopChar(burnable)  { this._charSet.delete(burnable); },
+  _updateChar: function (r) {
+    if (this._simTimePrev == null) this._simTimePrev = r.simTime;
+    let dSim = r.simTime - this._simTimePrev;
+    this._simTimePrev = r.simTime;
+
+    const rate = this.CHAR_TARGET / (this.TREE_STAGE1_DURATION);
+    const add  = rate * dSim;
+
+    const tt = this.treeTerrainComp || this.el.components['tree-terrain'];
+
+    this._charSet.forEach((b) => {
+      const td = b.sourceObject;
+      const bucket = tt.bucketMeshes.get(td.bucketKey);
+      const i = td.instanceIndex;
+
+      const charB = bucket.branchesIM.geometry.getAttribute('aChar');
+      const charL = bucket.leavesIM.geometry.getAttribute('aChar');
+
+      const cur = Math.max(
+        charB ? charB.getX(i) : 0,
+        charL ? charL.getX(i) : 0
+      );
+      const next = Math.min(this.CHAR_TARGET, cur + add);
+
+      setChar(charB, i, next);
+      setChar(charL, i, next);
+    });
+  },
+
   stage0Burn: function(burnable, squareFace) {
     if (!this.activeFires.has(burnable.id)) return;
+
+    if(burnable.type === 'tree') this._startChar(burnable);
+
     burnable.burnStage = 0;
     this._setTimer(() => {
       if (!this.activeFires.has(burnable.id)) return; // guard if reset happened
@@ -475,42 +526,18 @@ _initThreeJSResources: function() {
     burnable.burnStage = 1;
 
     if (burnable.type !== 'tree') return;
-    const td = burnable.sourceObject;
-    if (!td || td.bucketKey == null || td.instanceIndex == null) return;
 
-    const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
-    const bucket = tt?.bucketMeshes?.get(td.bucketKey);
-    if (!bucket) return;
-
-    const i = td.instanceIndex;
-
-    // 1) make it blacker
-    const setChar = (attr, v) => { if (attr) { attr.setX(i, Math.min(1, Math.max(0, v))); attr.needsUpdate = true; } };
-    setChar(bucket.aCharBranches, 0.85);
-    setChar(bucket.aCharLeaves,   0.85);
-
-    // 2) slight canopy shrink (no leaf loss): scale leaves instance only
-    if (bucket.leavesIM) {
-      const m = new THREE.Matrix4();
-      const p = new THREE.Vector3();
-      const q = new THREE.Quaternion();
-      const s = new THREE.Vector3();
-      bucket.leavesIM.getMatrixAt(i, m);
-      m.decompose(p, q, s);
-      s.multiplyScalar(0.93);             // gentle shrink
-      m.compose(p, q, s);
-      bucket.leavesIM.setMatrixAt(i, m);
-      bucket.leavesIM.instanceMatrix.needsUpdate = true;
-    }
+    
   },
 
   stage2Burn: function (burnable) {
     if (!this.activeFires.has(burnable.id)) return;
     burnable.burnStage = 2;
     if (burnable.type !== 'tree') return;
+    this._stopChar(burnable);
 
     const td = burnable.sourceObject;
-    const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+    const tt = this.treeTerrainComp;
     const bucket = tt?.bucketMeshes?.get(td.bucketKey);
     if (!bucket) return;
 
@@ -540,9 +567,11 @@ _initThreeJSResources: function() {
         burnable.fireInstanceId = undefined;
       }
 
+      this._stopChar(burnable); //stop charring
+
       const td = burnable.sourceObject;
       const stage = burnable.burnStage;
-      const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+      const tt = this.treeTerrainComp;
       const bucket = tt?.bucketMeshes?.get(td?.bucketKey);
       const i = td?.instanceIndex;
 
@@ -629,15 +658,18 @@ _initThreeJSResources: function() {
     } = opts;
 
     if (pauseReplay) {
-      const replay = this.el.components['fire-from-logs'];
-      if (replay) {
-        if (typeof replay.pause === 'function') replay.pause();
-        else if (typeof replay.pauseSimulation === 'function') replay.pauseSimulation();
+      if (this.fireLogsComp) {
+        if (typeof this.fireLogsComp.pause === 'function') this.fireLogsComp.pause();
+        else if (typeof this.fireLogsComp.pauseSimulation === 'function') this.fireLogsComp.pauseSimulation();
       }
     }
 
     // Stop any pending spreads
     this._clearAllTimers();
+
+    //reset charring
+    this._charSet.clear();
+    this._simTimePrev = null;
 
     // Restore anything still tracked as active
     this.activeFires.forEach(b => this.extinguish(b, false));
@@ -684,7 +716,7 @@ _initThreeJSResources: function() {
     if (deepPlaneRestore) {
       const planeEl = document.querySelector('#segmented-plane');
       const grid = planeEl && planeEl.squareFaces;
-      const tt = this.sceneEl.querySelector('[tree-terrain]')?.components['tree-terrain'];
+      const tt = this.treeTerrainComp;
 
       if (Array.isArray(grid) && tt && tt.bucketMeshes) {
         const ZERO_CHAR = 0;
@@ -834,6 +866,7 @@ AFRAME.registerComponent('fire-from-logs', {
         this.burnMap = burnMap;
         this.simulationReady = true;
         this.setupReplay();
+        this.el.emit('firelogs-ready', { comp: this });
       })
       .catch(err => console.error('[fire-from-logs] Failed to load log file:', err));
   },

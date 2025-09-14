@@ -427,6 +427,14 @@ function addCharAndHideShader(mat) {
   mat.needsUpdate = true;
 }
 
+//set a char value to instance[index] in the mesh
+export function setChar(attr, index, value) {
+  if (!attr) return;
+  const v = Math.min(1, Math.max(0, value));
+  if (attr.getX(index) === v) return; // tiny optimization
+  attr.setX(index, v);
+  attr.needsUpdate = true;
+}
 
 /**
  * setSpeciesBucketsVisible

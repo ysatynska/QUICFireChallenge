@@ -622,8 +622,6 @@ AFRAME.registerComponent("minimap-overlay", {
   },
 
   _secondRun : function() {
-    console.log(this.miniCam);
-    console.log(this.miniRenderer);
     this.miniCam.layers.disable(7);
     this.miniCam.layers.enable(0);
 
