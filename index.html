@@ -199,29 +199,75 @@
               vr-checkbox-right="target: #toggle-minimap; label: Enable Minimap"></a-entity>
 
           </a-entity>
+    <a-entity
+      input-data-from-file="filename:dem.csv"
+      add-elevation
+      id="segmented-plane"
+      geometry="primitive: plane; width: 5; height: 5"
+      position="0 0 0"
+      rotation="90 0 0"
+      material="
+      shader: standard;          
+      src: #diff;             
+      roughness: 1;
+      metalness: 0;
+      repeat: 10 10;        
+      side: double
+    ">
+    </a-entity>
 
-        </a-plane>
+<!-- <a-entity conformal-plane-stack="count: 1; color: #4A4238; opacity: 1; logSrc: data/plume/plume_z002.txt; gainPerHit: 0.35; maxOpacity: 0.9; checkerPreview: false; speed: 30; holdSeconds: 360"></a-entity> -->
+
+<!-- Example: z=1..12, 1 meter spacing, 30 sim-sec/sec, 120s hold -->
+  <a-scene conformal-plume="speed: 30; playing: false">  <!-- 30 sim-seconds/second -->
+    <!-- your terrain entity -->
+    <a-entity id="segmented-plane"></a-entity>
+
+    <!-- manager that spawns 25 slices, 1m apart, using /qu_wplume/plume_z<z>.txt -->
+    <a-entity conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+        zStart: 0; zCount: 25; zStep: 1;
+        digits: 3;
+        logPattern: /data/plume/plume_z${z}.txt;
+        baseOffsetY: 1.5; spacing: 1.0;
+        opacity: 0.35; color: #4A4238; additive: false; stride: 1;
+        checkerPreview: false;
+        startWhenAllReady: true;
+        autoStart: false;
+        clockSpeed: 30
+    "></a-entity>
+  </a-scene>
 
 
-
-        <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
-          <a-circle src="#compass" radius="0.12" rotation="0 0 0"
-            material="shader: flat; transparent: true; depthTest: false;"></a-circle>
-        </a-entity>
+    <!-- Sheds -->
+    <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
+    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
+    
+    <a-camera 
+      id="camera"
+      look-controls
+      simple-navmesh-constraint
+      wasd-controls="acceleration:20"
+        >
+      <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
+        <a-circle src="#mmarrow" radius="10"
+                  rotation="-90 0 0"
+                  material="shader: flat; transparent: true; depthTest: false;">
+        </a-circle>
       </a-entity>
-      <a-camera id="camera" mobile-setup look-controls="magicWindowTrackingEnabled: false">
 
-            <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
-          <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
-            material="shader: flat; transparent: true; depthTest: false;">
-          </a-circle>
-        </a-entity>
-      </a-camera>
-
-      <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
-      <a-entity id="right-hand" oculus-touch-controls="hand: right" laser-controls="hand: right"
-        raycaster="objects: .clickable; far: 5;">
+      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
+        <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
       </a-entity>
+    </a-camera>
+    
+    <!-- <a-entity 
+      id = "trees-entity"   
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1;"
+      fire-manager
+      fire-from-logs = "speed: 30"
+    >
+    </a-entity> -->
 
     </a-entity>
     <a-entity id="trees-entity"
