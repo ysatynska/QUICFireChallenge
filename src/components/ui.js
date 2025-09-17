@@ -81,7 +81,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     // ===== Movement (from OLD version) =====
     // Vertical movement only (I/K) when wasd-controls.fly is true.
-    this.cameraEl = document.querySelector('#camera');
+    this.cameraEl = document.querySelector('#player-rig');
     this.moveUp = false;
     this.moveDown = false;
 
@@ -152,7 +152,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
-    const cameraEl    = document.querySelector('#camera'); // local ref for reliability
+    const cameraEl    = document.querySelector('#player-rig'); // local ref for reliability
     const planeEl     = document.querySelector('#segmented-plane');
     const fireLogs    = treesEntity.components['fire-from-logs'];
     const fireMgr     = treesEntity.components['fire-manager'];
@@ -364,13 +364,17 @@ AFRAME.registerComponent('simulation-controls', {
 
     const wasdControls = cameraEl.getAttribute('wasd-controls');
     const initialAcceleration = wasdControls?.acceleration ?? 20;
-    navmeshMovSpeedSlider.value = initialAcceleration;
-    navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)} m/s`;
-    navmeshMovSpeedSlider.addEventListener('input', e => {
-      const newAcceleration = parseFloat(e.target.value);
-      navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} m/s`;
-      cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
-    });
+
+    if (navmeshMovSpeedSlider) {
+      navmeshMovSpeedSlider.value = initialAcceleration;
+      navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)}`;
+      navmeshMovSpeedSlider.addEventListener('input', e => {
+        const newAcceleration = parseFloat(e.target.value);
+        navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} `;
+        cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
+      });
+    }
+
 
     // ==========================
     //         NAVMESH (OLD)
@@ -382,43 +386,43 @@ AFRAME.registerComponent('simulation-controls', {
       if (!planeMesh) return;
 
       const cameraPosition = new THREE.Vector3();
-      cameraEl.object3D.getWorldPosition(cameraPosition);
+      document.querySelector('#camera').object3D.getWorldPosition(cameraPosition);
 
       raycaster.set(cameraPosition, new THREE.Vector3(0, -1, 0));
       let intersects = raycaster.intersectObject(planeMesh, true);
       if (intersects.length > 0) {
-        teleportCamera(intersects[0].point);
+        teleportCameraDown(intersects[0].distance);
         return;
       }
       
       raycaster.set(cameraPosition, new THREE.Vector3(0, 1, 0));
       intersects = raycaster.intersectObject(planeMesh, true);
       if (intersects.length > 0) {
-        teleportCamera(intersects[0].point);
+        teleportCameraUp(intersects[0].distance);
         return;
       }
+      console.log("Teleporting to corner...")
       teleportToCorner(planeMesh);
     }
 
-    function teleportCamera(position) {
-      cameraEl.setAttribute('position', { x: position.x, y: position.y + .8, z: position.z });
+    function teleportCameraDown(height) {
+      const {x,y,z} = cameraEl.getAttribute('position');
+      cameraEl.setAttribute('position', { x: x, y: y - (height - 0.8) + 0.01, z: z });
     }
 
-    function teleportToCorner(planeMesh) {
-      const segLenW = planeEl.segLenW;
-      const segLenH = planeEl.segLenH;
-      const positions = planeMesh.geometry.attributes.position.array;
+    function teleportCameraUp(height){
+      const {x,y,z} = cameraEl.getAttribute('position');
+      cameraEl.setAttribute('position', { x: x, y: y + (height + 0.8) - 0.01, z: z });
+    }
 
-      if (!segLenW || !segLenH || !positions) {
-        console.error('Navmesh Toggle: Plane data not found for corner teleport.');
-        teleportCamera(new THREE.Vector3(0, 0, 0));
-        return;
-      }
-      
-      const cornerIdx = (segLenW * (segLenH - 1)) * 3;
-      const localCorner = new THREE.Vector3(positions[cornerIdx], positions[cornerIdx + 1], positions[cornerIdx + 2]);
-      const worldCorner = planeMesh.localToWorld(localCorner.clone());
-      teleportCamera(worldCorner);
+    //doesnt work for some godforsaken reason. replacement overrwriting pos w translating curr pos
+    function teleportToCorner(planeMesh) {
+      console.log(planeEl.spawnCorner);
+      cameraEl.setAttribute('position', {
+        x: planeEl.spawnCorner.x,
+        y: planeEl.spawnCorner.y,
+        z: planeEl.spawnCorner.z
+      });
     }
 
     // CHECKED = Fly Mode ON, Navmesh OFF. UNCHECKED = Fly Mode OFF, Navmesh ON.
@@ -873,4 +877,6 @@ AFRAME.registerComponent('initialize-arrow', {
     this.el.object3D.rotation.set(-r.x, 0, -r.z);
   }
 });
+
+
 

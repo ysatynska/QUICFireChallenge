@@ -33,7 +33,6 @@ import { setChar } from "./trees";
 AFRAME.registerComponent('fire-manager', {
   init: function() {
     this.sceneEl = this.el.sceneEl;
-    this.camera = document.querySelector('#camera');
     this.activeFires = new Map();
     this._initThreeJSResources();
     this.GROUND_EXTINGUISH_DURATION = 240;

@@ -1,9 +1,15 @@
 <!DOCTYPE html>
-  <head>
-    <script type="module" src="/src/main.js"></script>
-    <link rel="stylesheet" href="style.css">
-  </head>
-  <body>
+
+<head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="content-type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,user-scalable=no,maximum-scale=1">
+  <script type="module" src="/src/main.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.7.0/dist/aframe-extras.controls.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
   <div id="controls-container">
     <div class="controls-header">
       <span>Simulation Controls</span>
@@ -13,7 +19,7 @@
       Loading Trees...
     </div>
     <div id="controls-content" class="hidden">
-      
+
       <div class="control-group">
         <div class="control-row">
           <label for="speed-slider">Playback Speed</label>
@@ -33,90 +39,87 @@
         </div>
       </div>
 
-        <div class="control-row">
-          <label for="tree-slider">% Trees</label>
-          <input id="tree-slider" type="range" min="0" max="100" step="1" value="100">
-          <span id="tree-value">100</span>
-        </div> 
-        <div class="control-row">
-          <label for="tree-filter">Tree Filter</label>
-          <div class="control-row" id="tree-filter">
-            <fieldset class="control-input" aria-label="Tree species filter">
-              <legend style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
-                Tree species
-              </legend>
-
-              <label for="sp-pine" style="margin-right:10px;">
-                <input id="sp-pine" type="checkbox" name="species" value="pine" checked>
-                Pine
-              </label>
-
-              <label for="sp-aspen" style="margin-right:10px;">
-                <input id="sp-aspen" type="checkbox" name="species" value="aspen" checked>
-                Aspen
-              </label>
-
-              <label for="sp-oak" style="margin-right:10px;">
-                <input id="sp-oak" type="checkbox" name="species" value="oak" checked>
-                Oak
-              </label>
-
-              <label for="sp-ash" style="margin-right:10px;">
-                <input id="sp-ash" type="checkbox" name="species" value="ash" checked>
-                Ash
-              </label>
-            </fieldset>
-          </div>
-
-        </div>
-          <div class="control-row">
-            <label for="navmesh-mov-speed-slider">Movement Speed</label>
-            <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
-            <span id="navmesh-mov-speed-value">1.0 m/s</span>
-          </div> 
-        <div class="control-row checkbox">
-          <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
-        </div>
-        <div class="control-row checkbox">
-          <label><input id="toggle-ground" type="checkbox" checked> Show Ground Fires</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-navmesh" type="checkbox"> Ghost Mode</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
-        </div>
+      <div class="control-row">
+        <label for="tree-slider">% Trees</label>
+        <input id="tree-slider" type="range" min="0" max="100" step="1" value="100">
+        <span id="tree-value">100</span>
       </div>
+      <div class="control-row">
+        <label for="tree-filter">Tree Filter</label>
+        <div class="control-row" id="tree-filter">
+          <fieldset class="control-input" aria-label="Tree species filter">
+            <legend style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
+              Tree species
+            </legend>
 
+            <label for="sp-pine" style="margin-right:10px;">
+              <input id="sp-pine" type="checkbox" name="species" value="pine" checked>
+              Pine
+            </label>
+
+            <label for="sp-aspen" style="margin-right:10px;">
+              <input id="sp-aspen" type="checkbox" name="species" value="aspen" checked>
+              Aspen
+            </label>
+
+            <label for="sp-oak" style="margin-right:10px;">
+              <input id="sp-oak" type="checkbox" name="species" value="oak" checked>
+              Oak
+            </label>
+
+            <label for="sp-ash" style="margin-right:10px;">
+              <input id="sp-ash" type="checkbox" name="species" value="ash" checked>
+              Ash
+            </label>
+          </fieldset>
+        </div>
+
+      </div>
+      <div class="control-row">
+        <label for="navmesh-mov-speed-slider">Movement Speed</label>
+        <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
+        <span id="navmesh-mov-speed-value">1.0</span>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-ground" type="checkbox" checked> Show Ground Fires</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-navmesh" type="checkbox"> Ghost Mode</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
+      </div>
     </div>
+
+  </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls 
-           exr-environment-map="src: /assets/atlases/mountains.exr;">
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls
+    exr-environment-map="src: /assets/atlases/mountains.exr;" webxr="requiredFeatures: hit-test,local-floor;
+                optionalFeatures: dom-overlay;
+                overlayElement: #overlay;">
+
     <a-assets>
       <!-- UI -->
-      <img id="compass"     src="/assets/ui/compass_new.png">
-      <img id="mmbg"     src="/assets/ui/mm_bg_dolan.png">
-      <img id="mmarrow"     src="/assets/ui/minimap-arrow.png">
+      <img id="compass" src="/assets/ui/compass_new.png">
+      <img id="mmbg" src="/assets/ui/mm_bg_dolan.png">
+      <img id="mmarrow" src="/assets/ui/minimap-arrow.png">
       <!-- Plain textures -->
-      <img id="diff"        src="/assets/textures/arizona.jpg">
-      <img id="disp"        src="/assets/textures/disp.png">
+      <img id="diff" src="/assets/textures/arizona.jpg">
+      <img id="disp" src="/assets/textures/disp.png">
       <!-- Sprite / atlas textures -->
-      <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
+      <img id="fireAtlas" src="/assets/atlases/flame_10x6.png">
       <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
     </a-assets>
 
-    <a-entity
-      input-data-from-file="filename:dem.csv"
-      add-elevation
-      id="segmented-plane"
-      geometry="primitive: plane; width: 5; height: 5"
-      position="0 0 0"
-      rotation="90 0 0"
-      material="
+    <a-entity input-data-from-file="filename:dem.csv" add-elevation id="segmented-plane"
+      geometry="primitive: plane; width: 5; height: 5" position="0 0 0" rotation="90 0 0" material="
       shader: standard;          
       src: #diff;             
       roughness: 1;
@@ -129,32 +132,34 @@
     <!-- Sheds -->
     <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
     <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
-    
-    <a-camera 
-      id="camera"
-      look-controls
-      simple-navmesh-constraint
-      wasd-controls="acceleration:20"
-        >
-      <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
-        <a-circle src="#mmarrow" radius="10"
-                  rotation="-90 0 0"
-                  material="shader: flat; transparent: true; depthTest: false;">
-        </a-circle>
-      </a-entity>
 
-      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
-        <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
-      </a-entity>
-    </a-camera>
-    
-    <a-entity 
-      id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
-      fire-manager
-      fire-from-logs = "speed: 30"
-    >
+    <a-entity id="player-rig" position="0 0 0" movement-controls
+      simple-navmesh-constraint="xzOrigin: #camera; height: 0.8"
+      >
+      <a-camera id="camera" look-controls position="0 0 0">
+        <!-- <a-text id="height-hud" value="h=-- m" position="0 -0.35 -0.9" align="center" color="white" width="0.8"
+          height-hud="plane: #segmented-plane">
+        </a-text>
+        <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
+          <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
+            material="shader: flat; transparent: true; depthTest: false;">
+          </a-circle>
+        </a-entity>
+
+        <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
+          <a-circle src="#compass" radius="0.12" rotation="0 0 0"
+            material="shader: flat; transparent: true; depthTest: false;"></a-circle>
+        </a-entity> -->
+      </a-camera>
+      <a-entity id="left-hand"  oculus-touch-controls="hand: left"  raycaster></a-entity>
+      <a-entity id="right-hand" oculus-touch-controls="hand: right" raycaster></a-entity>
+
+    </a-entity>
+
+    <a-entity id="trees-entity"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;" fire-manager
+      fire-from-logs="speed: 30">
     </a-entity>
 
   </a-scene>
-  </body>
+</body>

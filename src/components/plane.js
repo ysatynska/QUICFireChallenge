@@ -209,7 +209,7 @@ AFRAME.registerComponent("add-elevation", {
     mesh.updateMatrixWorld(true);
 
     // move camera up to the plane
-    const camEl = document.querySelector('a-camera');
+    const camEl = document.querySelector('#player-rig');
     if (camEl) {
       const cornerIdx = (segLenW * (segLenH - 1)) * 3;   
       const localCorner = new THREE.Vector3(
@@ -218,9 +218,10 @@ AFRAME.registerComponent("add-elevation", {
         positions[cornerIdx + 2]
       );
       const worldCorner = mesh.localToWorld(localCorner);
+      this.el.spawnCorner = worldCorner;
       camEl.setAttribute('position', {
         x: worldCorner.x,
-        y: worldCorner.y + 0.8,
+        y: worldCorner.y,
         z: worldCorner.z
       });
     }
@@ -259,7 +260,7 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
     enabled: { default: true },
     navmesh: { default: '' },
     fall: { default: 0.5 },
-    height: { default: 0.8 },
+    height: { default: 0 },
     exclude: { default: '' },
     xzOrigin: { default: '' }
   },
