@@ -1,3 +1,6 @@
+// ================================
+// System: shared plume clock
+// ================================
 AFRAME.registerSystem('conformal-plume', {
   schema: { speed: {type:'number', default:1}, playing:{type:'boolean', default:false} },
 
@@ -33,7 +36,9 @@ AFRAME.registerSystem('conformal-plume', {
 });
 
 
-
+// ==========================================
+// Manager: builds a vertical stack of slices
+// ==========================================
 AFRAME.registerComponent('conformal-plume-stack-manager', {
   schema: {
     attachTo:    {type: 'string',  default: '#segmented-plane'},
@@ -49,7 +54,7 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     baseOffsetY: {type: 'number',  default: 1.5},
     spacing:     {type: 'number',  default: 1.0},
 
-    // plume visuals forwarded to children (feel free to adjust)
+    // plume visuals forwarded to children
     opacity:     {type: 'number',  default: 0.35},
     color:       {type: 'color',   default: '#ff66ff'},
     wireframe:   {type: 'boolean', default: false},
@@ -63,9 +68,9 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     updateIntervalMs:{type:'number', default: 100},
 
     // control
-    startWhenAllReady: {type:'boolean', default: true}, // wait for all logs loaded
-    autoStart:         {type:'boolean', default: true}, // play right after reset(0)
-    clockSpeed:        {type:'number',  default: 1}     // sim sec / real sec
+    startWhenAllReady: {type:'boolean', default: true},
+    autoStart:         {type:'boolean', default: true},
+    clockSpeed:        {type:'number',  default: 1}
   },
 
   init() {
@@ -115,8 +120,8 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
         holdSeconds: this.data.holdSeconds,
         updateIntervalMs: this.data.updateIntervalMs,
         playOnStart: false,           // IMPORTANT: we start via shared clock
-        useClock: true,               // NEW: follow the system clock
-        sliceZ: zVal                  // just for debugging/logging
+        useClock: true,               // follow the system clock
+        sliceZ: zVal                  // debugging/logging
       });
 
       // Track readiness
@@ -125,7 +130,6 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
         if (this.data.startWhenAllReady && this._readyCount === this._expected) {
           const sys = this.el.sceneEl.systems['conformal-plume'];
           sys.resetClock(0);
-          // Only start the internal clock if nothing else is driving it
           if (this.data.autoStart && !(sys.isExternal && sys.isExternal())) {
             sys.playClock();
           }
@@ -143,14 +147,16 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     }
   },
 
-  // Expose simple controls
-  play()  { this.el.sceneEl.systems['conformal-plume']?.playClock();  }
-  ,
-  pause() { this.el.sceneEl.systems['conformal-plume']?.pauseClock(); }
-  ,
+  // Simple controls
+  play()  { this.el.sceneEl.systems['conformal-plume']?.playClock();  },
+  pause() { this.el.sceneEl.systems['conformal-plume']?.pauseClock(); },
   reset(t=0) { this.el.sceneEl.systems['conformal-plume']?.resetClock(t); }
 });
 
+
+// ===========================================
+// Slice component: reads logs and renders alpha
+// ===========================================
 AFRAME.registerComponent('conformal-plane-stack', {
   schema: {
     attachTo:       {type:'string',  default:'#segmented-plane'},
@@ -165,7 +171,7 @@ AFRAME.registerComponent('conformal-plane-stack', {
 
     // plume / animation
     logSrc:         {type:'string',  default:''},     // /qu_wplume/plume_z001.txt
-    holdSeconds:    {type:'number',  default:120},    // how long a hit stays black
+    holdSeconds:    {type:'number',  default:120},    // how long a hit stays visible
     speed:          {type:'number',  default:1},      // LOCAL fallback (unused if useClock=true)
     updateIntervalMs:{type:'number', default:100},    // upload texture at this cadence
     playOnStart:    {type:'boolean', default:true},
@@ -174,9 +180,19 @@ AFRAME.registerComponent('conformal-plane-stack', {
     checkerPreview: {type:'boolean', default:true},
     polygonEps:     {type:'number',  default:2.0},
 
-    // NEW
-    useClock:       {type:'boolean', default:false},  // follow conformal-plume system
-    sliceZ:         {type:'int',     default:0}       // for logging only
+    // Shared clock
+    useClock:       {type:'boolean', default:false},
+    sliceZ:         {type:'int',     default:0},
+
+    // --- NEW: value→opacity mapping for x y v logs ---
+    // If vAutoScale=true, the range is set from log values using quantiles.
+    vMin:          {type:'number',  default: 0.5},   // alpha=0 at/below this (if auto off)
+    vMax:          {type:'number',  default: 6.0},   // alpha=255 at/above this (if auto off)
+    vGamma:        {type:'number',  default: 1.0},   // >1 emphasizes highs
+    vAbs:          {type:'boolean', default: false}, // use |v|
+    vAutoScale:    {type:'boolean', default: true},  // derive range from log
+    vAutoLowQ:     {type:'number',  default: 0.05},  // lower quantile
+    vAutoHighQ:    {type:'number',  default: 0.95}   // upper quantile
   },
 
   init() {
@@ -195,9 +211,12 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this._alphaDirty = false;
 
     // event structures
-    this._eventsBySec = new Map();     // t -> [x0,y0, x1,y1, ...]
+    this._eventsBySec = new Map();     // t -> [x0,y0,v0, x1,y1,v1, ...] (triples)
     this._expiresAt   = null;          // Int32Array size W*H (expiry second per cell)
     this._expiryBuckets = new Map();   // t -> [idx, idx, ...]
+    this._logHasValues = false;        // true if any line had x y v
+    this._vAutoMin = Infinity;         // autoscale low
+    this._vAutoMax = -Infinity;        // autoscale high
 
     // clock system (optional)
     this._clockSys = this.el.sceneEl.systems['conformal-plume'] || null;
@@ -215,10 +234,8 @@ AFRAME.registerComponent('conformal-plane-stack', {
   },
 
   // External controls
-  play()  { if (!this.data.useClock) this._isPlaying = true; }
-  ,
-  pause() { if (!this.data.useClock) this._isPlaying = false; }
-  ,
+  play()  { if (!this.data.useClock) this._isPlaying = true; },
+  pause() { if (!this.data.useClock) this._isPlaying = false; },
   reset(simTime = 0) {
     // Works for both local and shared-clock modes
     this._isPlaying = this.data.useClock ? false : false; // local stays paused after reset
@@ -322,8 +339,8 @@ AFRAME.registerComponent('conformal-plane-stack', {
         #include <fog_pars_fragment>
 
         void main() {
-          // Align mask with terrain: 90° CCW UV rotate
-          vec2 uvR = vec2(vUv.x,1.0 -  vUv.y);
+          // Current alignment: vertical flip (match your working setup)
+          vec2 uvR = vec2(vUv.x, 1.0 - vUv.y);
           float a  = texture2D(uAlphaMap, uvR).r;
 
           float alpha = a * uOpacity;
@@ -386,8 +403,6 @@ AFRAME.registerComponent('conformal-plane-stack', {
         console.warn('[conformal-plane-stack] failed to load plume log:', e);
       }
     }
-
-    const bb = new AFRAME.THREE.Box3().setFromObject(inst);
   },
 
   _makeDownsampledGeometry(srcGeom, H, W, stride) {
@@ -457,24 +472,32 @@ AFRAME.registerComponent('conformal-plane-stack', {
     return { alphaBytes, alphaTex };
   },
 
-  async _loadLog(src) {
-    const txt = await fetch(src).then(r => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
+  async _loadLog(filename) {
+    const txt = await new Promise((resolve, reject) => {
+      THREE.Cache.enabled = true;
+      const loader = new THREE.FileLoader();
+      loader.load(`/data/fire_reaction_rate_logs/${filename}`, (data) => resolve(data), undefined, (error) => reject(error));
     });
+    console.log(txt)
     this._parseLogToEvents(txt, this._W, this._H);
-    // Shared-clock mode: we do NOT auto-play here
     if (!this.data.useClock) this._isPlaying = !!this.data.playOnStart;
   },
 
+  // ---- NEW: parse pairs (x y) or triplets (x y v). We always store triples. ----
   _parseLogToEvents(text, W, H) {
     this._eventsBySec.clear();
+    this._logHasValues = false;
+    this._vAutoMin = Infinity;
+    this._vAutoMax = -Infinity;
+    const vSamples = [];
+
     let tMin = Infinity, tMax = -Infinity, maxX = -1, maxY = -1;
 
     const lines = text.split(/\r?\n/);
     for (const line of lines) {
       const s = line.trim();
       if (!s) continue;
+
       const parts = s.split(/\s+/);
       const t = Number(parts[0]);
       if (!Number.isFinite(t)) continue;
@@ -484,11 +507,28 @@ AFRAME.registerComponent('conformal-plane-stack', {
       let arr = this._eventsBySec.get(t);
       if (!arr) { arr = []; this._eventsBySec.set(t, arr); }
 
-      for (let i = 1; i + 1 < parts.length; i += 2) {
-        let x = Number(parts[i]), y = Number(parts[i+1]);
+      const after = parts.length - 1;
+      const isTriplets = (after % 3) === 0 && after > 0;
+      const isPairs    = (after % 2) === 0 && after > 0;
+      if (!isTriplets && !isPairs) continue;
+
+      let i = 1;
+      if (isTriplets) this._logHasValues = true;
+
+      while (i < parts.length) {
+        let x = Number(parts[i++]);
+        let y = Number(parts[i++]);
+        let v = 1;
+        if (isTriplets) {
+          v = Number(parts[i++]);
+          if (!Number.isFinite(v)) v = 1;
+          vSamples.push(v);
+          if (v < this._vAutoMin) this._vAutoMin = v;
+          if (v > this._vAutoMax) this._vAutoMax = v;
+        }
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
         x = x|0; y = y|0;
-        arr.push(x, y);
+        arr.push(x, y, v); // ALWAYS triples
         maxX = Math.max(maxX, x);
         maxY = Math.max(maxY, y);
       }
@@ -499,13 +539,53 @@ AFRAME.registerComponent('conformal-plane-stack', {
     const shiftY = (maxY >= H) ? 1 : 0;
     if (shiftX || shiftY) {
       for (const [t, arr] of this._eventsBySec) {
-        for (let i=0; i<arr.length; i+=2) { arr[i] -= shiftX; arr[i+1] -= shiftY; }
+        for (let i=0; i<arr.length; i+=3) { arr[i] -= shiftX; arr[i+1] -= shiftY; }
+      }
+    }
+
+    // Autoscale range from value samples (robust to outliers with quantiles)
+    if (this.data.vAutoScale && vSamples.length >= 8) {
+      vSamples.sort((a,b)=>a-b);
+      const pickQ = (q) => {
+        const idx = Math.max(0, Math.min(vSamples.length-1, Math.round(q*(vSamples.length-1))));
+        return vSamples[idx];
+      };
+      const low  = pickQ(Math.max(0, Math.min(1, this.data.vAutoLowQ)));
+      const high = pickQ(Math.max(0, Math.min(1, this.data.vAutoHighQ)));
+      if (isFinite(low) && isFinite(high) && high > low) {
+        this._vAutoMin = low;
+        this._vAutoMax = high;
       }
     }
 
     this._simTime = 0;
-    this._lastProcessedSec = -1;},
+    this._lastProcessedSec = -1;
+  },
+  
+  // readData: function (filename) {
+  //   return new Promise((resolve, reject) => {
+  //     THREE.Cache.enabled = true;
+  //     const loader = new THREE.FileLoader();
+  //     loader.load(filename, (data) => resolve(data), undefined, (error) => reject(error));
+  //   });
+  // },
 
+  // ---- NEW: map v → alpha [0..255] with optional gamma and autoscale ----
+  _valueToAlpha(v) {
+    if (this.data.vAbs) v = Math.abs(v);
+    let v0 = this.data.vMin, v1 = this.data.vMax;
+    if (this.data.vAutoScale && Number.isFinite(this._vAutoMin) && Number.isFinite(this._vAutoMax)) {
+      v0 = this._vAutoMin; v1 = this._vAutoMax;
+    }
+    if (!(v1 > v0)) { v0 = 0; v1 = 1; }
+    let n = (v - v0) / (v1 - v0);
+    n = Math.max(0, Math.min(1, n));
+    const g = Number(this.data.vGamma) || 1;
+    if (g !== 1) n = Math.pow(n, g);
+    return Math.round(n * 255);
+  },
+
+  // Efficiently schedule expirations without scanning the whole grid
   _scheduleExpiry(idx, expireSec) {
     this._expiresAt[idx] = expireSec;
     let bucket = this._expiryBuckets.get(expireSec);
@@ -557,14 +637,17 @@ AFRAME.registerComponent('conformal-plane-stack', {
         this._expiryBuckets.delete(t);
       }
 
-      // 2) apply hits at t
+      // 2) apply hits at t (triples: x,y,v)
       const hits = this._eventsBySec.get(t);
       if (hits && hits.length) {
-        for (let i=0; i<hits.length; i+=2) {
+        for (let i=0; i<hits.length; i+=3) {
           const x = hits[i], y = hits[i+1];
+          const v = hits[i+2];                 // v is 1 if the log had only pairs
           if (x>=0 && x<this._W && y>=0 && y<this._H) {
             const idx = y*this._W + x;
-            this._alphaBytes[idx] = 255;
+            const alpha = this._logHasValues ? this._valueToAlpha(v) : 255;
+            // keep strongest alpha if multiple hits occur before expiry
+            if (alpha > this._alphaBytes[idx]) this._alphaBytes[idx] = alpha;
             const expireAt = t + Math.max(1, this.data.holdSeconds|0);
             this._scheduleExpiry(idx, expireAt);
             this._alphaDirty = true;
