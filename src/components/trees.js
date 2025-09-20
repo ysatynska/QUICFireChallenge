@@ -363,7 +363,7 @@ AFRAME.registerComponent("tree-terrain", {
       loader.load(filename, (data) => resolve(data), undefined, (error) => reject(error));
     });
   },
-
+  
   getElevation: function (x, y, elevationMatrix) {
     const i = Math.floor(x);
     const j = Math.floor(y);

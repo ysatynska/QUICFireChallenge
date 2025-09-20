@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta http-equiv="content-type" content="text/html; charset=utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,user-scalable=no,maximum-scale=1">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,user-scalable=no,maximum-scale=1">
   <script type="module" src="/src/main.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.7.0/dist/aframe-extras.controls.min.js"></script>
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.6.0/dist/aframe-extras.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 
@@ -23,7 +23,7 @@
       <div class="control-group">
         <div class="control-row">
           <label for="speed-slider">Playback Speed</label>
-          <input type="range" id="speed-slider" min="1" max="100" value="1" step="0.5">
+          <input type="range" id="speed-slider" min="0.01" max="1" value="0.5" step="0.01">
           <span id="speed-value">1.0x</span>
         </div>
         <!-- <div class="control-row">
@@ -111,35 +111,42 @@
       <img id="mmbg" src="/assets/ui/mm_bg_dolan.png">
       <img id="mmarrow" src="/assets/ui/minimap-arrow.png">
       <!-- Plain textures -->
-      <img id="diff" src="/assets/textures/arizona.jpg">
+      <img id="diff" src="/assets/textures/grass.jpg">
       <img id="disp" src="/assets/textures/disp.png">
       <!-- Sprite / atlas textures -->
       <img id="fireAtlas" src="/assets/atlases/flame_10x6.png">
       <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
     </a-assets>
 
-    <a-entity input-data-from-file="filename:dem.csv" add-elevation id="segmented-plane"
-      geometry="primitive: plane; width: 5; height: 5" position="0 0 0" rotation="90 0 0" material="
-      shader: standard;          
-      src: #diff;             
-      roughness: 1;
-      metalness: 0;
-      repeat: 10 10;        
-      side: double
-    ">
-    </a-entity>
+<a-entity input-data-from-file="filename:dem.csv" 
+          add-elevation 
+          id="segmented-plane"
+          geometry="primitive: plane; width: 5; height: 5" 
+          position="0 0 0" 
+          rotation="90 0 0" 
+          material="
+            shader: standard;          
+            src: #diff;             
+            roughness: 1;
+            metalness: 0;
+            repeat: 10 10;        
+            side: double
+          ">  </a-entity>
 
     <!-- Sheds -->
     <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
     <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
 
-    <a-entity id="player-rig" position="0 0 0" movement-controls
-      simple-navmesh-constraint="xzOrigin: #camera; height: 0.8"
-      >
-      <a-camera id="camera" look-controls position="0 0 0">
-        <!-- <a-text id="height-hud" value="h=-- m" position="0 -0.35 -0.9" align="center" color="white" width="0.8"
+  <a-entity id="player-rig" position="0 0 0" movement-controls simple-navmesh-constraint="xzOrigin: #camera; height: 0.8">
+
+    <a-camera id="camera" look-controls wasd-controls="acceleration: 20">
+
+      <a-entity id="hud-group">
+
+        <a-text id="height-hud" value="h=-- m" position="0 -0.35 -0.9" align="center" color="white" width="0.8"
           height-hud="plane: #segmented-plane">
         </a-text>
+
         <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
           <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
             material="shader: flat; transparent: true; depthTest: false;">
@@ -149,15 +156,16 @@
         <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
           <a-circle src="#compass" radius="0.12" rotation="0 0 0"
             material="shader: flat; transparent: true; depthTest: false;"></a-circle>
-        </a-entity> -->
-      </a-camera>
-      <a-entity id="left-hand"  oculus-touch-controls="hand: left"  raycaster></a-entity>
-      <a-entity id="right-hand" oculus-touch-controls="hand: right" raycaster></a-entity>
+        </a-entity>
+      </a-entity>
+    </a-camera>
 
-    </a-entity>
+    <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
+    <a-entity id="right-hand" oculus-touch-controls="hand: right" raycaster></a-entity>
 
+  </a-entity>
     <a-entity id="trees-entity"
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;" fire-manager
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200;" fire-manager
       fire-from-logs="speed: 30">
     </a-entity>
 

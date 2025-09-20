@@ -1,4 +1,3 @@
-import 'aframe';
 import './components/plane.js';
 import './components/trees.js';
 import './components/ui.js';
