@@ -37,8 +37,11 @@ AFRAME.registerSystem('conformal-plume', {
 
 
 // ==========================================
-// Manager: builds a vertical stack of slices
-// ==========================================
+/* Manager: builds a vertical stack of slices
+
+   New props you can use:
+   - patternMaxOpacities: JSON/comma list of caps in [0,1], 1:1 with logPatterns
+*/
 AFRAME.registerComponent('conformal-plume-stack-manager', {
   schema: {
     attachTo:    {type: 'string',  default: '#segmented-plane'},
@@ -48,15 +51,22 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     zCount:      {type: 'int',     default: 25},
     zStep:       {type: 'int',     default: 1},     // sequence: zStart, zStart+zStep, ...
     digits:      {type: 'int',     default: 0},     // 0 = no padding; e.g., 3 -> 001
+
+    // single pattern fallback
     logPattern:  {type: 'string',  default: '/qu_wplume/plume_z${z}.txt'},
+
+    // multiple patterns + optional per-pattern colors & opacity caps
+    logPatterns:        {type:'string',  default:''},    // JSON array or comma-list with ${z}
+    patternColors:      {type:'string',  default:''},    // JSON array or comma-list of hex colors
+    patternMaxOpacities:{type:'string',  default:''},    // JSON array or comma-list of caps in [0,1]
 
     // vertical stacking above terrain (meters)
     baseOffsetY: {type: 'number',  default: 1.5},
     spacing:     {type: 'number',  default: 1.0},
 
-    // plume visuals forwarded to children
-    opacity:     {type: 'number',  default: 0.35},
-    color:       {type: 'color',   default: '#ff66ff'},
+    // visuals forwarded to children (opacity is deprecated/ignored)
+    opacity:     {type: 'number',  default: 0.35}, // deprecated: kept for backward compat (ignored)
+    color:       {type: 'color',   default: '#ff66ff'}, // fallback color per slice
     wireframe:   {type: 'boolean', default: false},
     additive:    {type: 'boolean', default: false},
     stride:      {type: 'int',     default: 1},
@@ -64,8 +74,8 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     polygonEps:  {type: 'number',  default: 2.0},
 
     // animation params (children will *ignore* their own internal clock)
-    holdSeconds: {type: 'number',  default: 360},
-    updateIntervalMs:{type:'number', default: 100},
+    holdSeconds:     {type: 'number',  default: 360},
+    updateIntervalMs:{type:'number',   default: 100},
 
     // control
     startWhenAllReady: {type:'boolean', default: true},
@@ -93,10 +103,25 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     const pad = (n, d) => (d > 0 ? String(n).padStart(d, '0') : String(n));
     const z0 = this.data.zStart, S = this.data.zStep;
 
+    const pats = this._parseList(this.data.logPatterns);
+    const cols = this._parseList(this.data.patternColors).map(c => c.replace(/^['"]|['"]$/g, '')); // dequote
+    const caps = this._parseList(this.data.patternMaxOpacities).map(x => Math.max(0, Math.min(1, parseFloat(x))));
+    
     for (let i = 0; i < this.data.zCount; i++) {
       const zVal = z0 + i*S;
-      const logPath = this.data.logPattern.replace('${z}', pad(zVal, this.data.digits));
       const y = this.data.baseOffsetY + i*this.data.spacing;
+
+      let logAttr = {};
+      if (pats.length) {
+        const resolved = pats.map(p => p.replace('${z}', pad(zVal, this.data.digits)));
+        logAttr.logSrcs = resolved;
+        if (cols.length) logAttr.srcColors = cols;
+        if (caps.length) logAttr.srcMaxOpacities = caps.join(',');
+      } else {
+        const single = this.data.logPattern.replace('${z}', pad(zVal, this.data.digits));
+        logAttr.logSrc = single;
+        // If you want to set a per-layer single cap in markup, you can pass maxOpacity on this entity too.
+      }
 
       const child = document.createElement('a-entity');
       child.setAttribute('conformal-plane-stack', {
@@ -104,24 +129,24 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
         attachTo: this.data.attachTo,
         count: 1,
         baseOffsetY: y,
-        spacing: 0.0,                 // unused since count=1
+        spacing: 0.0,
         stride: this.data.stride,
         polygonEps: this.data.polygonEps,
 
         // look
+        // opacity is ignored in shader now; kept for compatibility
         opacity: this.data.opacity,
-        color: this.data.color,
         wireframe: this.data.wireframe,
         additive: this.data.additive,
         checkerPreview: this.data.checkerPreview,
 
-        // animation (child uses shared clock; its local speed flag is ignored)
-        logSrc: logPath,
+        // animation (shared clock)
+        ...logAttr,
         holdSeconds: this.data.holdSeconds,
         updateIntervalMs: this.data.updateIntervalMs,
-        playOnStart: false,           // IMPORTANT: we start via shared clock
-        useClock: true,               // follow the system clock
-        sliceZ: zVal                  // debugging/logging
+        playOnStart: false,
+        useClock: true,
+        sliceZ: zVal
       });
 
       // Track readiness
@@ -147,6 +172,12 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     }
   },
 
+  _parseList(s) {
+    if (!s) return [];
+    try { const arr = JSON.parse(s); if (Array.isArray(arr)) return arr.map(x=>String(x).trim()).filter(Boolean); } catch {}
+    return s.split(',').map(x => x.trim()).filter(Boolean);
+  },
+
   // Simple controls
   play()  { this.el.sceneEl.systems['conformal-plume']?.playClock();  },
   pause() { this.el.sceneEl.systems['conformal-plume']?.pauseClock(); },
@@ -155,52 +186,74 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
 
 
 // ===========================================
-// Slice component: reads logs and renders alpha
+// Slice component: reads logs and renders RGBA
+//
+// New props:
+// - srcMaxOpacities: JSON/comma list (values in [0,1]), 1:1 with logSrcs
+// - maxOpacity: single-source cap in [0,1] when using logSrc
+// Opacity is computed per-hit and capped per source; shader no longer multiplies a global opacity.
 // ===========================================
 AFRAME.registerComponent('conformal-plane-stack', {
   schema: {
     attachTo:       {type:'string',  default:'#segmented-plane'},
-    count:          {type:'int',     default:6},
+    count:          {type:'int',     default:1},
     spacing:        {type:'number',  default:0.6},
     baseOffsetY:    {type:'number',  default:1.5},
     stride:         {type:'int',     default:1},
-    opacity:        {type:'number',  default:0.35},
-    color:          {type:'color',   default:'#ff66ff'},
+    perTimeFirstT: {type:'int', default:0},
+
+
+    // deprecated global multiplier (ignored now)
+    opacity:        {type:'number',  default:0.35},  // kept only for backward compat; not used
+
+    color:          {type:'color',   default:'#ff66ff'}, // fallback RGB if no per-source color
     wireframe:      {type:'boolean', default:false},
     additive:       {type:'boolean', default:false},
 
-    // plume / animation
-    logSrc:         {type:'string',  default:''},     // /qu_wplume/plume_z001.txt
-    holdSeconds:    {type:'number',  default:120},    // how long a hit stays visible
+    // plume / animation sources
+    logSrc:         {type:'string',  default:''},     // single source
+    logSrcs:        {type:'string',  default:''},     // JSON array or comma-list of sources
+    srcColors:      {type:'string',  default:''},     // JSON array or comma-list of hex colors (1:1 w/ logSrcs)
+
+    // NEW per-source max opacity caps
+    srcMaxOpacities:{type:'string',  default:''},     // JSON array or comma-list of caps in [0,1]
+    maxOpacity:     {type:'number',  default:1.0},    // single-source cap in [0,1]
+
+    holdSeconds:    {type:'number',  default:360},    // how long a hit stays visible
     speed:          {type:'number',  default:1},      // LOCAL fallback (unused if useClock=true)
     updateIntervalMs:{type:'number', default:100},    // upload texture at this cadence
     playOnStart:    {type:'boolean', default:true},
 
     // misc / debug
-    checkerPreview: {type:'boolean', default:true},
+    checkerPreview: {type:'boolean', default:false},
     polygonEps:     {type:'number',  default:2.0},
+    perTimePattern: {type:'string', default:''}, // e.g. "/logs_tiled/windu/z${z3}/t${t5}.txt"
+    zDigits:        {type:'int',    default:3},  // z000
+    tDigits:        {type:'int',    default:5},  // t00153
+    prefetchAhead:  {type:'int',    default:2},
 
     // Shared clock
     useClock:       {type:'boolean', default:false},
     sliceZ:         {type:'int',     default:0},
 
-    // --- NEW: value→opacity mapping for x y v logs ---
-    // If vAutoScale=true, the range is set from log values using quantiles.
-    vMin:          {type:'number',  default: 0.5},   // alpha=0 at/below this (if auto off)
-    vMax:          {type:'number',  default: 6.0},   // alpha=255 at/above this (if auto off)
-    vGamma:        {type:'number',  default: 1.0},   // >1 emphasizes highs
-    vAbs:          {type:'boolean', default: false}, // use |v|
-    vAutoScale:    {type:'boolean', default: true},  // derive range from log
-    vAutoLowQ:     {type:'number',  default: 0.05},  // lower quantile
-    vAutoHighQ:    {type:'number',  default: 0.95}   // upper quantile
+    // value→opacity mapping for x y v logs
+    vMin:           {type:'number',  default: 0.5},   // alpha=0 at/below this (if auto off)
+    vMax:           {type:'number',  default: 6.0},   // alpha=255 at/above this (if auto off)
+    vGamma:         {type:'number',  default: 1.0},   // >1 emphasizes highs
+    vAbs:           {type:'boolean', default: false}, // use |v|
+    vAutoScale:     {type:'boolean', default: true},  // derive range from log
+    vAutoLowQ:      {type:'number',  default: 0.05},  // lower quantile
+    vAutoHighQ:     {type:'number',  default: 0.95}   // upper quantile
   },
 
   init() {
     this._inst = null;
+    this._perTime = false;
+    this._pendingLoads = null; 
 
-    // texture & grid
-    this._alphaBytes = null;
-    this._alphaTex   = null;
+    // texture & grid (RGBA mask)
+    this._maskBytes = null;   // Uint8Array RGBA
+    this._maskTex   = null;   // DataTexture RGBA
     this._W = 0; this._H = 0;
 
     // animation state
@@ -211,7 +264,9 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this._alphaDirty = false;
 
     // event structures
-    this._eventsBySec = new Map();     // t -> [x0,y0,v0, x1,y1,v1, ...] (triples)
+    // t -> [x,y,v,r,g,b,aMax, x,y,v,r,g,b,aMax, ...]
+    this._eventsBySec = new Map();
+    this._eventStride = 7;
     this._expiresAt   = null;          // Int32Array size W*H (expiry second per cell)
     this._expiryBuckets = new Map();   // t -> [idx, idx, ...]
     this._logHasValues = false;        // true if any line had x y v
@@ -241,28 +296,53 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this._isPlaying = this.data.useClock ? false : false; // local stays paused after reset
     this._simTime = simTime;
     this._lastProcessedSec = Math.floor(simTime) - 1;
-    if (this._alphaBytes) this._alphaBytes.fill(0);
+    if (this._maskBytes) this._maskBytes.fill(0);
     if (this._expiresAt)  this._expiresAt.fill(0);
     this._expiryBuckets.clear();
     this._alphaDirty = true;
-    if (this._alphaTex) this._alphaTex.needsUpdate = true;
+    if (this._maskTex) this._maskTex.needsUpdate = true;
   },
+
+  _pad(n, d){ n = Math.trunc(n); return d > 0 ? String(n).padStart(d, '0') : String(n); },
+
+_buildPerTimeURL(t){
+  // supports ${t}, ${t5}, ${z}, ${z3}
+  const tRaw = this._pad(t, 0);
+  const tP   = this._pad(t, this.data.tDigits);
+  const zRaw = this.data.sliceZ|0;
+  const zP   = this._pad(zRaw, this.data.zDigits);
+  return this.data.perTimePattern
+    .replace('${t5}', tP)
+    .replace('${t}',  tRaw)
+    .replace('${z3}', zP)
+    .replace('${z}',  String(zRaw));
+},
 
   update(oldData={}) {
     if (!this._inst) return;
+
+    // shader material has no global multiplier now
     const mat = this._inst.material;
     if (mat && mat.isShaderMaterial) {
-      if (oldData.color   !== this.data.color)   mat.uniforms.uColor.value.set(this.data.color);
-      if (oldData.opacity !== this.data.opacity) mat.uniforms.uOpacity.value = this.data.opacity;
       mat.wireframe = this.data.wireframe;
       mat.blending  = this.data.additive ? AFRAME.THREE.AdditiveBlending : AFRAME.THREE.NormalBlending;
       mat.needsUpdate = true;
     }
-    // reload log if path changed
-    if (oldData.logSrc !== this.data.logSrc && this._W && this._H) {
+
+    // reload logs if paths/colors/caps changed
+    const wantReload =
+      (oldData.logSrc           !== this.data.logSrc)           ||
+      (oldData.logSrcs          !== this.data.logSrcs)          ||
+      (oldData.srcColors        !== this.data.srcColors)        ||
+      (oldData.srcMaxOpacities  !== this.data.srcMaxOpacities)  ||
+      (oldData.maxOpacity       !== this.data.maxOpacity);
+
+    if (wantReload && this._W && this._H) {
       this._eventsBySec.clear();
       this.reset(0);
-      if (this.data.logSrc) this._loadLog(this.data.logSrc);
+      const list = this._parseList(this.data.logSrcs);
+      if (list.length) this._loadLog(list);
+      else if (this.data.logSrc) this._loadLog(this.data.logSrc);
     }
   },
 
@@ -270,13 +350,12 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this.el.sceneEl.removeEventListener('conformal-plume-reset', this._onGlobalReset);
     if (this._inst) {
       this._inst.geometry?.dispose?.();
-      this._inst.material?.alphaMap?.dispose?.();
       this._inst.material?.dispose?.();
       this._inst.parent?.remove(this._inst);
       this._inst = null;
     }
-    this._alphaBytes = null;
-    this._alphaTex = null;
+    this._maskBytes = null;
+    this._maskTex = null;
     this._eventsBySec.clear();
     this._expiryBuckets.clear();
     this._expiresAt = null;
@@ -299,7 +378,7 @@ AFRAME.registerComponent('conformal-plane-stack', {
       geom = src.clone();
     }
 
-    // --- shader material (unlit) ---
+    // --- shader material (unlit), reads RGBA texture (RGB color, A alpha) ---
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -310,8 +389,6 @@ AFRAME.registerComponent('conformal-plane-stack', {
       polygonOffsetFactor: this.data.polygonEps,
       polygonOffsetUnits:  this.data.polygonEps,
       uniforms: {
-        uColor:    { value: new THREE.Color(this.data.color) },
-        uOpacity:  { value: this.data.opacity },
         uAlphaMap: { value: null }
       },
       vertexShader: `
@@ -330,8 +407,6 @@ AFRAME.registerComponent('conformal-plane-stack', {
         }
       `,
       fragmentShader: `
-        uniform vec3  uColor;
-        uniform float uOpacity;
         uniform sampler2D uAlphaMap;
         varying vec2 vUv;
 
@@ -341,12 +416,12 @@ AFRAME.registerComponent('conformal-plane-stack', {
         void main() {
           // Current alignment: vertical flip (match your working setup)
           vec2 uvR = vec2(vUv.x, 1.0 - vUv.y);
-          float a  = texture2D(uAlphaMap, uvR).r;
+          vec4 texel = texture2D(uAlphaMap, uvR);
 
-          float alpha = a * uOpacity;
+          float alpha = texel.a;
           if (alpha <= 0.001) discard;
 
-          gl_FragColor = vec4(uColor, alpha);
+          gl_FragColor = vec4(texel.rgb, alpha);
 
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -384,24 +459,53 @@ AFRAME.registerComponent('conformal-plane-stack', {
 
     this._inst = inst;
 
-    // --- alpha texture setup ---
+    // --- mask texture (RGBA) setup ---
     this._W = W; this._H = H;
-    const {alphaBytes, alphaTex} = this._makeAlphaTexture(W, H, this.data.checkerPreview);
-    this._alphaBytes = alphaBytes;
-    this._alphaTex   = alphaTex;
-    mat.uniforms.uAlphaMap.value = alphaTex;
+    const fb = this._parseHexColor(this.data.color || '#FFFFFF');
+    const {maskBytes, maskTex} = this._makeMaskTexture(W, H, this.data.checkerPreview, fb);
+    this._maskBytes = maskBytes;
+    this._maskTex   = maskTex;
+    mat.uniforms.uAlphaMap.value = maskTex;
 
     // per-cell expiry second (0 means inactive)
     this._expiresAt = new Int32Array(W * H);
 
-    // --- load log & signal readiness ---
-    if (this.data.logSrc) {
-      try {
+    // --- load logs & signal readiness ---
+    // try {
+    //   const list = this._parseList(this.data.logSrcs);
+    //   if (list.length) await this._loadLog(list);
+    //   else if (this.data.logSrc) await this._loadLog(this.data.logSrc);
+    //   this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
+    // } catch (e) {
+    //   console.warn('[conformal-plane-stack] failed to load plume log(s):', e);
+    // }
+    try {
+      const list = this._parseList(this.data.logSrcs);
+      if (this.data.perTimePattern) {
+        this._perTime = true;
+        this._pendingLoads = new Map();
+
+        const startT = this.data.perTimeFirstT | 0;
+        this._lastProcessedSec = startT - 1;
+
+        if (this.data.useClock && this._clockSys) {
+          this._clockSys.resetClock(startT);
+        } else {
+          this._simTime = startT;
+          this._isPlaying = true;   // local clock auto-play
+        }
+
+        // PRELOAD the first file so the loop can advance immediately
+        await this._loadOneTime(startT);
+
+      } else if (list.length) {
+        await this._loadLog(list);
+      } else if (this.data.logSrc) {
         await this._loadLog(this.data.logSrc);
-        this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
-      } catch (e) {
-        console.warn('[conformal-plane-stack] failed to load plume log:', e);
       }
+      this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
+    } catch (e) {
+      console.warn('[conformal-plane-stack] setup failed:', e);
     }
   },
 
@@ -450,58 +554,155 @@ AFRAME.registerComponent('conformal-plane-stack', {
     return g;
   },
 
-  _makeAlphaTexture(W, H, checker) {
+  _makeMaskTexture(W, H, checker, fallbackRGB) {
     const THREE = AFRAME.THREE;
-    const alphaBytes = new Uint8Array(W * H);
+    const bytes = new Uint8Array(W * H * 4); // RGBA
+    const fr = fallbackRGB?.r ?? 255, fg = fallbackRGB?.g ?? 255, fb = fallbackRGB?.b ?? 255;
 
     if (checker) {
-      for (let r = 0; r < H; r++) {
-        for (let c = 0; c < W; c++) {
-          if (((r>>5)&1) ^ ((c>>5)&1)) alphaBytes[r*W + c] = 120; // visible preview
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          const on = (((y >> 5) & 1) ^ ((x >> 5) & 1));
+          bytes[i + 0] = fr;
+          bytes[i + 1] = fg;
+          bytes[i + 2] = fb;
+          bytes[i + 3] = on ? 120 : 0; // alpha in A
         }
+      }
+    } else {
+      // Fill RGB with fallback; A=0
+      for (let i=0; i<bytes.length; i+=4) {
+        bytes[i+0]=fr; bytes[i+1]=fg; bytes[i+2]=fb; bytes[i+3]=0;
       }
     }
 
-    const alphaTex = new THREE.DataTexture(alphaBytes, W, H, THREE.RedFormat, THREE.UnsignedByteType);
-    alphaTex.colorSpace = THREE.NoColorSpace;
-    alphaTex.flipY = false;
-    alphaTex.generateMipmaps = false;
-    alphaTex.minFilter = THREE.NearestFilter;
-    alphaTex.magFilter = THREE.NearestFilter;
-    alphaTex.needsUpdate = true;
-    return { alphaBytes, alphaTex };
+    const tex = new THREE.DataTexture(bytes, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.flipY = false;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    return { maskBytes: bytes, maskTex: tex };
   },
 
-  async _loadLog(src) {
-    const txt = await fetch(src).then(r => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.text();
+  _parseList(s) {
+    if (!s) return [];
+    try { const a = JSON.parse(s); if (Array.isArray(a)) return a.map(String).map(x=>x.trim()).filter(Boolean); } catch {}
+    return String(s).split(',').map(x=>x.trim()).filter(Boolean);
+  },
+
+  _parseHexColor(col, fallback='#FFFFFF') {
+    let c = (col || fallback).trim();
+    if (!/^#/.test(c)) return this._parseHexColor(fallback);
+    if (c.length === 4) c = '#' + c[1]+c[1] + c[2]+c[2] + c[3]+c[3];
+    const n = parseInt(c.slice(1), 16);
+    return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+  },
+
+  _cleanSrcToken(s) {
+    return String(s).trim()
+      .replace(/^[\s\[]*['"]?/, '')
+      .replace(/['"]?[\]\s]*$/, '');
+  },
+
+  _resolveSrc(s) {
+    if (/^https?:\/\//i.test(s) || s.startsWith('/')) return s;
+    return s; // keep "data/..." relative to site root; adjust if you want to prefix a base
+  },
+
+  _loadTextWithThree(url) {
+    return new Promise((resolve, reject) => {
+      const THREE = AFRAME.THREE;
+      THREE.Cache.enabled = true;
+      const loader = new THREE.FileLoader();
+      loader.setResponseType('text');
+      loader.load(url, resolve, undefined,
+        (err) => reject(err instanceof Error ? err : new Error(`FileLoader failed for ${url}`)));
     });
-    this._parseLogToEvents(txt, this._W, this._H);
-    if (!this.data.useClock) this._isPlaying = !!this.data.playOnStart;
   },
 
-  // ---- NEW: parse pairs (x y) or triplets (x y v). We always store triples. ----
-  _parseLogToEvents(text, W, H) {
+  async _loadOneTime(t){
+  if (!this._perTime) return;
+  if (this._eventsBySec.has(t)) return;            // already loaded
+  if (this._pendingLoads?.get(t)) return;          // already in flight
+
+  const url = this._buildPerTimeURL(t);
+  const p = this._loadTextWithThree(url)
+    .then(txt => {
+      if (!txt || !txt.trim()) { return; }
+      // One line: "t  x y v  x y v ..."
+      const line = txt.trim().split(/\r?\n/)[0] || '';
+      if (!line) return;
+      this._ingestLog(line, this._W, this._H, null, this._parseHexColor(this.data.color||'#FFFFFF'), 255);
+    })
+    .catch(()=>{/* ignore missing frames */})
+    .finally(()=>{ this._pendingLoads.delete(t); });
+
+  this._pendingLoads.set(t, p);
+  await p; // let tick proceed once ingested
+},
+
+
+  // ---- loader that supports per-source opacity caps ----
+  async _loadLog(filenameOrList) {
+    // Build the raw source list
+    let srcs = [];
+    const fromAttr = this._parseList(this.data.logSrcs);
+    if (fromAttr.length) srcs = fromAttr;
+    else if (Array.isArray(filenameOrList)) srcs = filenameOrList;
+    else if (filenameOrList) srcs = [filenameOrList];
+
+    // Sanitize tokens like "['path']" → "path"
+    srcs = srcs.map(this._cleanSrcToken).filter(Boolean);
+
+    // Colors (fallback to component color)
+    const fb = this._parseHexColor(this.data.color || '#FFFFFF');
+    let cols = this._parseList(this.data.srcColors).map(c => this._parseHexColor(c, '#FFFFFF'));
+    while (cols.length < srcs.length) cols.push(fb);
+
+    // Per-source max opacity caps (floats in [0,1])
+    let caps = this._parseList(this.data.srcMaxOpacities).map(x => Math.max(0, Math.min(1, parseFloat(x))));
+    while (caps.length < srcs.length) caps.push( (srcs.length === 1 ? Math.max(0, Math.min(1, parseFloat(this.data.maxOpacity))) || 1 : 1) );
+    
+    // Reset event/scale state
     this._eventsBySec.clear();
     this._logHasValues = false;
     this._vAutoMin = Infinity;
     this._vAutoMax = -Infinity;
     const vSamples = [];
 
-    let tMin = Infinity, tMax = -Infinity, maxX = -1, maxY = -1;
+    // Resolve URLs and load all files
+    const urls = srcs.map(s => this._resolveSrc(s));
+    const texts = await Promise.all(urls.map(u => this._loadTextWithThree(u)));
+    // Ingest each file’s text with its matching color & cap
+    for (let i = 0; i < texts.length; i++) {
+      const capByte = Math.round( Math.max(0, Math.min(1, caps[i] ?? 1)) * 255 );
+      this._ingestLog(texts[i], this._W, this._H, vSamples, cols[i] || fb, capByte);
+    }
 
+    // Finalize autoscale
+    if (this.data.vAutoScale && vSamples.length >= 8) {
+      vSamples.sort((a,b)=>a-b);
+      const pickQ = (q) => vSamples[Math.max(0, Math.min(vSamples.length-1, Math.round(q*(vSamples.length-1))))];
+      const low  = pickQ(Math.max(0, Math.min(1, this.data.vAutoLowQ)));
+      const high = pickQ(Math.max(0, Math.min(1, this.data.vAutoHighQ)));
+      if (isFinite(low) && isFinite(high) && high > low) {
+        this._vAutoMin = low; this._vAutoMax = high;
+      }
+    }
+
+    if (!this.data.useClock) this._isPlaying = !!this.data.playOnStart;
+  },
+
+  _ingestLog(text, W, H, vSamples, colorRGB, capByte) {
     const lines = text.split(/\r?\n/);
     for (const line of lines) {
-      const s = line.trim();
-      if (!s) continue;
-
+      const s = line.trim(); if (!s) continue;
       const parts = s.split(/\s+/);
-      const t = Number(parts[0]);
-      if (!Number.isFinite(t)) continue;
+      const t = Number(parts[0]); if (!Number.isFinite(t)) continue;
 
-      tMin = Math.min(tMin, t);
-      tMax = Math.max(tMax, t);
       let arr = this._eventsBySec.get(t);
       if (!arr) { arr = []; this._eventsBySec.set(t, arr); }
 
@@ -511,56 +712,36 @@ AFRAME.registerComponent('conformal-plane-stack', {
       if (!isTriplets && !isPairs) continue;
 
       let i = 1;
-      if (isTriplets) this._logHasValues = true;
-
       while (i < parts.length) {
         let x = Number(parts[i++]);
         let y = Number(parts[i++]);
-        let v = 1;
+        let v;
+
         if (isTriplets) {
           v = Number(parts[i++]);
-          if (!Number.isFinite(v)) v = 1;
-          vSamples.push(v);
+          if (!Number.isFinite(v)) v = 0;
+          this._logHasValues = true;
+          vSamples && vSamples.push(v);
           if (v < this._vAutoMin) this._vAutoMin = v;
           if (v > this._vAutoMax) this._vAutoMax = v;
+        } else {
+          v = NaN; // pairs → full (within cap) later
         }
         if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-        x = x|0; y = y|0;
-        arr.push(x, y, v); // ALWAYS triples
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
+
+        // Per-event 1-based guard: if we see W/H or beyond, shift to 0-based
+        if (x >= W) x -= 1;
+        if (y >= H) y -= 1;
+        x|=0; y|=0;
+        if (x<0 || x>=W || y<0 || y>=H) continue;
+
+        const {r,g,b} = colorRGB;
+        arr.push(x, y, v, r, g, b, capByte);
       }
     }
-
-    // Detect 1-based logs and shift to 0-based
-    const shiftX = (maxX >= W) ? 1 : 0;
-    const shiftY = (maxY >= H) ? 1 : 0;
-    if (shiftX || shiftY) {
-      for (const [t, arr] of this._eventsBySec) {
-        for (let i=0; i<arr.length; i+=3) { arr[i] -= shiftX; arr[i+1] -= shiftY; }
-      }
-    }
-
-    // Autoscale range from value samples (robust to outliers with quantiles)
-    if (this.data.vAutoScale && vSamples.length >= 8) {
-      vSamples.sort((a,b)=>a-b);
-      const pickQ = (q) => {
-        const idx = Math.max(0, Math.min(vSamples.length-1, Math.round(q*(vSamples.length-1))));
-        return vSamples[idx];
-      };
-      const low  = pickQ(Math.max(0, Math.min(1, this.data.vAutoLowQ)));
-      const high = pickQ(Math.max(0, Math.min(1, this.data.vAutoHighQ)));
-      if (isFinite(low) && isFinite(high) && high > low) {
-        this._vAutoMin = low;
-        this._vAutoMax = high;
-      }
-    }
-
-    this._simTime = 0;
-    this._lastProcessedSec = -1;
   },
 
-  // ---- NEW: map v → alpha [0..255] with optional gamma and autoscale ----
+  // ---- map v → alpha [0..255] with optional gamma and autoscale ----
   _valueToAlpha(v) {
     if (this.data.vAbs) v = Math.abs(v);
     let v0 = this.data.vMin, v1 = this.data.vMax;
@@ -583,75 +764,152 @@ AFRAME.registerComponent('conformal-plane-stack', {
     bucket.push(idx);
   },
 
-  tick(timeMs, dtMs) {
-    if (!this._alphaBytes || !this._alphaTex) return;
+  // =====================
+  // Component tick ONLY
+  // =====================
+ async tick(timeMs, dtMs) {
+  if (!this._maskBytes || !this._maskTex) return;
 
-    // Determine play state + time source
-    let playing, simTimeNow;
-    if (this.data.useClock && this._clockSys) {
-      playing = this._clockSys.data.playing;
-      simTimeNow = this._clockSys.simTime;
-    } else {
-      playing = this._isPlaying;
-      const dtSec = (dtMs || 0) / 1000;
-      this._simTime += dtSec * (this.data.speed || 1);
-      simTimeNow = this._simTime;
-    }
-    if (!playing) {
-      // still upload any pending pixel changes at cadence
-      this._accumUploadMs += dtMs;
-      if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
-        this._alphaTex.needsUpdate = true;
-        this._alphaDirty = false;
-        this._accumUploadMs = 0;
-      }
-      return;
-    }
+  // Determine play state + time source
+  let playing, simTimeNow;
+  if (this.data.useClock && this._clockSys) {
+    playing = this._clockSys.data.playing;
+    simTimeNow = this._clockSys.simTime;
+  } else {
+    playing = this._isPlaying;
+    const dtSec = (dtMs || 0) / 1000;
+    this._simTime += dtSec * (this.data.speed || 1);
+    simTimeNow = this._simTime;
+  }
 
-    // advance using whole seconds
-    const targetSec = Math.floor(simTimeNow);
-    while (this._lastProcessedSec < targetSec) {
-      const t = ++this._lastProcessedSec;
-
-      // 1) expire cells that reach t
-      const expiring = this._expiryBuckets.get(t);
-      if (expiring && expiring.length) {
-        for (let i=0; i<expiring.length; i++) {
-          const idx = expiring[i];
-          if (this._expiresAt[idx] === t) {
-            this._alphaBytes[idx] = 0;
-            this._expiresAt[idx] = 0;
-            this._alphaDirty = true;
-          }
-        }
-        this._expiryBuckets.delete(t);
-      }
-
-      // 2) apply hits at t (triples: x,y,v)
-      const hits = this._eventsBySec.get(t);
-      if (hits && hits.length) {
-        for (let i=0; i<hits.length; i+=3) {
-          const x = hits[i], y = hits[i+1];
-          const v = hits[i+2];                 // v is 1 if the log had only pairs
-          if (x>=0 && x<this._W && y>=0 && y<this._H) {
-            const idx = y*this._W + x;
-            const alpha = this._logHasValues ? this._valueToAlpha(v) : 255;
-            // keep strongest alpha if multiple hits occur before expiry
-            if (alpha > this._alphaBytes[idx]) this._alphaBytes[idx] = alpha;
-            const expireAt = t + Math.max(1, this.data.holdSeconds|0);
-            this._scheduleExpiry(idx, expireAt);
-            this._alphaDirty = true;
-          }
-        }
-      }
-    }
-
-    // throttle texture uploads
-    this._accumUploadMs += dtMs;
+  // If paused, just flush pending texture updates at cadence
+  if (!playing) {
+    this._accumUploadMs += (dtMs || 0);
     if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
-      this._alphaTex.needsUpdate = true;
+      this._maskTex.needsUpdate = true;
       this._alphaDirty = false;
       this._accumUploadMs = 0;
     }
+    return;
   }
+
+  // Advance using whole seconds
+  const targetSec = Math.floor(simTimeNow);
+  while (this._lastProcessedSec < targetSec) {
+    console.log(this._lastProcessedSec)
+    const nextT = this._lastProcessedSec + 1;
+
+    // Per-time mode: ensure nextT is loaded before applying it.
+    // If not loaded, fetch it (and optionally prefetch a couple ahead) and pause progression.
+    if (this._perTime) {
+      if (!this._eventsBySec.has(nextT)) {
+        await this._loadOneTime(nextT);
+        // Optional prefetch
+        const ahead = Math.max(0, this.data.prefetchAhead|0);
+        for (let k = 1; k <= ahead; k++) {
+          const tt = nextT + k;
+          if (!this._eventsBySec.has(tt) && !this._pendingLoads?.get(tt)) {
+            this._loadOneTime(tt); // don't await
+          }
+        }
+        // If still not present (e.g., file missing), skip applying this second.
+        if (!this._eventsBySec.has(nextT)) {
+        // Skip this second so we don’t get stuck at -1
+        this._lastProcessedSec = nextT;
+        continue;
+      }
+      }
+    }
+
+    const t = ++this._lastProcessedSec;
+
+    // 1) expire cells that reach t
+    const expiring = this._expiryBuckets.get(t);
+    if (expiring && expiring.length) {
+      for (let i = 0; i < expiring.length; i++) {
+        const idx = expiring[i];
+        if (this._expiresAt[idx] === t) {
+          const j = idx * 4;
+          this._maskBytes[j + 3] = 0;   // alpha -> 0 (RGB can remain)
+          this._expiresAt[idx] = 0;
+          this._alphaDirty = true;
+        }
+      }
+      this._expiryBuckets.delete(t);
+    }
+
+    // 2) apply hits at t (septuples: x,y,v,r,g,b,aMax)
+    const hits = this._eventsBySec.get(t);
+    if (hits && hits.length) {
+      const stride = this._eventStride || 7;
+      for (let i = 0; i < hits.length; i += stride) {
+        const x    = hits[i],     y    = hits[i + 1];
+        const v    = hits[i + 2];
+        const r    = hits[i + 3], g    = hits[i + 4], b = hits[i + 5];
+        const aCap = hits[i + 6] | 0;  // 0..255
+
+        if (x >= 0 && x < this._W && y >= 0 && y < this._H) {
+          const idx = y * this._W + x;
+          const j   = idx * 4;
+
+          // Existing pixel (old premultiplied terms)
+          const aOld  = this._maskBytes[j + 3] | 0;
+          const aOldN = aOld / 255;
+
+          // New contribution (respect per-source cap)
+          const aFromV = Number.isFinite(v) ? this._valueToAlpha(v) : 255;
+          const aNew   = Math.min(aFromV, aCap);
+          const aNewN  = aNew / 255;
+
+          // Order-independent alpha combine:
+          // a_out = 1 - (1 - a_old) * (1 - a_new)
+          const aOutN = 1 - (1 - aOldN) * (1 - aNewN);
+          const aOut  = Math.round(aOutN * 255);
+
+          // Premultiplied RGB accumulate:
+          // C_out_premul = C_old*a_old + C_new*a_new
+          const rOldP = (this._maskBytes[j    ] / 255) * aOldN;
+          const gOldP = (this._maskBytes[j + 1] / 255) * aOldN;
+          const bOldP = (this._maskBytes[j + 2] / 255) * aOldN;
+
+          const rNewP = (r / 255) * aNewN;
+          const gNewP = (g / 255) * aNewN;
+          const bNewP = (b / 255) * aNewN;
+
+          let rOut = 0, gOut = 0, bOut = 0;
+          if (aOutN > 1e-6) {
+            rOut = Math.round(255 * (rOldP + rNewP) / aOutN);
+            gOut = Math.round(255 * (gOldP + gNewP) / aOutN);
+            bOut = Math.round(255 * (bOldP + bNewP) / aOutN);
+          }
+
+          // Clamp & write back
+          rOut = rOut < 0 ? 0 : (rOut > 255 ? 255 : rOut);
+          gOut = gOut < 0 ? 0 : (gOut > 255 ? 255 : gOut);
+          bOut = bOut < 0 ? 0 : (bOut > 255 ? 255 : bOut);
+
+          this._maskBytes[j    ] = rOut;
+          this._maskBytes[j + 1] = gOut;
+          this._maskBytes[j + 2] = bOut;
+          this._maskBytes[j + 3] = aOut;
+
+          this._alphaDirty = true;
+
+          const expireAt = t + Math.max(1, this.data.holdSeconds | 0);
+          this._scheduleExpiry(idx, expireAt);
+        }
+      }
+    }
+  }
+
+  // Throttle texture uploads
+  this._accumUploadMs += (dtMs || 0);
+  if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
+    this._maskTex.needsUpdate = true;
+    this._alphaDirty = false;
+    this._accumUploadMs = 0;
+  }
+}
+
+
 });

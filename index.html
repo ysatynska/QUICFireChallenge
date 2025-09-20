@@ -217,8 +217,47 @@
       side: double
     ">
     </a-entity>
-    <!-- Plume stack manager: does NOT auto-start; waits until you click Start -->
-    <a-entity
+    <a-entity conformal-plane-stack="
+  attachTo:#segmented-plane;
+  sliceZ:0;
+  useClock:true;
+  perTimePattern:/data/logs_tiled/windu/z${z3}/t${t5}.txt;
+  zDigits:3; tDigits:5; prefetchAhead:2; perTimeFirstT:1;
+
+  vAutoScale:true; vGamma:1.0;
+  holdSeconds:180; updateIntervalMs:100;
+  checkerPreview:false; additive:false; wireframe:false
+"></a-entity>
+
+    <!-- <a-entity id="plumes"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+        zStart: 0; zCount: 1; zStep: 1; digits: 3;
+
+        logPatterns: /data/windu_logs/windu_z${z}.txt;
+        patternColors: #bbbbbb;
+        patternMaxOpacities:[0.99,0.99];
+        baseOffsetY: 1; spacing: 1.0;
+        opacity: 0.95; additive: false; wireframe: false;
+
+        holdSeconds: 180; updateIntervalMs: 100;
+
+        startWhenAllReady: true; autoStart: false; clockSpeed: 30
+      ">
+    </a-entity> -->
+    <!-- <a-entity conformal-plume-stack-manager="
+  attachTo:#segmented-plane;
+  zStart:0; zCount:10; zStep:1; digits:3;
+  logPatterns:/data/fire-reaction_rate_logs/fire_reaction_rate_z${z}.txt;
+  patternColors:#FF0000;
+  patternMaxOpacities:[0.85,0.35];
+  additive: false; wireframe: false;
+  baseOffsetY: 1; spacing: 1.0;
+  holdSeconds: 180; updateIntervalMs: 100;
+  startWhenAllReady:true; autoStart:true; clockSpeed:1
+"></a-entity> -->
+
+    <!-- <a-entity
       id="plumeManager"
       conformal-plume-stack-manager="
         attachTo: #segmented-plane;
@@ -227,13 +266,13 @@
         zCount: 24;
         zStep: 1;
         digits: 3;
-        logPattern: /data/plume/plume_z${z}.txt;
+        logPattern: fire_reaction_rate_z${z}.txt;
 
         baseOffsetY: 1.5;
         spacing: 1.0;
 
         opacity: 0.45;
-        color: #bbbbbb;
+        color: #ff0000;
         wireframe: false;
         additive: false;
         stride: 1;
@@ -247,7 +286,7 @@
         autoStart: false;
         clockSpeed: 30
       "
-    ></a-entity>
+    ></a-entity> -->
 
 
 <!-- <a-entity conformal-plane-stack="count: 1; color: #4A4238; opacity: 1; logSrc: data/plume/plume_z002.txt; gainPerHit: 0.35; maxOpacity: 0.9; checkerPreview: false; speed: 30; holdSeconds: 360"></a-entity> -->
