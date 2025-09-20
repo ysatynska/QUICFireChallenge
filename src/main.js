@@ -1,5 +1,8 @@
+import 'aframe'
+import 'aframe-extras'
 import './components/plane.js';
 import './components/trees.js';
 import './components/ui.js';
 import './components/fire.js';
 import './components/sky.js';
+import './components/vr.js';

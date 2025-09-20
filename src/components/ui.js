@@ -164,7 +164,7 @@ AFRAME.registerComponent('simulation-controls', {
     contentEl.classList.remove('hidden');
 
     /* ---------- unchanged UI handlers ---------- */
-    const initSpeed = fireLogs?.data.speed ?? 1;
+    const initSpeed = fireLogs?.data.speed ?? 30;
     simSpeedSlider.value = initSpeed;
     speedValueEl.textContent = `${initSpeed.toFixed(1)}×`;
     simSpeedSlider.addEventListener('input', e => {
@@ -668,6 +668,7 @@ AFRAME.registerComponent("minimap-overlay", {
   _bindRendererCanvasToHUD: function () {
     const THREE = window.THREE;
     const planeEl = document.querySelector('#minimap-plane');
+    this.minimap_plane = planeEl;
     if (!planeEl || !this.miniRenderer) return;
 
     const attach = () => {
@@ -882,11 +883,13 @@ AFRAME.registerComponent("minimap-overlay", {
   },
 
   setInvisible: function () {
+    if (this.minimap_plane) planeEl.setAttribute('visible', false);
     this._isHidden = true;
     this.miniRenderer.domElement.style.display = "none"
   },
 
   setVisible: function () {
+    if (this.minimap_plane) planeEl.setAttribute('visible', true);
     this._isHidden = false;
     this.miniRenderer.domElement.style.display = "block";
   },
@@ -912,279 +915,6 @@ AFRAME.registerComponent("minimap-overlay", {
     this._arrowEnt = null;
   }
 });
-
-// AFRAME.registerComponent("minimap-overlay", {
-//   schema: {
-//     pixelRatio:   { type: "number",  default: 0.5 },
-//     intervalMs:   { type: "number",  default: 250 },
-//     orthographic: { type: "boolean", default: false },
-//     attachTo:     { type: "string",  default: "body" },
-//     fov:          { type: "number",  default: 30 },
-//     near:         { type: "number",  default: 0.1 },
-//     far:          { type: "number",  default: 10000 },
-//     orthoHalf:    { type: "number",  default: 500 },
-//     viewFrac:     { type: "number",  default: 0.2 },
-//   },
-
-//   init: function () {
-//     this._firstRun = this._firstRun.bind(this);
-//     this._secondRun = this._secondRun.bind(this); 
-//     this._isHidden = false;
-//     const scene = this.el.sceneEl || this.el;
-//     const waitForSkybox = () => {
-//       if (scene._skyboxReadyFlag) {
-//         this._firstRun();
-//       } else {
-//         scene.addEventListener('skybox-loaded', this._firstRun, { once: true });
-//       }
-//     };
-
-//     if (scene.hasLoaded) {
-//       waitForSkybox();
-//     } else {
-//       scene.addEventListener('loaded', waitForSkybox, { once: true });
-//     }
-//   },
-
-//   _firstRun : function() {
-//     this._initializeMinimapOverlay();
-//     document.querySelector("#trees-entity").addEventListener("all-trees-loaded", 
-//       this._secondRun, {once: true});
-//   },
-
-//   _secondRun : function() {
-//     this.miniCam.layers.disable(7);
-//     this.miniCam.layers.enable(0);
-
-//     this._stillURL = this._captureStillURL();
-//         if (this._stillURL) {
-//       this._applyStillToHUD(this._stillURL);
-//     }
-//     // if (this._stillURL) {
-//     //   this.miniRenderer.domElement.style.backgroundImage = `url(${this._stillURL})`;
-//     // }
-
-//     // switch to overlay layer 7
-//     this.miniCam.layers.disable(0);
-//     this.miniCam.layers.enable(7);
-//   },
-
-//   // capture current scene (with transparent bg) and return data URL
-//   _captureStillURL: function () {
-//     if (!this.scene || !this.miniRenderer || !this.miniCam) return "";
-//     const originalBackground = this.scene.background;
-//     this.scene.background = null;
-//     this.miniRenderer.render(this.scene, this.miniCam);
-//     let url = "";
-//     try {
-//       url = this.miniRenderer.domElement.toDataURL("image/png");
-//     } catch (e) {
-//       url = "";
-//     }
-//     this.scene.background = originalBackground;
-//     return url;
-//   },
-
-//   _initializeMinimapOverlay: function () {
-//     const THREE = window.THREE;
-
-//     // renderer (transparent, low-power, capture enabled)
-//     this.miniRenderer = new THREE.WebGLRenderer({
-//       antialias: false,
-//       alpha: true,
-//       powerPreference: "low-power",
-//       stencil: false,
-//       depth: true,
-//       preserveDrawingBuffer: true
-//     });
-//     this.miniRenderer.shadowMap.enabled = false;
-//     this.miniRenderer.setClearAlpha(0);
-//     this.miniRenderer.setPixelRatio(this.data.pixelRatio);
-
-//     // canvas styling
-//     const dom = this.miniRenderer.domElement;
-//     dom.style.backgroundSize = "contain";
-//     dom.style.backgroundPosition = "center";
-//     dom.style.backgroundRepeat = "no-repeat";
-//     dom.style.position = "fixed";
-//     dom.style.left = "12px";
-//     dom.style.top  = "12px";
-//     dom.style.pointerEvents = "none";
-//     dom.style.zIndex = "999";
-//     dom.style.boxSizing = "border-box";
-//     dom.style.border = "1px solid rgba(255,255,255,0.9)";
-//     dom.style.borderRadius = "5px";
-//     dom.style.boxShadow = "0 6px 18px rgba(0,0,0,0.35)";
-
-//     const parent = (this.data.attachTo === "body") ? document.body : document.querySelector(this.data.attachTo);
-//     parent.appendChild(dom);
-
-//     // scene + camera
-//     this.scene = this.el.sceneEl.object3D;
-//     if (this.data.orthographic) {
-//       this.miniCam = new THREE.OrthographicCamera(-1, 1, 1, -1, this.data.near, this.data.far);
-//     } else {
-//       this.miniCam = new THREE.PerspectiveCamera(this.data.fov, 1, this.data.near, this.data.far);
-//     }
-
-//     // position camera like original
-//     this._computeAndApplyLocation();
-
-//     // start in layer 0 for snapshot
-//     this.miniCam.layers.enable(0);
-//     this.miniCam.layers.disable(7);
-
-//     // size + resize
-//     this._resize = () => {
-//       const h = Math.max(1, Math.floor(window.innerHeight * this.data.viewFrac));
-//       const w = h;
-//       this.miniRenderer.setSize(w, h, false);
-//       dom.style.width = w + "px";
-//       dom.style.height = h + "px";
-
-//       if (this.miniCam.isPerspectiveCamera) {
-//         this.miniCam.aspect = w / h;
-//         this.miniCam.updateProjectionMatrix();
-//       } else {
-//         const aspect = w / h;
-//         const halfW = this.data.orthoHalf;
-//         const halfH = halfW / aspect;
-//         this.miniCam.left = -halfW;
-//         this.miniCam.right =  halfW;
-//         this.miniCam.top =    halfH;
-//         this.miniCam.bottom = -halfH;
-//         this.miniCam.updateProjectionMatrix();
-//       }
-//     };
-//     this._resize();
-//     window.addEventListener("resize", this._resize);
-
-//     // take picture (layer 0) and save URL
-//     this._stillURL = this._captureStillURL();
-
-//     // apply still as canvas background
-//     if (this._stillURL) {
-//       this._applyStillToHUD(this._stillURL);
-//     }
-
-//     // switch to overlay layer 7
-//     this.miniCam.layers.disable(0);
-//     this.miniCam.layers.enable(7);
-
-//     // arrow overlay bound to main camera
-//     // this._arrowEnt = document.createElement("a-entity");
-//     // this._arrowEnt.setAttribute("minimap-arrow", { src: "assets/ui/minimap-arrow.png" });
-//     // const mainCamEl = document.querySelector("#camera");
-//     // if (mainCamEl) mainCamEl.appendChild(this._arrowEnt);
-
-//     // render throttle
-//     this._acc = this.data.intervalMs;
-//   },
-
-//   _computeAndApplyLocation: function () {
-//     const THREE = window.THREE;
-//     const planeEl = document.querySelector("#segmented-plane");
-//     if (!planeEl) return;
-
-//     const segLenW = parseFloat(planeEl.segLenW);
-//     const segLenH = parseFloat(planeEl.segLenH);
-//     const padding = 1.12;
-
-//     const centerX = segLenW / 2;
-//     const centerZ = segLenH / 2;
-
-//     const aspect = window.innerWidth / window.innerHeight;
-//     const vfovRad = (this.data.fov * Math.PI) / 180;
-//     const hfovRad = 2 * Math.atan(aspect * Math.tan(vfovRad / 2));
-
-//     const halfNeeded = Math.max(segLenW, segLenH) * 0.5 * padding;
-//     const halfAngleLim = Math.min(vfovRad / 2, hfovRad / 2);
-//     const requiredY = halfNeeded / Math.tan(halfAngleLim);
-
-//     const elevArr = Array.isArray(planeEl.remainingElevationData) ? planeEl.remainingElevationData : [];
-//     const finiteElev = elevArr.filter(Number.isFinite);
-//     const maxElevationInPlane = finiteElev.length ? Math.max(...finiteElev) : 0;
-
-//     const finalPos = new THREE.Vector3(centerX, requiredY + maxElevationInPlane, centerZ);
-//     this.miniCam.position.copy(finalPos);
-//     this.miniCam.lookAt(centerX, 0, centerZ);
-//   },
-//     // draw dataURL into HUD canvas and refresh the plane's texture
-//   _applyStillToHUD: function (dataURL) {
-//     if (!dataURL) return;
-//     const canvas = document.querySelector('#minimap-tex');
-//     if (!canvas) return;
-
-//     const ctx = canvas.getContext('2d');
-//     const img = new Image();
-//     img.onload = () => {
-//       const cw = canvas.width, ch = canvas.height;
-//       ctx.clearRect(0, 0, cw, ch);
-
-//       // cover-fit into square canvas
-//       const iw = img.width, ih = img.height;
-//       const scale = Math.max(cw / iw, ch / ih);
-//       const dw = iw * scale, dh = ih * scale;
-//       const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
-//       ctx.drawImage(img, dx, dy, dw, dh);
-
-//       // mark the texture dirty so Three updates it
-//       const planeEl = document.querySelector('#minimap-plane');
-//       if (planeEl) {
-//         const mesh = planeEl.getObject3D('mesh');
-//         if (mesh) {
-//           const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-//           if (mat && mat.map) mat.map.needsUpdate = true;
-//         }
-//       }
-//     };
-//     img.src = dataURL;
-//   },
-
-//   tick: function (t, dt) {
-//     if (!this.miniRenderer || !this.miniCam || !this.scene) return;
-//     if (this._isHidden) return;
-//     this._acc += dt;
-//     if (this._acc < this.data.intervalMs) return;
-//     this._acc = 0;
-
-//     const originalBackground = this.scene.background;
-//     this.scene.background = null;
-//     this.miniRenderer.render(this.scene, this.miniCam);
-//     this.scene.background = originalBackground;
-//   },
-
-//   setInvisible: function () {
-//     this._isHidden = true;
-//     this.miniRenderer.domElement.style.display = "none"
-//   },
-
-//   setVisible: function () {
-//     this._isHidden = false;
-//     this.miniRenderer.domElement.style.display = "block";
-//   },
-
-//   remove: function () {
-//     if (this._resize)
-//       window.removeEventListener("resize", this._resize);
-
-//     if (this.miniRenderer) {
-//       const el = this.miniRenderer.domElement;
-//       if (el && el.parentNode)
-//         el.parentNode.removeChild(el);
-
-//       this.miniRenderer.dispose();
-//       this.miniRenderer = null;
-//     }
-
-//     const camEl = document.querySelector("#camera");
-//     if (camEl && this._arrowEnt && this._arrowEnt.parentNode === camEl) {
-//       camEl.removeChild(this._arrowEnt);
-//     }
-
-//     this._arrowEnt = null;
-//   }
-// });
 
 
 AFRAME.registerComponent('initialize-arrow', {

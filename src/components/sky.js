@@ -1,4 +1,4 @@
-import { EXRLoader } from 'https://esm.sh/three/examples/jsm/loaders/EXRLoader.js';
+import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader.js";
 
 /**
  * Component: exr-environment-map
