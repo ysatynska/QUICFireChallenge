@@ -789,8 +789,7 @@ AFRAME.registerComponent("minimap-overlay", {
 
     // render throttle
     this._acc = this.data.intervalMs;
-    // document.querySelector('a-scene').addEventListener('enter-vr', () => {
-      console.log("VR MODE ENTERERD AA A");
+    document.querySelector('a-scene').addEventListener('enter-vr', () => {
       this.inVR = true; 
 
       dom.style.display = 'none';
@@ -804,7 +803,7 @@ AFRAME.registerComponent("minimap-overlay", {
       const borderThickness = 0.02;
 
       const borderPlane = document.createElement('a-plane');
-      borderPlane.setAttribute('position', '-1.1 0.4 -1.001'); 
+      borderPlane.setAttribute('position', '-1.3 0.6 -1.001'); 
       borderPlane.setAttribute('width', mapSize + borderThickness);
       borderPlane.setAttribute('height', mapSize + borderThickness);
       borderPlane.setAttribute('material', {
@@ -815,7 +814,7 @@ AFRAME.registerComponent("minimap-overlay", {
 
       const plane = document.createElement('a-plane');
       plane.setAttribute('id', 'minimap-plane');
-      plane.setAttribute('position', '-1.1 0.4 -1'); 
+      plane.setAttribute('position', '-1.3 0.6 -1'); 
       plane.setAttribute('width', mapSize);
       plane.setAttribute('height', mapSize);
       
@@ -831,7 +830,7 @@ AFRAME.registerComponent("minimap-overlay", {
 
 
 
-    // });
+    });
     
   },
 
