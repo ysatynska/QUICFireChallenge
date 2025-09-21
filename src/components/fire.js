@@ -1150,6 +1150,7 @@ setupReplay () {
         const dt = (currentTimestamp - this.lastTimestamp) / 1000;
         this.simulationTime += dt * this.data.speed;
         const timeToProcess = Math.floor(this.simulationTime);
+        if (this.plumeSys) this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
         if (timeToProcess > this.lastProcessedTime) {
           for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
             const coords = this.burnMap.get(t);
@@ -1210,6 +1211,7 @@ setupReplay () {
     this.isPlaying = !this.isPlaying;
     if (this.isPlaying) {
       this.lastTimestamp = 0; // Reset timestamp to prevent time jump on resume
+      this.plumeSys?.syncExternal(this.simulationTime, this.isPlaying);
       console.log('[fire-from-logs] Simulation Resumed.');
     } else {
       console.log('[fire-from-logs] Simulation Paused.');
