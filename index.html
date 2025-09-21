@@ -153,14 +153,14 @@
 <a-entity wind-arrows-stack-instanced="
   demSrc: /data/terrain/dem.csv;
   base: /data/wind_logs_tiled/arrows_qu;
-  zStart: 1; zEnd: 25; zDigits: 3; tDigits: 5;
+  zStart: 1; zEnd: 15; zDigits: 3; tDigits: 5;
 
   xyScale: 1;
   ghostPad: 0;
   sample: bilinear;
   lift: 0.02;
 
-  lengthScale: 1.0;
+  lengthScale: 3.0;
   color: #00008B;
   skip: 0;
   shaftRadius: 0.05;
@@ -169,6 +169,7 @@
   zStepMeters: 1.0;
 
   useClock: true;
+  timeoutSeconds: 30;
   startT: 0">
 </a-entity>
 

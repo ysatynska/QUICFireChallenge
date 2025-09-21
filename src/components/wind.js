@@ -3,15 +3,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 AFRAME.registerComponent('wind-arrows-stack-instanced', {
   schema: {
-    // Files (same as your single-layer component)
     demSrc:        { type: 'string',  default: '/data/terrain/dem.csv' },
     base:          { type: 'string',  default: '/data/wind_logs_tiled/arrows_qu' },
-    zStart:        { type: 'int',     default: 0 },   // inclusive
-    zEnd:          { type: 'int',     default: 25 },  // inclusive
+    zStart:        { type: 'int',     default: 0 },
+    zEnd:          { type: 'int',     default: 25 },
     zDigits:       { type: 'int',     default: 3 },
     tDigits:       { type: 'int',     default: 5 },
 
-    // Placement & look
     xyScale:       { type: 'number',  default: 1 },
     lift:          { type: 'number',  default: 0.02 },
     ghostPad:      { type: 'int',     default: 0 },
@@ -20,39 +18,52 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
     color:         { type: 'color',   default: '#1e90ff' },
     skip:          { type: 'int',     default: 100 },
 
-    // Z-slice height handling (same formula you liked)
     zBaseMeters:   { type: 'number',  default: 0 },
     zStepMeters:   { type: 'number',  default: 1.0 },
 
-    // DEM
     demSkipFirstRow:{ type:'boolean', default: true },
 
-    // Timing
     useClock:      { type: 'boolean', default: true },
     startT:        { type: 'int',     default: 0 },
 
-    // Arrow geo (instanced)
     shaftRadius:   { type: 'number',  default: 0.03 },
     headFrac:      { type: 'number',  default: 0.25 },
     headRadiusMul: { type: 'number',  default: 2.0 },
-    radialSegs:    { type: 'int',     default: 6 }
+    radialSegs:    { type: 'int',     default: 6 },
+
+    // filters / stability
+    minAbsW:       { type: 'number',  default: 1e-6 },
+    angleEpsDeg:   { type: 'number',  default: 10 },
+    stableSteps:   { type: 'number',  default: 10 }
   },
 
   async init () {
     this._root   = this.el.sceneEl.object3D;
-    this._lastT  = NaN;
-    this._clockSys = this.el.sceneEl.systems['conformal-plume'] || null;
 
-    // Shared base arrow geometry + material
+    // clock wiring
+    this._clockSys     = this.el.sceneEl.systems['conformal-plume'] || null;
+    this._prevPlaying  = this._clockSys ? !!this._clockSys.data.playing : false;
+
+    // request/cancellation + progression state
+    this._reqId        = 0;        // bump ONLY on pause/reset/rewind
+    this._inflight     = false;
+    this._pendingT     = null;     // latest desired t while a load is inflight
+    this._lastLoadedT  = -1;       // last timestep successfully applied
+
+    // base geometry/material
     this._baseGeo = this._makeArrowBaseGeometry(
       this.data.shaftRadius, this.data.headFrac, this.data.headRadiusMul, this.data.radialSegs
     );
     this._mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(this.data.color) });
 
-    // Per-layer state: z -> { im, alloc, cache(Map url->Float64Array) }
+    // per-layer record: z -> { im, alloc, cache(Map), track(Map) }
     this._layers = new Map();
 
-    // Load DEM once (same parsing you’re using)
+    // respond to plume resets (hard clear & cancel)
+    this._onPlumeReset = () => { this._hardReset(); this._reqId++; };
+    this.el.sceneEl.addEventListener('conformal-plume-reset', this._onPlumeReset);
+
+    // DEM once
     try {
       const demTxt = await fetch(this.data.demSrc).then(r => { if (!r.ok) throw new Error(`DEM HTTP ${r.status}`); return r.text(); });
       const { W, H, grid } = this._parseDEM(demTxt, this.data.demSkipFirstRow);
@@ -62,18 +73,45 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
       return;
     }
 
-    // Initial render
+    // kick first load (don’t cancel on the 1st second tick)
     const t0 = this.data.useClock ? Math.max(0, Math.floor((this._clockSys?.simTime) || 0)) : (this.data.startT|0);
-    this._loadAndRenderAll(t0);
+    this._pendingT = t0;
+    this._kickLoad();
   },
 
   tick () {
-    if (!this.data.useClock) return;
-    const t = Math.max(0, Math.floor((this._clockSys?.simTime) || 0));
-    if (t !== this._lastT) this._loadAndRenderAll(t);
+    const useClock = !!this.data.useClock;
+    if (useClock && !this._clockSys) return;
+
+    const playing = useClock ? !!this._clockSys.data.playing : true;
+
+    // If play/pause flipped → cancel late work immediately (keep visuals frozen)
+    if (playing !== this._prevPlaying) {
+      this._prevPlaying = playing;
+      this._reqId++;                 // invalidate in-flight completions
+      // don’t clear meshes — pause should freeze the current frame
+    }
+
+    if (useClock && !playing) return; // paused: do nothing
+
+    const targetT = useClock
+      ? Math.max(0, Math.floor((this._clockSys?.simTime) || 0))
+      : (this.data.startT|0);
+
+    // Rewind detection → hard reset & cancel stale work
+    if (this._lastLoadedT >= 0 && targetT < this._lastLoadedT) {
+      this._hardReset();
+      this._reqId++;
+    }
+
+    // Queue desired t and start loader if idle
+    if (this._pendingT == null || targetT !== this._pendingT) this._pendingT = targetT;
+    if (!this._inflight) this._kickLoad();
   },
 
   remove () {
+    this.el.sceneEl.removeEventListener('conformal-plume-reset', this._onPlumeReset);
+    this._reqId++; // invalidate
     for (const { im } of this._layers.values()) {
       if (im) {
         this._root.remove(im);
@@ -84,7 +122,48 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
     this._layers.clear();
   },
 
-  // ---------- DEM parse & sample (unchanged logic) ----------
+  // ---------------- lock-step loader ----------------
+  async _kickLoad () {
+    if (this._inflight || this._pendingT == null) return;
+    const reqId = this._reqId;
+    const t = this._pendingT;
+    this._inflight = true;
+
+    try {
+      await this._loadAndRenderAll(t, reqId);
+      // If request became stale mid-flight, don’t update state.
+      if (reqId !== this._reqId) return;
+
+      this._lastLoadedT = t;
+
+      // If a newer target is queued (clock advanced while we were loading), chase it.
+      if (this._pendingT != null && this._pendingT > t) {
+        this._inflight = false;
+        this._kickLoad();
+        return;
+      }
+    } finally {
+      // release inflight only if still current reqId
+      if (reqId === this._reqId) this._inflight = false;
+    }
+  },
+
+  // ---------- Hard reset ----------
+  _hardReset () {
+    for (const { im } of this._layers.values()) {
+      if (im) {
+        this._root.remove(im);
+        im.geometry?.dispose?.();
+        im.material?.dispose?.();
+      }
+    }
+    this._layers.clear();
+    this._inflight    = false;
+    this._pendingT    = null;
+    this._lastLoadedT = -1;
+  },
+
+  // ---------- DEM parse & sample ----------
   _parseDEM (txt, skipFirstRow) {
     const rows = txt.trim().split(/\r?\n/).filter(Boolean);
     const input = skipFirstRow ? rows.slice(1) : rows;
@@ -135,41 +214,41 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
     return R1 * (1 - dy) + R2 * dy;
   },
 
-  // ---------- Per-time load for ALL z layers ----------
-  async _loadAndRenderAll (tInt) {
-    this._lastT = tInt;
+  // ---------- versioned per-time load ----------
+  async _loadAndRenderAll (tInt, reqId) {
+    if (reqId !== this._reqId) return;
 
     const z0 = Math.min(this.data.zStart, this.data.zEnd);
     const z1 = Math.max(this.data.zStart, this.data.zEnd);
 
     for (let z = z0; z <= z1; z++) {
-      // Layer record
+      if (reqId !== this._reqId) return; // cancellation
+
       let rec = this._layers.get(z);
       if (!rec) {
-        rec = { im: null, alloc: 0, cache: new Map() };
+        rec = { im: null, alloc: 0, cache: new Map(), track: new Map() };
         this._layers.set(z, rec);
       }
 
-      // Fetch tokens (cached per-layer per-time)
       const url = this._pathFor(z, tInt);
       let toks = rec.cache.get(url);
       if (!toks) {
         try {
           const txt = await fetch(url).then(r => { if (!r.ok) throw new Error(`WIND HTTP ${r.status}`); return r.text(); });
+          if (reqId !== this._reqId) return; // late result
           const line  = (txt.trim().split(/\r?\n/).filter(Boolean).pop() || '');
           const parts = line.trim().split(/\s+/);
-          parts.shift(); // drop leading timestep
+          parts.shift(); // leading timestep
           toks = new Float64Array(parts.map(Number)); // x y u v w ...
           rec.cache.set(url, toks);
         } catch (e) {
-          // If we can't load this layer/time, clear its mesh to avoid stale data
           if (rec.im) rec.im.count = 0;
-          // continue to next layer
           continue;
         }
       }
 
-      this._renderLayer(rec, z, toks);
+      if (reqId !== this._reqId) return;
+      this._renderLayer(rec, z, toks, tInt);
     }
   },
 
@@ -180,40 +259,75 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
     return `${this.data.base.replace(/\/+$/,'')}/z${z}/t${t}.txt`;
   },
 
-  // ---------- Instanced draw for a single z layer ----------
-  _renderLayer (rec, z, a) {
+  // ---------- Instanced draw (same math you’re using) ----------
+  _renderLayer (rec, z, a, tInt) {
     if (!a?.length) { if (rec.im) rec.im.count = 0; return; }
 
-    const xyS    = this.data.xyScale;
-    const Ls     = this.data.lengthScale;
-    const pad    = (this.data.ghostPad|0);
-    const zLift  = this.data.zBaseMeters + z * this.data.zStepMeters; // ← your exact formula
-    const skipN  = Math.max(1, this.data.skip|0);
+    const xyS      = this.data.xyScale;
+    const pad      = (this.data.ghostPad|0);
+    const zLift    = this.data.zBaseMeters + z * this.data.zStepMeters;
+    const skipN    = Math.max(1, this.data.skip|0);
+    const minAbsW  = Math.abs(this.data.minAbsW || 0);
+    const cosThresh= Math.cos((this.data.angleEpsDeg||0) * Math.PI / 180);
+    const stableSec= Math.max(0, this.data.stableSteps||0);
 
-    // Count needed instances after skip/speed check
-    let needed = 0;
+    const track = rec.track;
+    const survivors = [];
+
     for (let i=0, n=0; i+4<a.length; i+=5, n++){
       if ((n % skipN)!==0) continue;
-      const u=a[i+2], v=a[i+3], w=a[i+4];
+
+      const u = a[i+2], v = a[i+3], w = a[i+4];
       const speed = Math.hypot(u,v,w);
-      if (Number.isFinite(speed) && speed >= 1e-6) needed++;
+      if (!Number.isFinite(speed) || speed < 1e-6) continue;
+      if (Math.abs(w) < minAbsW) continue;
+
+      const xIdx = a[i], yIdx = a[i+1];
+      const xi = (xIdx + pad);
+      const yi = 343 - (yIdx + pad);
+
+      // dir (+Y up): (u,w,-v)
+      let dx = u, dy = w, dz = -v;
+      const invLen = 1.0 / Math.max(1e-12, Math.hypot(dx,dy,dz));
+      dx *= invLen; dy *= invLen; dz *= invLen;
+
+      const key = xi + '|' + yi;
+      let prev = track.get(key);
+
+      let keep = true;
+      if (!prev) {
+        prev = { dirX: dx, dirY: dy, dirZ: dz, stableSim: 0, lastSeenT: tInt };
+        track.set(key, prev);
+      } else {
+        const dot = prev.dirX * dx + prev.dirY * dy + prev.dirZ * dz;
+        const dt  = Math.max(0, tInt - (prev.lastSeenT ?? tInt));
+        if (dot >= cosThresh) {
+          prev.stableSim += dt;
+        } else {
+          prev.stableSim = 0;
+          prev.dirX = dx; prev.dirY = dy; prev.dirZ = dz;
+        }
+        prev.lastSeenT = tInt;
+        keep = (prev.stableSim < stableSec);
+      }
+
+      if (keep) survivors.push(i);
     }
 
-    // (Re)allocate this layer's InstancedMesh if needed
+    const needed = survivors.length;
+
     if (!rec.im || needed > rec.alloc) {
       if (rec.im) {
         this._root.remove(rec.im);
         rec.im.geometry?.dispose?.();
         rec.im.material?.dispose?.();
       }
-      rec.im = new THREE.InstancedMesh(this._baseGeo, this._mat.clone(), needed);
+      rec.im = new THREE.InstancedMesh(this._baseGeo, this._mat.clone(), Math.max(needed, 1));
       rec.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       rec.im.count = 0;
-      // optional: tag/name helps debugging
       rec.im.name = `wind-im-z${String(z).padStart(this.data.zDigits,'0')}`;
       this._root.add(rec.im);
-      rec.alloc = needed;
-      // set layer color
+      rec.alloc = Math.max(needed, 1);
       rec.im.material.color.set(this.data.color);
     }
 
@@ -227,13 +341,11 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
 
     let out = 0;
 
-    for (let i=0, n=0; i+4<a.length; i+=5, n++){
-      if ((n % skipN)!==0) continue;
+    for (let s=0; s<survivors.length; s++){
+      const i = survivors[s];
 
       const xIdx = a[i],   yIdx = a[i+1];
       const u    = a[i+2], v   = a[i+3], w = a[i+4];
-      const speed = Math.hypot(u,v,w);
-      if (!Number.isFinite(speed) || speed < 1e-6) continue;
 
       const xi = (xIdx + pad);
       const yi = 343 - (yIdx + pad);
@@ -242,16 +354,14 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
         ? this._hBilinear(xi, yi)
         : this._hNearest(xi, yi);
 
-      // Position: DEM height + per-slice lift + small lift
       pos.set(xi*xyS, h + zLift + this.data.lift, yi*xyS);
-
-      // Orientation: +Y → (u,w,v)
       dir.set(u, w, -v).normalize();
       quat.setFromUnitVectors(up, dir);
 
-      // Scale Y by vector magnitude (base geo is unit length)
-      const len = Math.max(1e-3, speed) * Ls;
-      scl.set(1, len, 1);
+      // fixed arrow length (your latest)
+      // const len = Math.max(1e-3, Math.hypot(u,v,w)) * this.data.lengthScale;
+      // scl.set(1, len, 1);
+      scl.set(1, 3, 1);
 
       mat.compose(pos, quat, scl);
       im.setMatrixAt(out++, mat);
@@ -261,7 +371,6 @@ AFRAME.registerComponent('wind-arrows-stack-instanced', {
     im.instanceMatrix.needsUpdate = true;
   },
 
-  // --- base arrow geo (unit length along +Y) ---
   _makeArrowBaseGeometry(shaftR, headFrac, headMul, radialSegs){
     const shaftLen = Math.max(1e-3, 1 - headFrac);
     const headLen  = Math.max(1e-3, headFrac);
