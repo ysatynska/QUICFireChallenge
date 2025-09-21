@@ -74,6 +74,10 @@
             <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
             <span id="navmesh-mov-speed-value">1.0 m/s</span>
           </div> 
+          <div class="control-row">
+            <label for="wind-slider">Wind arrows: <span id="wind-value">100%</span></label>
+            <input id="wind-slider" type="range" min="0" max="100" step="1" value="100">
+          </div>
         <div class="control-row checkbox">
           <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
         </div>
@@ -89,8 +93,10 @@
         <div class="control-row checkbox">
          <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
         </div>
+        <div class="control-row checkbox">
+          <label><input id="toggle-wind" type="checkbox" checked> Show Wind</label>
+        </div>
       </div>
-
     </div>
   </div>
 
@@ -170,22 +176,22 @@
 
     <!-- Streamed wind -->
     <a-entity
-  wind-arrows-stack-stream="
-    indexUrl: /data/wind_stream/index.json;
-    demSrc: /data/terrain/dem.csv;
-    sample: bilinear;
-    xyScale: 1;
-    lift: 0.02;
-    lengthScale: 0.12;
-    color: #00008B;
-    skip: 0;
-    zBaseMeters: 0;
-    zStepMeters: 1.0;
-    prefetchNext: true;
-    zStart: 1;
-    zEnd: 15;
-  ">
-</a-entity>
+      wind-arrows-stack-stream="
+        indexUrl: /data/wind_stream/index.json;
+        demSrc: /data/terrain/dem.csv;
+        sample: bilinear;
+        xyScale: 1;
+        lift: 0.02;
+        lengthScale: 0.12;
+        color: #00008B;
+        skip: 0;
+        zBaseMeters: 0;
+        zStepMeters: 1.0;
+        prefetchNext: true;
+        zStart: 1;
+        zEnd: 15;
+      ">
+    </a-entity>
 
     <!-- Plume -->
     <!-- <a-entity id="plumes"
@@ -193,9 +199,9 @@
         attachTo: #segmented-plane;
         zStart: 0; zCount: 1; zStep: 1; digits: 3;
 
-        logPatterns: /data/windu_logs/windu_z${z}.txt;
-        patternColors: #bbbbbb;
-        patternMaxOpacities:[0.99,0.99];
+        logPatterns: /data/pm_emissions_logs/pm_emissions_z${z}.txt;
+        patternColors: #9C9387;
+        patternMaxOpacities:[0.99];
         baseOffsetY: 1; spacing: 1.0;
         opacity: 0.95; additive: false; wireframe: false;
 
@@ -207,9 +213,9 @@
     <!-- <a-entity conformal-plume-stack-manager="
   attachTo:#segmented-plane;
   zStart:0; zCount:10; zStep:1; digits:3;
-  logPatterns:/data/fire-reaction_rate_logs/fire_reaction_rate_z${z}.txt;
+  logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
   patternColors:#FF0000;
-  patternMaxOpacities:[0.85,0.35];
+  patternMaxOpacities:[0.99,0.35];
   additive: false; wireframe: false;
   baseOffsetY: 1; spacing: 1.0;
   holdSeconds: 180; updateIntervalMs: 100;
@@ -246,9 +252,6 @@
         clockSpeed: 30
       "
     ></a-entity> -->
-
-
-<!-- <a-entity conformal-plane-stack="count: 1; color: #4A4238; opacity: 1; logSrc: data/plume/plume_z002.txt; gainPerHit: 0.35; maxOpacity: 0.9; checkerPreview: false; speed: 30; holdSeconds: 360"></a-entity> -->
 
 <!-- <a-sphere position="5, 2232.701884765625, 317" radius="1" color="#39f"></a-sphere> -->
     <!-- Sheds -->
