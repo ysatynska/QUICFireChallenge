@@ -225,14 +225,9 @@ AFRAME.registerComponent("add-elevation", {
         z: worldCorner.z
       });
     }
-      
-    const cam = document.querySelector('a-scene').camera;
-    if (cam) cam.layers.enable(2);
-
-    const applyLayers = () => this.el.object3D.traverse(o => o.layers.set(2));
-    applyLayers();
     this.el.emit('plane-completed');
     this.hasFinished = true;
+    this.el.hasFinished = true;
 
   },
 });
@@ -402,7 +397,6 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
     ];
     const down = new THREE.Vector3(0,-1,0);
     const raycaster = new THREE.Raycaster();
-    raycaster.layers.enable(2);
     raycaster.firstHitOnly = true; // <-- BVH fast-path (returns earliest hit)
     const gravity = -1;
     const maxYVelocity = 0.5;

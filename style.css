@@ -10,6 +10,12 @@
     font-family: monospace;
     font-size: 14px;
     width: 25%;
+    max-width: 420px; 
+    max-height: 80vh; overflow: auto;
+}
+
+#controls-container:focus-within { 
+  outline: 2px solid #666; outline-offset: 2px; 
 }
 
 .controls-header {
@@ -72,6 +78,7 @@
   padding: 10px 5px;
   text-align: center;
   color: #aaa;
+  font-size: 13px;
 }
 
 .control-group {
@@ -96,6 +103,7 @@
 
 .control-row.checkbox input {
   margin-right: 8px;
+  width: 22px; height: 22px;
 }
 
 #mov-speed-value,
@@ -163,4 +171,75 @@
 #tree-filter label:has(input:disabled) {
   opacity: 0.5;
   cursor: not-allowed !important;
+}
+
+/* Mobile-first ergonomics */
+@media (max-width: 600px) {
+  /* Controls: make it a bottom sheet-style panel */
+  #controls-container {
+    position: fixed;
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    transform: translateX(-50%);
+    width: min(92vw, 420px);
+    max-height: 70vh;
+    overflow: auto;
+    font-size: 16px;         /* bigger, readable */
+    padding: 12px;
+    border-radius: 10px;
+    z-index: 10000;
+  }
+
+  .controls-header {
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  .control-row {
+    gap: 0.75rem;
+  }
+
+  .control-row button {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+
+  .control-row input[type="range"] {
+    height: 36px;            /* taller touch area */
+  }
+
+  /* Give long panels a scroll */
+  .control-group {
+    margin-bottom: 12px;
+  }
+
+  /* Minimap: bigger and away from the notch */
+  #minimap {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: 8px;
+    width: clamp(160px, 45vw, 280px);
+    height: 24vh;
+    z-index: 9999;
+  }
+
+  #minimap-minimize-btn {
+    width: 36px;
+    height: 36px;
+    line-height: 34px;
+    font-size: 18px;
+  }
+
+  /* Numbers beside sliders need more room on narrow widths */
+  #mov-speed-value, #speed-value {
+    flex: 0 0 7ch;
+  }
+}
+
+/* Fallback */
+@supports not (selector(:has(*))) {
+  #tree-filter label { opacity: 1; cursor: default; }
 }

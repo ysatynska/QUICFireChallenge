@@ -461,112 +461,6 @@ AFRAME.registerComponent('simulation-controls', {
   }
 });
 
-
-
-/**
- * Component: minimap-arrow (DEPRECATED)
- *
- * Purpose:
- *   Follows the parent entity (e.g., the active camera) with a textured, top-down arrow
- *   placed on a specified Three.js layer for rendering in a minimap.
- *
- * Schema:
- *   - src {string}           Image URL/path for the arrow texture (expects transparency).
- *   - heightOffset {number}  World-space vertical offset above the tracked entity, in units. Default: 50.
- *   - layer {number}         Three.js render layer for the arrow (must match the minimap camera’s enabled layer). Default: 7.
- *
- * Preconditions:
- *   - window.THREE is available and the A-Frame scene is running.
- *   - An element with id "#segmented-plane" exists and exposes a numeric segLenH used to size the arrow.
- *   - This component is attached to the entity you want the arrow to follow (commonly the active camera entity).
- *   - The texture provided via `src` is reachable and has transparency for proper compositing.
- *   - The minimap camera is configured to render the same `layer` value; other layers may be disabled.
- */
-AFRAME.registerComponent("minimap-arrow", {
-  schema: {
-    src:          { type: "string" },
-    heightOffset: { type: "number", default: 50 },
-    layer:        { type: "number", default: 7 }
-  },
-
-  init: function () {
-    const THREE = window.THREE;
-
-    this._setLayerDeep = (obj, layer) => {
-      if (!obj) return;
-      obj.layers.set(layer);
-      obj.traverse(child => child.layers.set(layer));
-    };
-
-    this.arrowEl = document.createElement("a-entity");
-    const plane = document.querySelector("#segmented-plane");
-    this.data.size = Math.floor(plane.segLenH / 10);
-
-    this.arrowEl.setAttribute("geometry", {
-      primitive: "plane",
-      width: this.data.size,
-      height: this.data.size
-    });
-    this.arrowEl.setAttribute("material", {
-      src: this.data.src,
-      transparent: true,
-      shader: "flat",
-      side: "double",
-      alphaTest: 0.01
-    });
-
-    // front face points downward toward a top-down camera
-    this.arrowEl.setAttribute("rotation", "-90 0 0");
-
-    // put the wrapper object on the target layer + its children
-    this.arrowEl.object3D.layers.set(this.data.layer);
-    this._onMeshReady = (e) => {
-      if (e.detail?.type !== "mesh") return;
-      const mesh = this.arrowEl.getObject3D("mesh");
-      if (mesh) {
-        this._setLayerDeep(mesh, this.data.layer);
-        mesh.renderOrder = 999;
-      }
-    };
-    this.arrowEl.addEventListener("object3dset", this._onMeshReady);
-
-    // add to scene
-    this.el.sceneEl.appendChild(this.arrowEl);
-
-    // cache vectors for tick()
-    this.worldPos = new THREE.Vector3();
-    this.worldDir = new THREE.Vector3();
-
-    // also try immediately in case mesh already exists
-    const existing = this.arrowEl.getObject3D("mesh");
-    if (existing) this._setLayerDeep(existing, this.data.layer);
-  },
-
-  tick: function () {
-    // follow the parent (camera)
-    this.el.object3D.getWorldPosition(this.worldPos);
-    this.arrowEl.object3D.position.set(
-      this.worldPos.x + this.data.size / 2 + 3,
-      this.worldPos.y + this.data.heightOffset,
-      this.worldPos.z - this.data.size / 2 - 5
-    );
-
-    // face camera yaw
-    this.el.object3D.getWorldDirection(this.worldDir);
-    const yaw = Math.atan2(this.worldDir.x, this.worldDir.z);
-    this.arrowEl.object3D.rotation.y = yaw;
-  },
-
-  remove: function () {
-    if (this._onMeshReady) {
-      this.arrowEl.removeEventListener("object3dset", this._onMeshReady);
-    }
-    if (this.arrowEl && this.arrowEl.parentNode) {
-      this.el.sceneEl.removeChild(this.arrowEl);
-    }
-  }
-});
-
 /**
  * Component: minimap-overlay
  *
@@ -613,19 +507,20 @@ AFRAME.registerComponent("minimap-overlay", {
     this._firstRun = this._firstRun.bind(this);
     this._secondRun = this._secondRun.bind(this); 
     this._isHidden = false;
+    const planeEl = document.querySelector("#segmented-plane");
     const scene = this.el.sceneEl || this.el;
-    const waitForSkybox = () => {
-      if (scene._skyboxReadyFlag) {
+    const waitForPlane = () => {
+      if (planeEl.hasFinished) {
         this._firstRun();
       } else {
-        scene.addEventListener('skybox-loaded', this._firstRun, { once: true });
+        scene.addEventListener('plane-completed', this._firstRun, { once: true });
       }
     };
 
     if (scene.hasLoaded) {
-      waitForSkybox();
+      waitForPlane();
     } else {
-      scene.addEventListener('loaded', waitForSkybox, { once: true });
+      scene.addEventListener('loaded', waitForPlane, { once: true });
     }
   },
 
@@ -664,35 +559,7 @@ AFRAME.registerComponent("minimap-overlay", {
     this.scene.background = originalBackground;
     return url;
   },
-  // Bind the minimap WebGL canvas as the HUD plane's texture
-  _bindRendererCanvasToHUD: function () {
-    const THREE = window.THREE;
-    const planeEl = document.querySelector('#minimap-plane');
-    this.minimap_plane = planeEl;
-    if (!planeEl || !this.miniRenderer) return;
 
-    const attach = () => {
-      const mesh = planeEl.getObject3D('mesh');
-      if (!mesh) return;
-
-      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-      if (!mat) return;
-
-      // Use the minimap renderer's canvas as the texture
-      const tex = new THREE.CanvasTexture(this.miniRenderer.domElement);
-      tex.flipY = true;
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-
-      mat.map = tex;
-      mat.needsUpdate = true;
-      this._mmTexture = tex;
-    };
-
-    if (planeEl.hasLoaded) attach();
-    else planeEl.addEventListener('loaded', attach, { once: true });
-  },
   _initializeMinimapOverlay: function () {
     const THREE = window.THREE;
 
@@ -723,7 +590,6 @@ AFRAME.registerComponent("minimap-overlay", {
     dom.style.border = "1px solid rgba(255,255,255,0.9)";
     dom.style.borderRadius = "5px";
     dom.style.boxShadow = "0 6px 18px rgba(0,0,0,0.35)";
-    
 
     const parent = (this.data.attachTo === "body") ? document.body : document.querySelector(this.data.attachTo);
     parent.appendChild(dom);
@@ -742,7 +608,6 @@ AFRAME.registerComponent("minimap-overlay", {
     // start in layer 0 for snapshot
     this.miniCam.layers.enable(0);
     this.miniCam.layers.disable(7);
-    this.miniCam.layers.enable(2);
 
     // size + resize
     this._resize = () => {
@@ -780,59 +645,9 @@ AFRAME.registerComponent("minimap-overlay", {
     // switch to overlay layer 7
     this.miniCam.layers.disable(0);
     this.miniCam.layers.enable(7);
-    this.miniCam.layers.enable(2);
-
-    // arrow overlay bound to main camera
-    // this._arrowEnt = document.createElement("a-entity");
-    // this._arrowEnt.setAttribute("minimap-arrow", { src: "assets/ui/minimap-arrow.png" });
-    // const mainCamEl = document.querySelector("#camera");
-    // if (mainCamEl) mainCamEl.appendChild(this._arrowEnt);
 
     // render throttle
     this._acc = this.data.intervalMs;
-    document.querySelector('a-scene').addEventListener('enter-vr', () => {
-      this.inVR = true; 
-
-      dom.style.display = 'none';
-
-      const hud = document.querySelector('#hud-group');
-      if (!hud) return; 
-
-      if (document.querySelector('#minimap-plane')) return;
-
-      const mapSize = 0.7;
-      const borderThickness = 0.02;
-
-      const borderPlane = document.createElement('a-plane');
-      borderPlane.setAttribute('position', '-1.3 0.6 -1.001'); 
-      borderPlane.setAttribute('width', mapSize + borderThickness);
-      borderPlane.setAttribute('height', mapSize + borderThickness);
-      borderPlane.setAttribute('material', {
-        shader: 'flat',
-        color: 'rgba(117, 108, 108, 0.9)'
-      });
-      hud.appendChild(borderPlane);
-
-      const plane = document.createElement('a-plane');
-      plane.setAttribute('id', 'minimap-plane');
-      plane.setAttribute('position', '-1.3 0.6 -1'); 
-      plane.setAttribute('width', mapSize);
-      plane.setAttribute('height', mapSize);
-      
-      plane.setAttribute('material', {
-        shader: 'flat',
-        transparent: true,
-        depthTest: false
-      });
-
-      hud.appendChild(plane);
-
-      this._bindRendererCanvasToHUD();
-
-
-
-    });
-    
   },
 
   _computeAndApplyLocation: function () {
@@ -875,21 +690,14 @@ AFRAME.registerComponent("minimap-overlay", {
     this.scene.background = null;
     this.miniRenderer.render(this.scene, this.miniCam);
     this.scene.background = originalBackground;
-    this.miniRenderer.render(this.scene, this.miniCam);
-    if (this.inVR) {
-      if (this._mmTexture) this._mmTexture.needsUpdate = true;
-    }
-
   },
 
   setInvisible: function () {
-    if (this.minimap_plane) planeEl.setAttribute('visible', false);
     this._isHidden = true;
     this.miniRenderer.domElement.style.display = "none"
   },
 
   setVisible: function () {
-    if (this.minimap_plane) planeEl.setAttribute('visible', true);
     this._isHidden = false;
     this.miniRenderer.domElement.style.display = "block";
   },
@@ -915,7 +723,6 @@ AFRAME.registerComponent("minimap-overlay", {
     this._arrowEnt = null;
   }
 });
-
 
 AFRAME.registerComponent('initialize-arrow', {
   init() {
