@@ -114,6 +114,8 @@
       <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
     </a-assets>
 
+    <div id="walk-pad" aria-label="Walk forward"></div>
+
     <a-entity input-data-from-file="filename:dem.csv" add-elevation id="segmented-plane"
       geometry="primitive: plane; width: 5; height: 5" position="0 0 0" rotation="90 0 0" material="
             shader: standard;          
@@ -124,7 +126,7 @@
             side: double
           "> </a-entity>
 
-    <a-entity id="player-rig" position="0 0 0" movement-controls
+    <a-entity id="player-rig" position="0 0 0" wasd-controls gamepad-controls walk-pad
       simple-navmesh-constraint="xzOrigin: #camera; height: 0.8">
       <a-entity id="hud-group" position="0 0.8 0">
 
@@ -211,7 +213,7 @@
             material="shader: flat; transparent: true; depthTest: false;"></a-circle>
         </a-entity>
       </a-entity>
-      <a-camera id="camera" look-controls wasd-controls="acceleration: 20">
+      <a-camera id="camera" mobile-setup look-controls="magicWindowTrackingEnabled: false">
 
 
       </a-camera>

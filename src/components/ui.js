@@ -578,6 +578,7 @@ AFRAME.registerComponent("minimap-overlay", {
 
     // canvas styling
     const dom = this.miniRenderer.domElement;
+    this.el.minimapDOM = dom;
     dom.style.backgroundSize = "contain";
     dom.style.backgroundPosition = "center";
     dom.style.backgroundRepeat = "no-repeat";

@@ -6,3 +6,4 @@ import './components/ui.js';
 import './components/fire.js';
 import './components/sky.js';
 import './components/vr.js';
+import './components/mobile.js';
