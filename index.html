@@ -150,12 +150,7 @@
     "></a-entity> -->
 
     <!-- Simple Wind -->
- <!-- Static arrows from /data/wind_logs_tiled/arrows_qu/z002/t00004.txt
-     positioned by the DEM already loaded into #segmented-plane -->
-<!-- Manual: reads dem.csv + the wind file; no plane transforms involved -->
-<!-- Clock-driven arrows for z=2 (folder z002), one file per timestep -->
-<!-- Renders z = 0..25 at correct heights, all clock-synced -->
-<a-entity wind-arrows-stack-instanced="
+    <!-- <a-entity wind-arrows-stack-instanced="
   demSrc: /data/terrain/dem.csv;
   base: /data/wind_logs_tiled/arrows_qu;
   zStart: 1; zEnd: 15; zDigits: 3; tDigits: 5;
@@ -176,12 +171,26 @@
   useClock: true;
   timeoutSeconds: 30;
   startT: 0">
+</a-entity> -->
+
+    <!-- Streamed wind -->
+    <a-entity
+  wind-arrows-stack-stream="
+    indexUrl: /data/wind_stream/index.json;
+    demSrc: /data/terrain/dem.csv;
+    sample: bilinear;
+    xyScale: 1;
+    lift: 0.02;
+    lengthScale: 0.12;
+    color: #00008B;
+    skip: 0;
+    zBaseMeters: 0;
+    zStepMeters: 1.0;
+    prefetchNext: true;
+    zStart: 1;
+    zEnd: 15;
+  ">
 </a-entity>
-
-
-
-
-
 
     <!-- Plume -->
     <!-- <a-entity id="plumes"
