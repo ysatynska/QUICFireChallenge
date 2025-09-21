@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+
 <head>
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta http-equiv="content-type" content="text/html; charset=utf-8">
@@ -98,10 +99,7 @@
   </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls
-    exr-environment-map="src: /assets/atlases/mountains.exr;" webxr="requiredFeatures: hit-test,local-floor;
-                optionalFeatures: dom-overlay;
-                overlayElement: #overlay;">
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls webxr>
 
     <a-assets>
       <!-- UI -->
@@ -116,43 +114,29 @@
       <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
     </a-assets>
 
-<a-entity input-data-from-file="filename:dem.csv" 
-          add-elevation 
-          id="segmented-plane"
-          geometry="primitive: plane; width: 5; height: 5" 
-          position="0 0 0" 
-          rotation="90 0 0" 
-          material="
+    <a-entity input-data-from-file="filename:dem.csv" add-elevation id="segmented-plane"
+      geometry="primitive: plane; width: 5; height: 5" position="0 0 0" rotation="90 0 0" material="
             shader: standard;          
             src: #diff;             
             roughness: 1;
             metalness: 0;
             repeat: 10 10;        
             side: double
-          ">  </a-entity>
+          "> </a-entity>
 
-    <!-- Sheds -->
-    <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
-    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
-    
-<a-entity cursor="rayOrigin: mouse"
-          raycaster="objects: .clickable"></a-entity>
+    <a-entity id="player-rig" position="0 0 0" movement-controls
+      simple-navmesh-constraint="xzOrigin: #camera; height: 0.8">
+      <a-entity id="hud-group" position="0 0.8 0">
 
-  <a-entity id="player-rig" position="0 0 0" movement-controls simple-navmesh-constraint="xzOrigin: #camera; height: 0.8">
-  
-    <a-camera id="camera" look-controls wasd-controls="acceleration: 20">
-  
-      <a-entity id="hud-group">
-  
         <!-- vr control panel parent -->
         <a-plane id="vr-controls-bg" vr-only position="0.9 0.4 -1.001" width="1" height="0.85"
           material="shader: flat; color: #000000; opacity: 0.7">
-  
+
           <!-- header-->
           <a-entity id="vr-controls-title" position="0.12 0.365 0.001"
             text="value: Control Panel; align: left; width: 1.2; color: #fff">
           </a-entity>
-  
+
           <!-- collapse button -->
           <a-entity id="vr-collapse-btn" position="0.421 0.365 0.001"
             vr-only-button="label: -; width: 0.06; height: 0.06; radius: 0.02; color: #444; outlineColor: #fff; outlineWidth: 0.004; clickable: true"
@@ -165,24 +149,25 @@
               text="value: Playback Speed; align: left; width: 1; color: #fff">
             </a-entity>
           </a-entity>
-  
+
           <!-- tree slider-->
           <a-entity position="0.025 0.11 0.001"
             vr-slider="target: #tree-slider; valueLabelPadding:0.025; width:0.65; knobWidth: 0.04; knobHeight: 0.04; knobRadius: 0.01; valueSuffix: %; valueDecimals: 0">
-            <a-entity id="sim-speed-title" position="0.001 0 0" text="value: Tree %; align: left; width: 1; color: #fff">
+            <a-entity id="sim-speed-title" position="0.001 0 0"
+              text="value: Tree %; align: left; width: 1; color: #fff">
             </a-entity>
           </a-entity>
-  
+
           <!-- fire playback buttons-->
           <a-entity id="fire-buttons-vr" fire-buttons-logic position="0 0.18 0.001">
             <a-entity position="0 0 0" id="initial-start-button-vr"
               vr-only-button="label: Start Fire; width: 0.2; height: 0.06; textWidth: 1; color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #initial-start-button">
             </a-entity>
-  
+
             <a-entity position="-0.25 0 0" id="pause-resume-button-vr"
               vr-only-button="label: Pause; width: 0.2; height: 0.06; textWidth: 1;  color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #pause-resume-button">
             </a-entity>
-  
+
             <a-entity position="0.25 0 0" id="reset-button-vr"
               vr-only-button="label: Reset; width: 0.2; height: 0.06; textWidth: 1;  color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #reset-button">
             </a-entity>
@@ -197,48 +182,49 @@
               <a-entity position="0  -0.1 0" vr-checkbox-left="target: #sp-oak; label: Oak"></a-entity>
               <a-entity position="0.3  -0.1 0" vr-checkbox-left="target: #sp-ash; label: Ash"></a-entity>
             </a-entity>
-            
+
             <!-- fire toggles-->
             <a-entity position="-0.43 -0.35 0"
               vr-checkbox-right="target: #toggle-treefires; label: Show Tree Fires"></a-entity>
             <a-entity position="-0.43 -0.45 0"
               vr-checkbox-right="target: #toggle-ground; label: Show Ground Fires"></a-entity>
             <!-- ghost mode-->
-            <a-entity position="0.13 -0.35 0" 
-              vr-checkbox-right="target: #toggle-navmesh; label: Ghost Mode"></a-entity>
+            <a-entity position="0.13 -0.35 0" vr-checkbox-right="target: #toggle-navmesh; label: Ghost Mode"></a-entity>
             <!-- stats-->
-            <a-entity position="0.13 -0.45 0" 
-              vr-checkbox-right="target: #toggle-stats; label: Enable Stats"></a-entity>
+            <a-entity position="0.13 -0.45 0" vr-checkbox-right="target: #toggle-stats; label: Enable Stats"></a-entity>
             <!-- minimap-->
             <a-entity position="-0.43 -0.55 0"
               vr-checkbox-right="target: #toggle-minimap; label: Enable Minimap"></a-entity>
 
           </a-entity>
-  
+
         </a-plane>
-  
+
         <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
           <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
             material="shader: flat; transparent: true; depthTest: false;">
           </a-circle>
         </a-entity>
-  
+
         <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
           <a-circle src="#compass" radius="0.12" rotation="0 0 0"
             material="shader: flat; transparent: true; depthTest: false;"></a-circle>
         </a-entity>
       </a-entity>
-    </a-camera>
-  
-    <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
-    <a-entity id="right-hand" oculus-touch-controls="hand: right" laser-controls="hand: right"
-      raycaster="objects: .clickable; far: 5;">
-    </a-entity>
+      <a-camera id="camera" look-controls wasd-controls="acceleration: 20">
 
-  </a-entity>
+
+      </a-camera>
+
+      <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
+      <a-entity id="right-hand" oculus-touch-controls="hand: right" laser-controls="hand: right"
+        raycaster="objects: .clickable; far: 5;">
+      </a-entity>
+
+    </a-entity>
     <a-entity id="trees-entity"
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200;" fire-manager
-      fire-from-logs="speed: 30">
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200;"
+      fire-manager fire-from-logs="speed: 30">
     </a-entity>
 
   </a-scene>
