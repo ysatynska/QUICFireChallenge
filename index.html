@@ -74,6 +74,10 @@
             <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
             <span id="navmesh-mov-speed-value">1.0 m/s</span>
           </div> 
+          <div class="control-row">
+            <label for="wind-slider">Wind arrows: <span id="wind-value">100%</span></label>
+            <input id="wind-slider" type="range" min="0" max="100" step="1" value="100">
+          </div>
         <div class="control-row checkbox">
           <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
         </div>
@@ -89,13 +93,17 @@
         <div class="control-row checkbox">
          <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
         </div>
+        <div class="control-row checkbox">
+          <label><input id="toggle-wind" type="checkbox" checked> Show Wind</label>
+        </div>
       </div>
-
     </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;" simulation-controls 
-           exr-environment-map="src: /assets/atlases/mountains.exr;">
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
+           simulation-controls 
+           exr-environment-map="src: /assets/atlases/mountains.exr;"
+           conformal-plume="speed: 30; playing: false">
     <a-assets>
       <!-- UI -->
       <img id="compass"     src="/assets/ui/compass_new.png">
@@ -108,7 +116,7 @@
       <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
       <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
     </a-assets>
-
+    <!-- Plane -->
     <a-entity
       input-data-from-file="filename:dem.csv"
       add-elevation
@@ -126,9 +134,89 @@
     ">
     </a-entity>
 
+    <!-- Streamed wind -->
+    <a-entity
+      wind-arrows-stack-stream="
+        indexUrl: /data/wind_stream/index.json;
+        demSrc: /data/terrain/dem.csv;
+        sample: bilinear;
+        xyScale: 1;
+        lift: 0.02;
+        lengthScale: 0.12;
+        color: #90D5FF;
+        skip: 0;
+        zBaseMeters: 0;
+        zStepMeters: 1.0;
+        prefetchNext: true;
+        zStart: 1;
+        zEnd: 15;
+      ">
+    </a-entity>
+
+    <!-- Plume -->
+    <!-- <a-entity id="plumes"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+        zStart: 0; zCount: 1; zStep: 1; digits: 3;
+
+        logPatterns: /data/pm_emissions_logs/pm_emissions_z${z}.txt;
+        patternColors: #9C9387;
+        patternMaxOpacities:[0.99];
+        baseOffsetY: 1; spacing: 1.0;
+        opacity: 0.95; additive: false; wireframe: false;
+
+        holdSeconds: 180; updateIntervalMs: 100;
+
+        startWhenAllReady: true; autoStart: false; clockSpeed: 30
+      ">
+    </a-entity> -->
+    <!-- <a-entity conformal-plume-stack-manager="
+  attachTo:#segmented-plane;
+  zStart:0; zCount:10; zStep:1; digits:3;
+  logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
+  patternColors:#FF0000;
+  patternMaxOpacities:[0.99,0.35];
+  additive: false; wireframe: false;
+  baseOffsetY: 1; spacing: 1.0;
+  holdSeconds: 180; updateIntervalMs: 100;
+  startWhenAllReady:true; autoStart:true; clockSpeed:1
+"></a-entity> -->
+
+    <!-- <a-entity
+      id="plumeManager"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+
+        zStart: 0;
+        zCount: 24;
+        zStep: 1;
+        digits: 3;
+        logPattern: fire_reaction_rate_z${z}.txt;
+
+        baseOffsetY: 1.5;
+        spacing: 1.0;
+
+        opacity: 0.45;
+        color: #ff0000;
+        wireframe: false;
+        additive: false;
+        stride: 1;
+        checkerPreview: false;
+        polygonEps: 2;
+
+        holdSeconds: 360;
+        updateIntervalMs: 100;
+
+        startWhenAllReady: true;
+        autoStart: false;
+        clockSpeed: 30
+      "
+    ></a-entity> -->
+
+<!-- <a-sphere position="5, 2232.701884765625, 317" radius="1" color="#39f"></a-sphere> -->
     <!-- Sheds -->
-    <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
-    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box>
+    <!-- <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
+    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box> -->
     
     <a-camera 
       id="camera"
@@ -148,9 +236,10 @@
       </a-entity>
     </a-camera>
     
+    <!-- Trees -->
     <a-entity 
       id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1;"
       fire-manager
       fire-from-logs = "speed: 30"
     >

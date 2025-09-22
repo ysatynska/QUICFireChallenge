@@ -373,8 +373,6 @@ AFRAME.registerComponent("tree-terrain", {
       i + 1 >= elevationMatrix.length ||
       j + 1 >= elevationMatrix[0].length
     ) {
-      console.log(x, y);
-      console.log("tree out of bound");
       return null;
     }
 

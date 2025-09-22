@@ -265,17 +265,17 @@
     },
     "outputs": {
       "public/data/fire/fire_logs": {
-        "mtimeMs": 1757258698783,
+        "mtimeMs": 1758416829177,
         "path": "public/data/fire/fire_logs",
-        "size": 422943
+        "size": 357976
       },
       "public/data/terrain/dem.csv": {
-        "mtimeMs": 1757258698806,
+        "mtimeMs": 1758416829203,
         "path": "public/data/terrain/dem.csv",
         "size": 1006028
       },
       "public/data/trees/treelist.csv": {
-        "mtimeMs": 1757258698916,
+        "mtimeMs": 1758416829318,
         "path": "public/data/trees/treelist.csv",
         "size": 2137860
       }

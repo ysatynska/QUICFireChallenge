@@ -879,6 +879,13 @@ setupReplay () {
       console.error('[fire-from-logs] Prerequisites for replay are missing.'); 
       return;
     }
+    this.plumeSys = this.el.sceneEl.systems['conformal-plume'];
+    if (this.plumeSys) {
+      this.plumeSys.useExternalClock(true);
+      this.plumeSys.syncExternal(0, false); // paused at t=0
+      this.plumeSys.resetClock(0);          // clear all plume slices
+    }
+
     
     this.simulationTime = 0;
     this.lastProcessedTime = -1;
@@ -894,6 +901,7 @@ setupReplay () {
         const dt = (currentTimestamp - this.lastTimestamp) / 1000;
         this.simulationTime += dt * this.data.speed;
         const timeToProcess = Math.floor(this.simulationTime);
+        if (this.plumeSys) this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
         if (timeToProcess > this.lastProcessedTime) {
           for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
             const coords = this.burnMap.get(t);
@@ -922,6 +930,7 @@ setupReplay () {
         }
         return;
       }
+      if (this.plumeSys) this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
     };
     
     requestAnimationFrame(this.gameLoop);
@@ -933,6 +942,7 @@ setupReplay () {
     this.isPlaying = true;
     console.log('[fire-from-logs] Simulation Started / Resumed.');
     this.lastTimestamp = 0;
+    this.plumeSys?.syncExternal(this.simulationTime, true);
     treeVisibilityToggle(false);
   },
 
@@ -941,10 +951,12 @@ setupReplay () {
     this.isPlaying = !this.isPlaying;
     if (this.isPlaying) {
       this.lastTimestamp = 0; // Reset timestamp to prevent time jump on resume
+      this.plumeSys?.syncExternal(this.simulationTime, this.isPlaying);
       console.log('[fire-from-logs] Simulation Resumed.');
     } else {
       console.log('[fire-from-logs] Simulation Paused.');
     }
+    this.plumeSys?.syncExternal(this.simulationTime, this.isPlaying);
     return this.isPlaying;
   },
 
@@ -953,6 +965,16 @@ setupReplay () {
     this.simulationTime = 0;
     this.lastProcessedTime = -1;
     
+    if (!this.fireManager) {
+       this.fireManager = this.el.components['fire-manager'];
+    }
+    if (this.fireManager) {
+      this.fireManager.extinguishAllFires();
+    }
+    if (this.plumeSys) {
+      this.plumeSys.syncExternal(0, false);
+      this.plumeSys.resetClock(0);
+    }
     treeVisibilityToggle(true);
 
     console.log('[fire-from-logs] Simulation Reset.');
