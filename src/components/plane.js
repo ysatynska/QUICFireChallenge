@@ -1,4 +1,5 @@
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
+import { vizConfig } from '/src/config.js';
 
 /**
  * Component: input-data-from-file
@@ -29,7 +30,7 @@ AFRAME.registerComponent("input-data-from-file", {
       console.error("Entity must have id='segmented-plane' but got:", this.el.id);
     } 
 
-    const response = await fetch(`/data/terrain/${this.data.filename}`);
+    const response = await fetch(`/data/${vizConfig.scenario}_data/terrain/${this.data.filename}`);
     if (!response.ok) {
       console.error("HTTP error:", response.status);
     } 

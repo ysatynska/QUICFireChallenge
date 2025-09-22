@@ -81,11 +81,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     // ===== Movement (from OLD version) =====
     // Vertical movement only (I/K) when wasd-controls.fly is true.
-<<<<<<< HEAD
     this.cameraEl = document.querySelector('#player-rig');
-=======
-    this.cameraEl = document.querySelector('#camera');
->>>>>>> 0dde061 (added opacity)
     this.moveUp = false;
     this.moveDown = false;
 
@@ -356,7 +352,6 @@ AFRAME.registerComponent('simulation-controls', {
     });
 
     // ===== Movement speed sliders (kept) =====
-    const sceneSpeed = cameraEl.getAttribute('camera-controls')?.speed ?? 25;
     // movSpeedSlider.value      = sceneSpeed * 2;
     // movSpeedValueEl.textContent = `${movSpeedSlider.value} m/s`;
     // movSpeedSlider.addEventListener('input', e => {

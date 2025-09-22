@@ -1,4 +1,5 @@
 import { Tree } from '@dgreenheck/ez-tree';
+import { vizConfig } from '/src/config.js';
 
 /**
  * Component: tree-terrain
@@ -45,15 +46,10 @@ AFRAME.registerComponent("tree-terrain", {
     // Caches / buckets for instancing
     this.bucketPrototypes = new Map(); // bucketKey -> {branchesGeo, branchesMat, leavesGeo, leavesMat, flags}
     this.assetTextCache = new Map();   // assetKey -> JSON text
-<<<<<<< HEAD
     this.bucketTrees = new Map();
     this.bucketPositions = new Map();  // bucketKey -> Array<[x,y,z]>
     this.bucketMeshes = new Map();     // bucketKey -> {branchesIM, leavesIM}
     this.treeById = new Map();
-=======
-    this.bucketPositions = new Map();  // bucketKey -> Array<[x,y,z]>
-    this.bucketMeshes = new Map();     // bucketKey -> {branchesIM, leavesIM}
->>>>>>> 0dde061 (added opacity)
     this.bucketCount = 0;
 
     // species mappings
@@ -70,7 +66,7 @@ AFRAME.registerComponent("tree-terrain", {
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
-      const elevation_data = await this.readData(`/data/terrain/${this.data.elevation_data}`);
+      const elevation_data = await this.readData(`/data/${vizConfig.scenario}_data/terrain/${this.data.elevation_data}`);
       const elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
       numRows = elevation_arrays.length;
       const numCols = elevation_arrays[0].length;
@@ -84,7 +80,7 @@ AFRAME.registerComponent("tree-terrain", {
     }
 
     // CSV
-    const data = await this.readData(`/data/trees/${this.data.filename}`);
+    const data = await this.readData(`/data/${vizConfig.scenario}_data/trees/${this.data.filename}`);
     const rows = data.trim().split('\n');
     treesContainer.totalTrees = rows.length - 1;
     treesContainer.treeCounter = 0;
@@ -95,7 +91,7 @@ AFRAME.registerComponent("tree-terrain", {
     let [x0, y0] = [0, 0];
     if (outOfBounds) {
       const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
-      [x0, y0] = sw_corner.trim().split(',').map(Number);
+      if (sw_corner) [x0, y0] = sw_corner.trim().split(',').map(Number);
     }
 
     console.log(`Approximately ${Math.floor(rows.length / this.data.every_n_th_tree)} Total Trees`);
@@ -202,12 +198,8 @@ AFRAME.registerComponent("tree-terrain", {
         crownDiameter: crownDiameter,
         species: species,
         bucketKey: bucketKey,
-<<<<<<< HEAD
         instanceIndex: instanceIndex,
         hiddenBy: null
-=======
-        instanceIndex: instanceIndex
->>>>>>> 0dde061 (added opacity)
       };
 
       if (planeEl && planeEl.squareFaces) {
@@ -217,7 +209,6 @@ AFRAME.registerComponent("tree-terrain", {
         if (squareFace) squareFace.trees.push(treeData);
       }
 
-<<<<<<< HEAD
       // add all trees in current bucket to bucketTrees
       let arr = this.bucketTrees.get(bucketKey);
       if (!arr) this.bucketTrees.set(bucketKey, (arr = []));
@@ -225,9 +216,6 @@ AFRAME.registerComponent("tree-terrain", {
 
       treesContainer.treeDataList.push(treeData);
       this.treeById.set(treeData.id, treeData);
-=======
-      treesContainer.treeDataList.push(treeData);
->>>>>>> 0dde061 (added opacity)
       ++treesContainer.treeCounter;
     }
 
@@ -263,7 +251,6 @@ AFRAME.registerComponent("tree-terrain", {
       // Per-instance "char" factor [0..1], start at 0
       const aCharB = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
       const aCharL = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
-<<<<<<< HEAD
       const aHideB  = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
       const aHideL  = new THREE.InstancedBufferAttribute(new Float32Array(positions.length).fill(0), 1);
 
@@ -271,22 +258,13 @@ AFRAME.registerComponent("tree-terrain", {
       leavesGeo.setAttribute('aChar', aCharL);
       branchesGeo.setAttribute('aHide', aHideB);
       leavesGeo.setAttribute('aHide', aHideL);
-=======
-      branchesGeo.setAttribute('aChar', aCharB);
-      leavesGeo.setAttribute('aChar', aCharL);
->>>>>>> 0dde061 (added opacity)
 
       // Materials (clone so the shader patch doesn't leak to other meshes)
       const branchesMat = proto.branchesMat.clone();
       const leavesMat   = normalizeLeafMaterial(proto.leavesMat); // already returns a clone
 
-<<<<<<< HEAD
       addCharAndHideShader(branchesMat);
       addCharAndHideShader(leavesMat);
-=======
-      addCharShader(branchesMat);
-      addCharShader(leavesMat);
->>>>>>> 0dde061 (added opacity)
 
       // branches IM
       const branchesIM = new THREE.InstancedMesh(branchesGeo, branchesMat, positions.length);
@@ -317,13 +295,9 @@ AFRAME.registerComponent("tree-terrain", {
       this.bucketMeshes.set(bucketKey, {
         branchesIM, leavesIM,
         aCharBranches: aCharB,
-<<<<<<< HEAD
         aCharLeaves:   aCharL,
         aHideBranches: aHideB,
         aHideLeaves:   aHideL
-=======
-        aCharLeaves:   aCharL
->>>>>>> 0dde061 (added opacity)
       });
 
       // add to scene once per bucket

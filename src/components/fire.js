@@ -1,5 +1,5 @@
 import { setChar } from "./trees";
-
+import { vizConfig } from '/src/config.js';
 /**
 /**
  * Component: fire-manager
@@ -958,7 +958,6 @@ _initThreeJSResources: function() {
  */
 AFRAME.registerComponent('fire-from-logs', {
   schema: {
-    src: {type: 'string', default: 'fire_logs'},
     speed: {type: 'number', default: 1},
     resolution: {type: 'number', default: 1}
   },
@@ -969,17 +968,21 @@ AFRAME.registerComponent('fire-from-logs', {
     this.isPlaying = false;
     this.animationFrameId = null;
 
+    const v = vizConfig;
+    const fireDir = `/data/${v.scenario}_data/fire/`;
+    const filename = `fire_logs_${v.fidelity}`;
+    this.fileURL = fireDir + filename;
+
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
       console.log('[fire-from-logs] Ready to load fire log.');
-      // this.loadFile2(true);
-      this.loadFile();
+      if (v.fidelity === "high") this.loadFile2(true);
+      else if (v.fidelity === "low") this.loadFile();
     });
   },
 
   loadFile () {
-    const base = '/data/fire/';
-    const url  = base + this.data.src;
+    const url  = this.fileURL;
     console.log('[fire-from-logs] Loading fire log file:', url);
     const scene = this.el.sceneEl;
     const res = this.data.resolution;
@@ -1019,7 +1022,7 @@ AFRAME.registerComponent('fire-from-logs', {
   },
 
 async loadFile2(flip = false) {
-  const url  = '/data/new/firemap';
+  const url  = this.fileURL;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`);
   const text = await res.text();

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+
+<head>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta http-equiv="content-type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,user-scalable=no,maximum-scale=1">
+  <script type="module" src="/src/main.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div id="controls-container">
+    <div class="controls-header">
+      <span>Control Panel</span>
+      <span id="minimize-button" class="minimize-button">[-]</span>
+    </div>
+    <div id="controls-loading-state">
+      Loading Trees...
+    </div>
+    <div id="controls-content" class="hidden">
+
+      <div class="control-group">
+        <div class="control-row">
+          <label for="speed-slider">Playback Speed</label>
+          <input type="range" id="speed-slider" min="1" max="100" value="30" step="0.5">
+          <span id="speed-value">1.0x</span>
+        </div>
+        <!-- <div class="control-row">
+          <label for="mov-speed-slider">Ghost Movement Speed</label>
+          <input type="range" id="mov-speed-slider" min="1" max="200" value="1" step="0.5">
+          <span id="mov-speed-value">1.0 m/s</span>
+        </div> -->
+
+        <div class="control-row buttons">
+          <button id="initial-start-button">Start Fire</button>
+          <button id="pause-resume-button" class="hidden">Pause</button>
+          <button id="reset-button" class="hidden">Reset Fire</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <label for="tree-slider">% Trees</label>
+        <input id="tree-slider" type="range" min="0" max="100" step="1" value="100">
+        <span id="tree-value">100</span>
+      </div>
+      <div class="control-row">
+        <label for="tree-filter">Tree Filter</label>
+        <div class="control-row" id="tree-filter">
+          <fieldset class="control-input" aria-label="Tree species filter">
+            <legend style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
+              Tree species
+            </legend>
+
+            <label for="sp-pine" style="margin-right:10px;">
+              <input id="sp-pine" type="checkbox" name="species" value="pine" checked>
+              Pine
+            </label>
+
+            <label for="sp-aspen" style="margin-right:10px;">
+              <input id="sp-aspen" type="checkbox" name="species" value="aspen" checked>
+              Aspen
+            </label>
+
+            <label for="sp-oak" style="margin-right:10px;">
+              <input id="sp-oak" type="checkbox" name="species" value="oak" checked>
+              Oak
+            </label>
+
+            <label for="sp-ash" style="margin-right:10px;">
+              <input id="sp-ash" type="checkbox" name="species" value="ash" checked>
+              Ash
+            </label>
+          </fieldset>
+        </div>
+
+      </div>
+      <div class="control-row">
+        <label for="navmesh-mov-speed-slider">Movement Speed</label>
+        <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
+        <span id="navmesh-mov-speed-value">1.0</span>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-ground" type="checkbox" checked> Show Ground Fires</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-navmesh" type="checkbox"> Ghost Mode</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
+      </div>
+    </div>
+
+  </div>
+  </div>
+
+  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
+           simulation-controls 
+           exr-environment-map="src: /assets/atlases/mountains.exr;"
+           conformal-plume="speed: 30; playing: false">
+    <a-assets>
+      <!-- UI -->
+      <img id="compass" src="/assets/ui/compass_new.png">
+      <img id="mmbg" src="/assets/ui/mm_bg_dolan.png">
+      <img id="mmarrow" src="/assets/ui/minimap-arrow.png">
+      <!-- Plain textures -->
+      <img id="diff" src="/assets/textures/grass.jpg">
+      <img id="disp" src="/assets/textures/disp.png">
+      <!-- Sprite / atlas textures -->
+      <img id="fireAtlas" src="/assets/atlases/flame_10x6.png">
+      <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
+    </a-assets>
+    <!-- Plane -->
+    <a-entity
+      input-data-from-file="filename:dem.csv"
+      add-elevation
+      id="segmented-plane"
+      geometry="primitive: plane; width: 5; height: 5"
+      position="0 0 0"
+      rotation="90 0 0"
+      material="
+      shader: standard;          
+      src: #diff;             
+      roughness: 1;
+      metalness: 0;
+      repeat: 10 10;        
+      side: double
+    ">
+    </a-entity>
+
+    <!-- Streamed wind -->
+    <a-entity
+      wind-arrows-stack-stream="
+        indexUrl: /data/wind_stream/index.json;
+        demSrc: /data/terrain/dem.csv;
+        sample: bilinear;
+        xyScale: 1;
+        lift: 0.02;
+        lengthScale: 0.12;
+        color: #90D5FF;
+        skip: 0;
+        zBaseMeters: 0;
+        zStepMeters: 1.0;
+        prefetchNext: true;
+        zStart: 1;
+        zEnd: 15;
+      ">
+    </a-entity>
+
+    <!-- Plume -->
+    <!-- <a-entity id="plumes"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+        zStart: 0; zCount: 1; zStep: 1; digits: 3;
+
+        logPatterns: /data/pm_emissions_logs/pm_emissions_z${z}.txt;
+        patternColors: #9C9387;
+        patternMaxOpacities:[0.99];
+        baseOffsetY: 1; spacing: 1.0;
+        opacity: 0.95; additive: false; wireframe: false;
+
+        holdSeconds: 180; updateIntervalMs: 100;
+
+        startWhenAllReady: true; autoStart: false; clockSpeed: 30
+      ">
+    </a-entity> -->
+    <!-- <a-entity conformal-plume-stack-manager="
+  attachTo:#segmented-plane;
+  zStart:0; zCount:10; zStep:1; digits:3;
+  logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
+  patternColors:#FF0000;
+  patternMaxOpacities:[0.99,0.35];
+  additive: false; wireframe: false;
+  baseOffsetY: 1; spacing: 1.0;
+  holdSeconds: 180; updateIntervalMs: 100;
+  startWhenAllReady:true; autoStart:true; clockSpeed:1
+"></a-entity> -->
+
+    <!-- <a-entity
+      id="plumeManager"
+      conformal-plume-stack-manager="
+        attachTo: #segmented-plane;
+
+        zStart: 0;
+        zCount: 24;
+        zStep: 1;
+        digits: 3;
+        logPattern: fire_reaction_rate_z${z}.txt;
+
+        baseOffsetY: 1.5;
+        spacing: 1.0;
+
+        opacity: 0.45;
+        color: #ff0000;
+        wireframe: false;
+        additive: false;
+        stride: 1;
+        checkerPreview: false;
+        polygonEps: 2;
+
+        holdSeconds: 360;
+        updateIntervalMs: 100;
+
+        startWhenAllReady: true;
+        autoStart: false;
+        clockSpeed: 30
+      "
+    ></a-entity> -->
+
+  <a-entity id="player-rig" position="0 0 0" movement-controls walk-pad
+      simple-navmesh-constraint="xzOrigin: #camera; height: 0.8" webxr
+      >
+      <a-entity id="hud-group" position="0 0.8 0">
+
+        <!-- vr control panel parent -->
+        <a-plane id="vr-controls-bg" vr-only position="0.9 0.4 -1.001" width="1" height="0.85"
+          material="shader: flat; color: #000000; opacity: 0.7">
+
+          <!-- header-->
+          <a-entity id="vr-controls-title" position="0.12 0.365 0.001"
+            text="value: Control Panel; align: left; width: 1.2; color: #fff">
+          </a-entity>
+
+          <!-- collapse button -->
+          <a-entity id="vr-collapse-btn" position="0.421 0.365 0.001"
+            vr-only-button="label: -; width: 0.06; height: 0.06; radius: 0.02; color: #444; outlineColor: #fff; outlineWidth: 0.004; clickable: true"
+            vr-collapse-button="target: #vr-controls-bg; collapsedY: 0.2">
+          </a-entity>
+          <!-- sim speed-->
+          <a-entity position="0.092 0.27 0.001"
+            vr-slider="target: #speed-slider; width:0.5; knobWidth: 0.04; knobHeight: 0.04; knobRadius: 0.01; valueSuffix: x; valueDecimals: 1">
+            <a-entity id="sim-speed-title" position="-0.08 0 0"
+              text="value: Playback Speed; align: left; width: 1; color: #fff">
+            </a-entity>
+          </a-entity>
+
+          <!-- tree slider-->
+          <a-entity position="0.025 0.11 0.001"
+            vr-slider="target: #tree-slider; valueLabelPadding:0.025; width:0.65; knobWidth: 0.04; knobHeight: 0.04; knobRadius: 0.01; valueSuffix: %; valueDecimals: 0">
+            <a-entity id="sim-speed-title" position="0.001 0 0"
+              text="value: Tree %; align: left; width: 1; color: #fff">
+            </a-entity>
+          </a-entity>
+
+          <!-- fire playback buttons-->
+          <a-entity id="fire-buttons-vr" fire-buttons-logic position="0 0.18 0.001">
+            <a-entity position="0 0 0" id="initial-start-button-vr"
+              vr-only-button="label: Start Fire; width: 0.2; height: 0.06; textWidth: 1; color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #initial-start-button">
+            </a-entity>
+
+            <a-entity position="-0.25 0 0" id="pause-resume-button-vr"
+              vr-only-button="label: Pause; width: 0.2; height: 0.06; textWidth: 1;  color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #pause-resume-button">
+            </a-entity>
+
+            <a-entity position="0.25 0 0" id="reset-button-vr"
+              vr-only-button="label: Reset; width: 0.2; height: 0.06; textWidth: 1;  color: #444; outlineColor: #888; outlineWidth: 0.006; clickTarget: #reset-button">
+            </a-entity>
+
+            <!-- tree filter-->
+            <a-entity id="tree-filter" position="0.04 -0.15 0">
+              <a-entity id="sim-speed-title" position="0.001 -0.05 0"
+                text="value: Tree Filter: ; align: left; width: 1; color: #fff">
+              </a-entity>
+              <a-entity position="0  0 0" vr-checkbox-left="target: #sp-pine; label: Pine; "></a-entity>
+              <a-entity position="0.3  0 0" vr-checkbox-left="target: #sp-aspen; label: Aspen"></a-entity>
+              <a-entity position="0  -0.1 0" vr-checkbox-left="target: #sp-oak; label: Oak"></a-entity>
+              <a-entity position="0.3  -0.1 0" vr-checkbox-left="target: #sp-ash; label: Ash"></a-entity>
+            </a-entity>
+
+            <!-- fire toggles-->
+            <a-entity position="-0.43 -0.35 0"
+              vr-checkbox-right="target: #toggle-treefires; label: Show Tree Fires"></a-entity>
+            <a-entity position="-0.43 -0.45 0"
+              vr-checkbox-right="target: #toggle-ground; label: Show Ground Fires"></a-entity>
+            <!-- ghost mode-->
+            <a-entity position="0.13 -0.35 0" vr-checkbox-right="target: #toggle-navmesh; label: Ghost Mode"></a-entity>
+            <!-- stats-->
+            <a-entity position="0.13 -0.45 0" vr-checkbox-right="target: #toggle-stats; label: Enable Stats"></a-entity>
+            <!-- minimap-->
+            <a-entity position="-0.43 -0.55 0"
+              vr-checkbox-right="target: #toggle-minimap; label: Enable Minimap"></a-entity>
+
+          </a-entity>
+
+        </a-plane>
+
+
+
+        <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
+          <a-circle src="#compass" radius="0.12" rotation="0 0 0"
+            material="shader: flat; transparent: true; depthTest: false;"></a-circle>
+        </a-entity>
+      </a-entity>
+      <a-camera id="camera" mobile-setup look-controls="magicWindowTrackingEnabled: false">
+
+            <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
+          <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
+            material="shader: flat; transparent: true; depthTest: false;">
+          </a-circle>
+        </a-entity>
+      </a-camera>
+
+      <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
+      <a-entity id="right-hand" oculus-touch-controls="hand: right" laser-controls="hand: right"
+        raycaster="objects: .clickable; far: 5;">
+      </a-entity>
+
+    </a-entity>
+    <a-entity id="trees-entity"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
+      fire-manager fire-from-logs="speed: 30">
+    </a-entity>
+  </a-scene>
+</body>
