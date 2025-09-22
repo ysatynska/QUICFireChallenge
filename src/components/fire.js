@@ -109,7 +109,16 @@ AFRAME.registerComponent('fire-manager', {
           this.extinguish(b, true);
         }
       }
+
+      const tNow = Math.floor(r.simTime); // or whatever discrete t you use
+
+      if (b.sizeMultMap) {
+        const m = b.sizeMultMap.get(tNow) ?? 1;
+        if (m !== b._lastSizeMult) this._applyFlameScale(b, m);
+      }
     });
+
+
 
 
     // const r = this.getReplayInfo(); if (!r) return;
@@ -324,7 +333,7 @@ _initThreeJSResources: function() {
     }
   },
 
-  igniteTree: function(treeData, duration) {
+  igniteTree: function(treeData, duration = null,  sizeMult = null) {
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
     const burnable = {
       id: treeData.id,
@@ -336,7 +345,9 @@ _initThreeJSResources: function() {
       burnTimers: {},
       sourceObject: treeData,
       startSimTime: replay.simTime, // remember when it started;
-      burnTime: (duration ?? null)
+      burnTime: (duration ?? null),
+      sizeMultMap: sizeMult ? new Map(sizeMult) : null, // [[t, mult], ...]
+      _lastSizeMult: 1 
     };
     this._initDurationsFor(burnable);
 
@@ -352,7 +363,7 @@ _initThreeJSResources: function() {
     this.ignite(burnable);
   },
   
-  igniteSquareFace: function (squareFace, duration) {
+  igniteSquareFace: function (squareFace, duration = null, sizeMult = null) {
     // Already burning or finished?
     if (!squareFace || squareFace.burnStage >= 3 || this.activeFires.has(squareFace.id)) return;
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
@@ -367,7 +378,9 @@ _initThreeJSResources: function() {
       burnTimers: {},
       sourceObject: squareFace,
       startSimTime: replay.simTime, // remember when it started
-      burnTime: (duration ?? null)
+      burnTime: (duration ?? null),
+      sizeMultMap: sizeMult ? new Map(sizeMult) : null, // [[t, mult], ...]
+      _lastSizeMult: 1 
     };
 
     this._initDurationsFor(burnable);
@@ -418,6 +431,12 @@ _initThreeJSResources: function() {
     mB.compose(position, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, baseYaw + Math.PI * 0.5, 0)), scale);
     this.groundFiresB.setMatrixAt(instanceId, mB);
 
+    // baseline for per-ground scaling
+    burnable._baseYaw   = baseYaw;
+    burnable._baseScale = new THREE.Vector3(cd, h, cd);
+    burnable._firePos   = position.clone();
+    burnable._lastSizeMult = 1;
+
     this.groundFiresA.instanceMatrix.needsUpdate = true;
     this.groundFiresB.instanceMatrix.needsUpdate = true;
 
@@ -455,6 +474,11 @@ _initThreeJSResources: function() {
       const h = tree.height * 1.5;
       const cd = tree.crownDiameter * 2;
       const firePosY = burnable.pos[1] + (h / 2) - 0.15 * h;
+
+      // baseline for per-tree scaling
+      burnable._baseScale = new THREE.Vector3(cd, h, cd);
+      burnable._firePos   = new THREE.Vector3(burnable.pos[0], firePosY, burnable.pos[2]);
+      burnable._lastSizeMult = 1;
       
       const matrix = new THREE.Matrix4();
       matrix.compose(
@@ -476,6 +500,44 @@ _initThreeJSResources: function() {
     } else {
       this.igniteSquareFace(burnable.sourceObject);
       return; 
+    }
+  },
+
+  _applyFlameScale(burnable, mult) {
+    if (!Number.isFinite(mult)) mult = 1;
+    if (!burnable._baseScale || !burnable._firePos) return;
+
+    const s = new THREE.Vector3(
+      burnable._baseScale.x * mult,
+      burnable._baseScale.y * mult,
+      burnable._baseScale.z * mult
+    );
+
+    if (burnable.type === 'tree') {
+      if (burnable.fireInstanceId === undefined || !this.treeFires) return;
+      const m = new THREE.Matrix4();
+      m.compose(burnable._firePos, new THREE.Quaternion(), s);
+      this.treeFires.setMatrixAt(burnable.fireInstanceId, m);
+      this.treeFires.instanceMatrix.needsUpdate = true;
+      burnable._lastSizeMult = mult;
+      return;
+    }
+
+    if (burnable.type === 'squareFace') {
+      if (burnable.instanceIdA === undefined || burnable.instanceIdB === undefined) return;
+      if (!this.groundFiresA || !this.groundFiresB) return;
+
+      const qA = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, burnable._baseYaw || 0, 0));
+      const qB = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (burnable._baseYaw || 0) + Math.PI * 0.5, 0));
+
+      const mA = new THREE.Matrix4(); mA.compose(burnable._firePos, qA, s);
+      const mB = new THREE.Matrix4(); mB.compose(burnable._firePos, qB, s);
+
+      this.groundFiresA.setMatrixAt(burnable.instanceIdA, mA);
+      this.groundFiresB.setMatrixAt(burnable.instanceIdB, mB);
+      this.groundFiresA.instanceMatrix.needsUpdate = true;
+      this.groundFiresB.instanceMatrix.needsUpdate = true;
+      burnable._lastSizeMult = mult;
     }
   },
 
@@ -910,8 +972,17 @@ AFRAME.registerComponent('fire-from-logs', {
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
       console.log('[fire-from-logs] Ready to load fire log.');
-      // this.loadFile();
-      this.loadFile2();
+      // if (high_fidelity) this.loadFile2(); else this.loadFile();
+      this.loadFile2(true);
+      // Wait for firelogs-ready, then download this.burnMap as JSON
+// this.el.addEventListener('firelogs-ready', () => {
+//   if (!this.burnMap) return console.warn('No burnMap to download.');
+//   const payload = [...this.burnMap].sort((a,b) => a[0]-b[0]).map(([t, coords]) => ({ t, coords }));
+//   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+//   const url = URL.createObjectURL(blob); const a = document.createElement('a');
+//   a.href = url; a.download = 'burnMap.json'; a.click(); URL.revokeObjectURL(url);
+// }, { once: true });
+
     });
   },
 
@@ -956,11 +1027,12 @@ AFRAME.registerComponent('fire-from-logs', {
       .catch(err => console.error('[fire-from-logs] Failed to load log file:', err));
   },
 
-async loadFile2() {
+async loadFile2(flip = false) {
   const url  = '/data/new/firemap';
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`);
   const text = await res.text();
+  const planeH = 343;
 
   const burnMap = new Map();
 
@@ -968,6 +1040,17 @@ async loadFile2() {
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     let line = lines[lineIdx].trim();
     if (!line) continue; // skip empty lines if any
+
+    const arraysRaw = line.match(/\[[^\]]*\]/g) || [];
+    const parseA = (s) => {
+      const nums = s.slice(1, -1).trim().split(/\s+/).filter(Boolean).map(Number);
+      const out = [];
+      for (let i = 0; i < nums.length; i++) {
+        const v = nums[i];
+        if (v !== 1) out.push([i + 1, v]); // 1-based index
+      }
+      return out; // e.g. "[1 1 1 1 1 1 2 4]" -> [[7, 2], [8, 4]]
+    };
 
     // Remove bracketed arrays (single-line) entirely: [ ...numbers... ]
     line = line.replace(/\[[^\]]*\]/g, "");
@@ -1001,16 +1084,18 @@ async loadFile2() {
     if (burnMap.has(t)) {
       throw new Error(`Line ${lineIdx + 1}: duplicate t=${t} encountered.`);
     }
-
     const coords = [];
     const seenXY = new Set(); // to enforce "coords never repeat" within a line
 
     for (let i = 0; i < n; i++) {
       const base = 2 + i * 4;
       const x = Number(tokens[base + 0]);
-      const y = Number(tokens[base + 1]);
+      let y = Number(tokens[base + 1]); 
       const d1 = Number(tokens[base + 2]);
+      const a2 = parseA(arraysRaw[i * 2 + 1]);
       // const d2 = Number(tokens[base + 3]); // explicitly ignored
+      
+      if(flip) y = planeH - y;
 
       if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(d1)) {
         throw new Error(
@@ -1024,7 +1109,7 @@ async loadFile2() {
       }
       seenXY.add(key);
 
-      coords.push({ x, y, d: d1 });
+      coords.push({ x, y, d: d1 , size_mult: a2});
     }
 
     // Final sanity: we must have exactly n coords
@@ -1078,10 +1163,11 @@ setupReplay () {
                 const x = coord.x;
                 const y = coord.y;
                 const d = (coord.d ?? null);  
+                const s_mult = (d.size_mult ?? null);
                 const square = this.planeEl.squareFaces[y]?.[x];
                 if (!square) return; 
                 if (square.trees.length > 0) {
-                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData, d));
+                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData, d, s_mult));
                 } else {
                   this.fireManager.igniteSquareFace(square, d);
                 }
