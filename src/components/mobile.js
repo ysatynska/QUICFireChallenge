@@ -160,12 +160,33 @@ AFRAME.registerComponent('mobile-setup', {
         planeEl.addEventListener('plane-completed', doHide, { once: true });
     }
     }
-    
+
+    const removeMovementControls = () => {
+      const scene = AFRAME.scenes?.[0] || document.querySelector('a-scene');
+
+      const camEl =
+        scene?.camera?.el ||
+        scene?.querySelector('[camera]') ||
+        document.querySelector('a-camera');
+
+      const rigEl =
+        document.querySelector('#player-rig') ||
+        document.querySelector('#rig') ||
+        camEl?.closest('[movement-controls]');
+
+      [camEl, rigEl].forEach((el) => {
+        if (el && (el.components?.['movement-controls'] || el.hasAttribute('movement-controls'))) {
+          el.removeAttribute('movement-controls');
+        }
+      });
+    };
+
     const mobileSetup = () => {
         if (!AFRAME.utils.device.isMobile()) return;
         applyPatch();
         hideMinimapAfterPlaneReady();
         document.getElementById('minimize-button').click(); //minimize controls
+        removeMovementControls();
     };
 
     if (scene.hasLoaded) mobileSetup();

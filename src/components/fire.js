@@ -91,26 +91,41 @@ AFRAME.registerComponent('fire-manager', {
     if (!r) return;
 
     this._updateChar(r);
-
+    
     this.activeFires.forEach(b => {
       //DO NOT convert to real seconds so thresholds stay constant when speed changes
       const realAge = (r.simTime - b.startSimTime) ;
 
       if (b.type === 'tree') {
-        if (realAge >= this.TREE_EXTINGUISH_DURATION && b.burnStage < 3) {
+        if (realAge >= (b._tExtinguish ?? this.TREE_EXTINGUISH_DURATION) && b.burnStage < 3) {
           this.extinguish(b, true);
-        } else if (realAge >= this.TREE_STAGE2_DURATION && b.burnStage < 2) {
+        } else if (realAge >= (b._tStage2 ?? this.TREE_STAGE2_DURATION) && b.burnStage < 2) {
           this.stage2Burn(b);
-        } else if (realAge >= this.TREE_STAGE1_DURATION && b.burnStage < 1) {
+        } else if (realAge >= (b._tStage1 ?? this.TREE_STAGE1_DURATION) && b.burnStage < 1) {
           this.stage1Burn(b);
         }
-      } else if (b.type === 'squareFace') {
-        if (realAge >= this.GROUND_EXTINGUISH_DURATION) {
+        } else if (b.type === 'squareFace') {
+        if (realAge >= (b._tExtinguish ?? this.GROUND_EXTINGUISH_DURATION)) {
           this.extinguish(b, true);
         }
       }
     });
+
+
+    // const r = this.getReplayInfo(); if (!r) return;
+    // this._updateChar(r);
+
+    // for (let e = this._peekEvt(); e && e.time <= r.simTime; e = this._peekEvt()) {
+    //   e = this._popEvt();
+    //   const b = this.activeFires.get(e.id);
+    //   if (!b) continue; // stale (extinguished earlier)
+    //   if (e.kind === 't1' && b.burnStage < 1) this.stage1Burn(b);
+    //   else if (e.kind === 't2' && b.burnStage < 2) this.stage2Burn(b);
+    //   else if (e.kind === 'tx' && b.burnStage < 3) this.extinguish(b, true);
+    // }
+
   },
+  
 
 _initThreeJSResources: function() {
   const fireAtlasEl = document.querySelector('#fireAtlas');
@@ -283,11 +298,33 @@ _initThreeJSResources: function() {
   },
 
   getReplayInfo () {
+
   if (!this.fireLogsComp || !this.fireLogsComp.simulationReady) return null;
   return { simTime: this.fireLogsComp.simulationTime, speed: this.fireLogsComp.data.speed || 1 };
   },
 
-  igniteTree: function(treeData) {
+  _initDurationsFor(burnable) {
+    if (burnable.type === 'tree') {
+      if (burnable.burnTime != null) {
+        const t = burnable.burnTime;
+        burnable._tStage1     = t / 4;
+        burnable._tStage2     = t / 2;
+        burnable._tExtinguish = t;
+      } else {
+        burnable._tStage1     = this.TREE_STAGE1_DURATION;
+        burnable._tStage2     = this.TREE_STAGE2_DURATION;
+        burnable._tExtinguish = this.TREE_EXTINGUISH_DURATION;
+      }
+    } else if (burnable.type === 'squareFace') {
+      burnable._tExtinguish = (burnable.burnTime != null)
+        ? burnable.burnTime
+        : this.GROUND_EXTINGUISH_DURATION;
+      burnable._tStage1 = undefined;
+      burnable._tStage2 = undefined;
+    }
+  },
+
+  igniteTree: function(treeData, duration) {
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
     const burnable = {
       id: treeData.id,
@@ -298,12 +335,24 @@ _initThreeJSResources: function() {
       fireEntities: [],
       burnTimers: {},
       sourceObject: treeData,
-      startSimTime: replay.simTime // remember when it started
+      startSimTime: replay.simTime, // remember when it started;
+      burnTime: (duration ?? null)
     };
+    this._initDurationsFor(burnable);
+
+    const b = burnable;
+    b._absT1 = b._tStage1 != null ? b.startSimTime + b._tStage1 : null;
+    b._absT2 = b._tStage2 != null ? b.startSimTime + b._tStage2 : null;
+    b._absTx = b._tExtinguish != null ? b.startSimTime + b._tExtinguish : null;
+
+    // this._pushEvt(b._absT1, b.id, 't1');
+    // this._pushEvt(b._absT2, b.id, 't2');
+    // this._pushEvt(b._absTx, b.id, 'tx');
+
     this.ignite(burnable);
   },
   
-  igniteSquareFace: function (squareFace) {
+  igniteSquareFace: function (squareFace, duration) {
     // Already burning or finished?
     if (!squareFace || squareFace.burnStage >= 3 || this.activeFires.has(squareFace.id)) return;
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
@@ -317,8 +366,20 @@ _initThreeJSResources: function() {
       fireEntities: [],       // not used for instanced ground fires
       burnTimers: {},
       sourceObject: squareFace,
-      startSimTime: replay.simTime // remember when it started
+      startSimTime: replay.simTime, // remember when it started
+      burnTime: (duration ?? null)
     };
+
+    this._initDurationsFor(burnable);
+
+    const b = burnable;
+    b._absT1 = b._tStage1 != null ? b.startSimTime + b._tStage1 : null;
+    b._absT2 = b._tStage2 != null ? b.startSimTime + b._tStage2 : null;
+    b._absTx = b._tExtinguish != null ? b.startSimTime + b._tExtinguish : null;
+
+    // this._pushEvt(b._absT1, b.id, 't1');
+    // this._pushEvt(b._absT2, b.id, 't2');
+    // this._pushEvt(b._absTx, b.id, 'tx');
 
     // Safety: need instancers ready
     if (!this.groundFiresA || !this.groundFiresB) {
@@ -480,12 +541,16 @@ _initThreeJSResources: function() {
     let dSim = r.simTime - this._simTimePrev;
     this._simTimePrev = r.simTime;
 
-    const rate = this.CHAR_TARGET / (this.TREE_STAGE1_DURATION);
-    const add  = rate * dSim;
+    // const rate = this.CHAR_TARGET / (this.TREE_STAGE1_DURATION);
+    // const add  = rate * dSim;
 
     const tt = this.treeTerrainComp || this.el.components['tree-terrain'];
 
     this._charSet.forEach((b) => {
+      const stageTime = (b.burnTime != null ? (b._tStage2 ?? this.TREE_STAGE2_DURATION)
+                                      : this.TREE_STAGE1_DURATION);
+      const rate = this.CHAR_TARGET / stageTime;
+      const add  = rate * dSim;
       const td = b.sourceObject;
       const bucket = tt.bucketMeshes.get(td.bucketKey);
       const i = td.instanceIndex;
@@ -525,7 +590,7 @@ _initThreeJSResources: function() {
     burnable.burnStage = 1;
 
     if (burnable.type !== 'tree') return;
-
+    // Does absolutely nothing. Haven't deleted it because I value my sanity :)
     
   },
 
@@ -647,6 +712,26 @@ _initThreeJSResources: function() {
     this.activeFires.delete(burnable.id);
   },
   
+  _pushEvt(time, id, kind){
+    if (time == null) return;
+    const h = this._evtQ || (this._evtQ = []);
+    h.push({time, id, kind});
+    let i = h.length - 1;
+    while (i > 0) { const p = (i-1)>>1; if (h[p].time <= h[i].time) break; [h[p],h[i]]=[h[i],h[p]]; i=p; }
+  },
+  _peekEvt(){ const h=this._evtQ; return h && h[0]; },
+  _popEvt(){
+    const h=this._evtQ; if (!h || !h.length) return null;
+    const top=h[0], last=h.pop(); if (!h.length) return top;
+    h[0]=last; let i=0, n=h.length;
+    for(;;){ let l=i*2+1, r=l+1, s=i;
+      if (l<n && h[l].time < h[s].time) s=l;
+      if (r<n && h[r].time < h[s].time) s=r;
+      if (s===i) break; [h[i],h[s]]=[h[s],h[i]]; i=s;
+    }
+    return top;
+  },
+
   extinguishAllFires: function (opts = {}) {
     const {
       hardResetAllocators = true,
@@ -825,7 +910,8 @@ AFRAME.registerComponent('fire-from-logs', {
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
       console.log('[fire-from-logs] Ready to load fire log.');
-      this.loadFile();
+      // this.loadFile();
+      this.loadFile2();
     });
   },
 
@@ -857,7 +943,7 @@ AFRAME.registerComponent('fire-from-logs', {
           const coords = [];
           for (let i = 1; i < nums.length; i += 2) {
             const x = nums[i] * res, y = nums[i + 1] * res;
-            if (!isNaN(x) && !isNaN(y)) coords.push([x, y]);
+            if (!isNaN(x) && !isNaN(y)) coords.push({ x, y, d: null });
           }
           if (coords.length) burnMap.set(t, coords);
         });
@@ -869,6 +955,94 @@ AFRAME.registerComponent('fire-from-logs', {
       })
       .catch(err => console.error('[fire-from-logs] Failed to load log file:', err));
   },
+
+async loadFile2() {
+  const url  = '/data/new/firemap';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`);
+  const text = await res.text();
+
+  const burnMap = new Map();
+
+  const lines = text.split(/\r?\n/);
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+    let line = lines[lineIdx].trim();
+    if (!line) continue; // skip empty lines if any
+
+    // Remove bracketed arrays (single-line) entirely: [ ...numbers... ]
+    line = line.replace(/\[[^\]]*\]/g, "");
+
+    // Tokenize remaining numbers
+    const tokens = line.trim().split(/\s+/);
+    if (tokens.length < 2) {
+      throw new Error(`Line ${lineIdx + 1}: expected at least 't n', got ${tokens.length} token(s).`);
+    }
+
+    // Parse t, n as integers
+    const t = Number(tokens[0]);
+    const n = Number(tokens[1]);
+
+    if (!Number.isInteger(t)) {
+      throw new Error(`Line ${lineIdx + 1}: 't' must be an integer, got "${tokens[0]}".`);
+    }
+    if (!Number.isInteger(n) || n < 0) {
+      throw new Error(`Line ${lineIdx + 1}: 'n' must be a non-negative integer, got "${tokens[1]}".`);
+    }
+
+    // After removing arrays, each coord contributes exactly 4 tokens: x y d1 d2
+    const expectedLen = 2 + 4 * n;
+    if (tokens.length !== expectedLen) {
+      throw new Error(
+        `Line ${lineIdx + 1}: token count mismatch (got ${tokens.length}, expected ${expectedLen}).`
+      );
+    }
+
+    // t must not repeat across lines
+    if (burnMap.has(t)) {
+      throw new Error(`Line ${lineIdx + 1}: duplicate t=${t} encountered.`);
+    }
+
+    const coords = [];
+    const seenXY = new Set(); // to enforce "coords never repeat" within a line
+
+    for (let i = 0; i < n; i++) {
+      const base = 2 + i * 4;
+      const x = Number(tokens[base + 0]);
+      const y = Number(tokens[base + 1]);
+      const d1 = Number(tokens[base + 2]);
+      // const d2 = Number(tokens[base + 3]); // explicitly ignored
+
+      if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(d1)) {
+        throw new Error(
+          `Line ${lineIdx + 1}, coord ${i + 1}: x, y, d must be integers (got x="${tokens[base]}", y="${tokens[base+1]}", d="${tokens[base+2]}").`
+        );
+      }
+
+      const key = `${x},${y}`;
+      if (seenXY.has(key)) {
+        throw new Error(`Line ${lineIdx + 1}, coord ${i + 1}: duplicate coordinate (${x}, ${y}).`);
+      }
+      seenXY.add(key);
+
+      coords.push({ x, y, d: d1 });
+    }
+
+    // Final sanity: we must have exactly n coords
+    if (coords.length !== n) {
+      throw new Error(
+        `Line ${lineIdx + 1}: parsed ${coords.length} coordinates, expected ${n}.`
+      );
+    }
+
+    burnMap.set(t, coords);
+  }
+  
+  // Expose it on the component; no return as requested
+  this.burnMap = burnMap;
+  this.simulationReady = true;
+  this.setupReplay();
+  this.el.emit('firelogs-ready', { comp: this });
+},
   
 setupReplay () {
     this.planeEl = document.querySelector('#segmented-plane');
@@ -897,13 +1071,19 @@ setupReplay () {
           for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
             const coords = this.burnMap.get(t);
             if (coords) {
-              coords.forEach(([x, y]) => {
+              coords.forEach((coord) => {
+                if (coord == null || coord.x == null || coord.y == null) {
+                  throw new Error(`Bad coord: expected {x, y}, got ${JSON.stringify(coord)}`);
+                }
+                const x = coord.x;
+                const y = coord.y;
+                const d = (coord.d ?? null);  
                 const square = this.planeEl.squareFaces[y]?.[x];
                 if (!square) return; 
                 if (square.trees.length > 0) {
-                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData));
+                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData, d));
                 } else {
-                  this.fireManager.igniteSquareFace(square);
+                  this.fireManager.igniteSquareFace(square, d);
                 }
               });
             }

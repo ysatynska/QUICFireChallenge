@@ -126,7 +126,7 @@
             side: double
           "> </a-entity>
 
-    <a-entity id="player-rig" position="0 0 0" wasd-controls gamepad-controls walk-pad
+    <a-entity id="player-rig" position="0 0 0" movement-controls walk-pad
       simple-navmesh-constraint="xzOrigin: #camera; height: 0.8">
       <a-entity id="hud-group" position="0 0.8 0">
 
@@ -202,11 +202,7 @@
 
         </a-plane>
 
-        <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
-          <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
-            material="shader: flat; transparent: true; depthTest: false;">
-          </a-circle>
-        </a-entity>
+
 
         <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
           <a-circle src="#compass" radius="0.12" rotation="0 0 0"
@@ -215,7 +211,11 @@
       </a-entity>
       <a-camera id="camera" mobile-setup look-controls="magicWindowTrackingEnabled: false">
 
-
+            <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
+          <a-circle src="#mmarrow" radius="10" rotation="-90 0 0"
+            material="shader: flat; transparent: true; depthTest: false;">
+          </a-circle>
+        </a-entity>
       </a-camera>
 
       <a-entity id="left-hand" oculus-touch-controls="hand: left" raycaster></a-entity>
@@ -225,7 +225,7 @@
 
     </a-entity>
     <a-entity id="trees-entity"
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 200;"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
       fire-manager fire-from-logs="speed: 30">
     </a-entity>
 
