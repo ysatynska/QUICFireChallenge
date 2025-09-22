@@ -135,7 +135,7 @@
     </a-entity>
 
     <!-- Streamed wind -->
-    <a-entity
+    <!-- <a-entity
       wind-arrows-stack-stream="
         indexUrl: /data/wind_stream/index.json;
         demSrc: /data/terrain/dem.csv;
@@ -151,36 +151,69 @@
         zStart: 1;
         zEnd: 15;
       ">
-    </a-entity>
+    </a-entity> -->
 
     <!-- Plume -->
-    <!-- <a-entity id="plumes"
+    <a-entity id="plume-stack" conformal-plume-stack-manager="
+  attachTo: #segmented-plane;
+
+  zStart: 0; zCount: 36; zStep: 1; digits: 3;
+  baseOffsetY: 1.0; spacing: 1.0;
+
+  logPatterns: [
+    '/data/plume/plume_z${z}.txt',
+    '/data/pm_emissions_logs/pm_emissions_z${z}.txt'
+  ];
+
+  patternColors: ['#F5FBFF','#FF0000'];
+  patternMaxOpacities: [0.01, 0.35];
+  srcValueMaxes: [20.0, 5.0];
+
+  holdSeconds: 180; updateIntervalMs: 100;
+  startWhenAllReady: true; autoStart: true; clockSpeed: 30;
+"></a-entity>
+    <!-- <a-entity conformal-plume-stack-manager="
+      attachTo:#segmented-plane;
+      zStart:0; zCount:10; zStep:1; digits:3;
+      logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
+      patternColors:#9C9387;
+      patternMaxOpacities:[0.99,0.35];
+      additive: false; wireframe: false;
+      baseOffsetY: 1; spacing: 1.0;
+      holdSeconds: 180; updateIntervalMs: 100;
+      startWhenAllReady:true; autoStart:true; clockSpeed:1
+    "></a-entity> -->
+
+    <a-entity
+      id="plumeManager"
       conformal-plume-stack-manager="
         attachTo: #segmented-plane;
-        zStart: 0; zCount: 1; zStep: 1; digits: 3;
 
-        logPatterns: /data/pm_emissions_logs/pm_emissions_z${z}.txt;
-        patternColors: #9C9387;
-        patternMaxOpacities:[0.99];
-        baseOffsetY: 1; spacing: 1.0;
-        opacity: 0.95; additive: false; wireframe: false;
+        zStart: 0;
+        zCount: 24;
+        zStep: 1;
+        digits: 3;
+        logPattern: /data/plume/plume_z${z}.txt;
 
-        holdSeconds: 180; updateIntervalMs: 100;
+        baseOffsetY: 1.5;
+        spacing: 1.0;
 
-        startWhenAllReady: true; autoStart: false; clockSpeed: 30
-      ">
-    </a-entity> -->
-    <!-- <a-entity conformal-plume-stack-manager="
-  attachTo:#segmented-plane;
-  zStart:0; zCount:10; zStep:1; digits:3;
-  logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
-  patternColors:#FF0000;
-  patternMaxOpacities:[0.99,0.35];
-  additive: false; wireframe: false;
-  baseOffsetY: 1; spacing: 1.0;
-  holdSeconds: 180; updateIntervalMs: 100;
-  startWhenAllReady:true; autoStart:true; clockSpeed:1
-"></a-entity> -->
+        opacity: 0.2;
+        color: #bbbbbb;
+        wireframe: false;
+        additive: false;
+        stride: 1;
+        checkerPreview: false;
+        polygonEps: 2;
+
+        holdSeconds: 360;
+        updateIntervalMs: 100;
+
+        startWhenAllReady: true;
+        autoStart: false;
+        clockSpeed: 30
+      "
+    ></a-entity>
 
     <!-- <a-entity
       id="plumeManager"
@@ -213,11 +246,7 @@
       "
     ></a-entity> -->
 
-<!-- <a-sphere position="5, 2232.701884765625, 317" radius="1" color="#39f"></a-sphere> -->
-    <!-- Sheds -->
-    <!-- <a-box position="75 832.2 64.5" width="5" height="5" depth="4.5" rotation="27 45 11" color="brown"></a-box>
-    <a-box position="60.5 821.3 89" rotation="0 -55 -20" width="12" height="5" depth="7.7" color="green"></a-box> -->
-    
+    <!-- Camera -->
     <a-camera 
       id="camera"
       look-controls

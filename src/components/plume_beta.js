@@ -120,7 +120,6 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
       } else {
         const single = this.data.logPattern.replace('${z}', pad(zVal, this.data.digits));
         logAttr.logSrc = single;
-        // If you want to set a per-layer single cap in markup, you can pass maxOpacity on this entity too.
       }
 
       const child = document.createElement('a-entity');
@@ -134,8 +133,7 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
         polygonEps: this.data.polygonEps,
 
         // look
-        // opacity is ignored in shader now; kept for compatibility
-        opacity: this.data.opacity,
+        opacity: this.data.opacity, // ignored by shader, retained for compat
         wireframe: this.data.wireframe,
         additive: this.data.additive,
         checkerPreview: this.data.checkerPreview,
@@ -146,7 +144,8 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
         updateIntervalMs: this.data.updateIntervalMs,
         playOnStart: false,
         useClock: true,
-        sliceZ: zVal
+        sliceZ: zVal,
+        color: this.data.color,
       });
 
       // Track readiness
@@ -191,7 +190,9 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
 // New props:
 // - srcMaxOpacities: JSON/comma list (values in [0,1]), 1:1 with logSrcs
 // - maxOpacity: single-source cap in [0,1] when using logSrc
-// Opacity is computed per-hit and capped per source; shader no longer multiplies a global opacity.
+// - srcValueMaxes: per-source vMax list (1:1 with logSrcs)
+// - maxValue: single-source vMax when using logSrc (or fallback for all)
+// - perTimeValueMax: vMax to apply in perTimePattern streaming mode
 // ===========================================
 AFRAME.registerComponent('conformal-plane-stack', {
   schema: {
@@ -200,8 +201,7 @@ AFRAME.registerComponent('conformal-plane-stack', {
     spacing:        {type:'number',  default:0.6},
     baseOffsetY:    {type:'number',  default:1.5},
     stride:         {type:'int',     default:1},
-    perTimeFirstT: {type:'int', default:0},
-
+    perTimeFirstT:  {type:'int',     default:0},
 
     // deprecated global multiplier (ignored now)
     opacity:        {type:'number',  default:0.35},  // kept only for backward compat; not used
@@ -216,27 +216,32 @@ AFRAME.registerComponent('conformal-plane-stack', {
     srcColors:      {type:'string',  default:''},     // JSON array or comma-list of hex colors (1:1 w/ logSrcs)
 
     // NEW per-source max opacity caps
-    srcMaxOpacities:{type:'string',  default:''},     // JSON array or comma-list of caps in [0,1]
+    srcMaxOpacities:{type:'string',  default:''},     // JSON/comma list caps in [0,1]
     maxOpacity:     {type:'number',  default:1.0},    // single-source cap in [0,1]
 
-    holdSeconds:    {type:'number',  default:360},    // how long a hit stays visible
-    speed:          {type:'number',  default:1},      // LOCAL fallback (unused if useClock=true)
-    updateIntervalMs:{type:'number', default:100},    // upload texture at this cadence
-    playOnStart:    {type:'boolean', default:true},
+    // NEW per-source max VALUE scaling (vMax)
+    srcValueMaxes:  {type:'string',  default:''},     // JSON/comma list numbers >0
+    maxValue:       {type:'number',  default:0},      // single-source vMax (>0 enables)
+    perTimeValueMax:{type:'number',  default:0},      // used with perTimePattern
+
+    holdSeconds:     {type:'number',  default:360},    // how long a hit stays visible
+    speed:           {type:'number',  default:1},      // LOCAL fallback (unused if useClock=true)
+    updateIntervalMs:{type:'number',  default:100},    // upload texture at this cadence
+    playOnStart:     {type:'boolean', default:true},
 
     // misc / debug
     checkerPreview: {type:'boolean', default:false},
     polygonEps:     {type:'number',  default:2.0},
-    perTimePattern: {type:'string', default:''}, // e.g. "/logs_tiled/windu/z${z3}/t${t5}.txt"
-    zDigits:        {type:'int',    default:3},  // z000
-    tDigits:        {type:'int',    default:5},  // t00153
-    prefetchAhead:  {type:'int',    default:2},
+    perTimePattern: {type:'string',  default:''}, // e.g. "/logs_tiled/windu/z${z3}/t${t5}.txt"
+    zDigits:        {type:'int',     default:3},  // z000
+    tDigits:        {type:'int',     default:5},  // t00153
+    prefetchAhead:  {type:'int',     default:2},
 
     // Shared clock
     useClock:       {type:'boolean', default:false},
     sliceZ:         {type:'int',     default:0},
 
-    // value→opacity mapping for x y v logs
+    // value→opacity mapping for x y v logs (used when vMax override not provided)
     vMin:           {type:'number',  default: 0.5},   // alpha=0 at/below this (if auto off)
     vMax:           {type:'number',  default: 6.0},   // alpha=255 at/above this (if auto off)
     vGamma:         {type:'number',  default: 1.0},   // >1 emphasizes highs
@@ -264,9 +269,9 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this._alphaDirty = false;
 
     // event structures
-    // t -> [x,y,v,r,g,b,aMax, x,y,v,r,g,b,aMax, ...]
+    // t -> [x,y,v,r,g,b,aMax,vMaxForSource,  x,y,v,...]
     this._eventsBySec = new Map();
-    this._eventStride = 7;
+    this._eventStride = 8;             // ⬅ now includes vMaxForSource
     this._expiresAt   = null;          // Int32Array size W*H (expiry second per cell)
     this._expiryBuckets = new Map();   // t -> [idx, idx, ...]
     this._logHasValues = false;        // true if any line had x y v
@@ -305,18 +310,18 @@ AFRAME.registerComponent('conformal-plane-stack', {
 
   _pad(n, d){ n = Math.trunc(n); return d > 0 ? String(n).padStart(d, '0') : String(n); },
 
-_buildPerTimeURL(t){
-  // supports ${t}, ${t5}, ${z}, ${z3}
-  const tRaw = this._pad(t, 0);
-  const tP   = this._pad(t, this.data.tDigits);
-  const zRaw = this.data.sliceZ|0;
-  const zP   = this._pad(zRaw, this.data.zDigits);
-  return this.data.perTimePattern
-    .replace('${t5}', tP)
-    .replace('${t}',  tRaw)
-    .replace('${z3}', zP)
-    .replace('${z}',  String(zRaw));
-},
+  _buildPerTimeURL(t){
+    // supports ${t}, ${t5}, ${z}, ${z3}
+    const tRaw = this._pad(t, 0);
+    const tP   = this._pad(t, this.data.tDigits);
+    const zRaw = this.data.sliceZ|0;
+    const zP   = this._pad(zRaw, this.data.zDigits);
+    return this.data.perTimePattern
+      .replace('${t5}', tP)
+      .replace('${t}',  tRaw)
+      .replace('${z3}', zP)
+      .replace('${z}',  String(zRaw));
+  },
 
   update(oldData={}) {
     if (!this._inst) return;
@@ -329,13 +334,15 @@ _buildPerTimeURL(t){
       mat.needsUpdate = true;
     }
 
-    // reload logs if paths/colors/caps changed
+    // reload logs if paths/colors/caps/maxes changed
     const wantReload =
-      (oldData.logSrc           !== this.data.logSrc)           ||
-      (oldData.logSrcs          !== this.data.logSrcs)          ||
-      (oldData.srcColors        !== this.data.srcColors)        ||
-      (oldData.srcMaxOpacities  !== this.data.srcMaxOpacities)  ||
-      (oldData.maxOpacity       !== this.data.maxOpacity);
+      (oldData.logSrc            !== this.data.logSrc)            ||
+      (oldData.logSrcs           !== this.data.logSrcs)           ||
+      (oldData.srcColors         !== this.data.srcColors)         ||
+      (oldData.srcMaxOpacities   !== this.data.srcMaxOpacities)   ||
+      (oldData.maxOpacity        !== this.data.maxOpacity)        ||
+      (oldData.srcValueMaxes     !== this.data.srcValueMaxes)     ||
+      (oldData.maxValue          !== this.data.maxValue);
 
     if (wantReload && this._W && this._H) {
       this._eventsBySec.clear();
@@ -470,15 +477,6 @@ _buildPerTimeURL(t){
     // per-cell expiry second (0 means inactive)
     this._expiresAt = new Int32Array(W * H);
 
-    // --- load logs & signal readiness ---
-    // try {
-    //   const list = this._parseList(this.data.logSrcs);
-    //   if (list.length) await this._loadLog(list);
-    //   else if (this.data.logSrc) await this._loadLog(this.data.logSrc);
-    //   this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
-    // } catch (e) {
-    //   console.warn('[conformal-plane-stack] failed to load plume log(s):', e);
-    // }
     try {
       const list = this._parseList(this.data.logSrcs);
       if (this.data.perTimePattern) {
@@ -624,28 +622,29 @@ _buildPerTimeURL(t){
   },
 
   async _loadOneTime(t){
-  if (!this._perTime) return;
-  if (this._eventsBySec.has(t)) return;            // already loaded
-  if (this._pendingLoads?.get(t)) return;          // already in flight
+    if (!this._perTime) return;
+    if (this._eventsBySec.has(t)) return;            // already loaded
+    if (this._pendingLoads?.get(t)) return;          // already in flight
 
-  const url = this._buildPerTimeURL(t);
-  const p = this._loadTextWithThree(url)
-    .then(txt => {
-      if (!txt || !txt.trim()) { return; }
-      // One line: "t  x y v  x y v ..."
-      const line = txt.trim().split(/\r?\n/)[0] || '';
-      if (!line) return;
-      this._ingestLog(line, this._W, this._H, null, this._parseHexColor(this.data.color||'#FFFFFF'), 255);
-    })
-    .catch(()=>{/* ignore missing frames */})
-    .finally(()=>{ this._pendingLoads.delete(t); });
+    const url = this._buildPerTimeURL(t);
+    const vMaxOverride = Number(this.data.perTimeValueMax) > 0 ? Number(this.data.perTimeValueMax) : 0;
 
-  this._pendingLoads.set(t, p);
-  await p; // let tick proceed once ingested
-},
+    const p = this._loadTextWithThree(url)
+      .then(txt => {
+        if (!txt || !txt.trim()) { return; }
+        // One line: "t  x y v  x y v ..."
+        const line = txt.trim().split(/\r?\n/)[0] || '';
+        if (!line) return;
+        this._ingestLog(line, this._W, this._H, null, this._parseHexColor(this.data.color||'#FFFFFF'), 255, vMaxOverride);
+      })
+      .catch(()=>{/* ignore missing frames */})
+      .finally(()=>{ this._pendingLoads.delete(t); });
 
+    this._pendingLoads.set(t, p);
+    await p; // let tick proceed once ingested
+  },
 
-  // ---- loader that supports per-source opacity caps ----
+  // ---- loader that supports per-source opacity caps and per-source vMax ----
   async _loadLog(filenameOrList) {
     // Build the raw source list
     let srcs = [];
@@ -665,7 +664,12 @@ _buildPerTimeURL(t){
     // Per-source max opacity caps (floats in [0,1])
     let caps = this._parseList(this.data.srcMaxOpacities).map(x => Math.max(0, Math.min(1, parseFloat(x))));
     while (caps.length < srcs.length) caps.push( (srcs.length === 1 ? Math.max(0, Math.min(1, parseFloat(this.data.maxOpacity))) || 1 : 1) );
-    
+
+    // Per-source value maxima (numbers > 0 enable per-source scaling)
+    let vMaxes = this._parseList(this.data.srcValueMaxes).map(x => Math.max(0, parseFloat(x)));
+    const singleMax = Math.max(0, Number(this.data.maxValue) || 0);
+    while (vMaxes.length < srcs.length) vMaxes.push(singleMax);
+
     // Reset event/scale state
     this._eventsBySec.clear();
     this._logHasValues = false;
@@ -676,13 +680,15 @@ _buildPerTimeURL(t){
     // Resolve URLs and load all files
     const urls = srcs.map(s => this._resolveSrc(s));
     const texts = await Promise.all(urls.map(u => this._loadTextWithThree(u)));
-    // Ingest each file’s text with its matching color & cap
+
+    // Ingest each file’s text with its matching color, cap, and vMax override
     for (let i = 0; i < texts.length; i++) {
       const capByte = Math.round( Math.max(0, Math.min(1, caps[i] ?? 1)) * 255 );
-      this._ingestLog(texts[i], this._W, this._H, vSamples, cols[i] || fb, capByte);
+      const vMaxOverride = Math.max(0, Number(vMaxes[i]) || 0); // 0 disables override
+      this._ingestLog(texts[i], this._W, this._H, vSamples, cols[i] || fb, capByte, vMaxOverride);
     }
 
-    // Finalize autoscale
+    // Finalize autoscale (only used when no per-source vMax override applies)
     if (this.data.vAutoScale && vSamples.length >= 8) {
       vSamples.sort((a,b)=>a-b);
       const pickQ = (q) => vSamples[Math.max(0, Math.min(vSamples.length-1, Math.round(q*(vSamples.length-1))))];
@@ -696,7 +702,7 @@ _buildPerTimeURL(t){
     if (!this.data.useClock) this._isPlaying = !!this.data.playOnStart;
   },
 
-  _ingestLog(text, W, H, vSamples, colorRGB, capByte) {
+  _ingestLog(text, W, H, vSamples, colorRGB, capByte, vMaxOverride = 0) {
     const lines = text.split(/\r?\n/);
     for (const line of lines) {
       const s = line.trim(); if (!s) continue;
@@ -736,14 +742,26 @@ _buildPerTimeURL(t){
         if (x<0 || x>=W || y<0 || y>=H) continue;
 
         const {r,g,b} = colorRGB;
-        arr.push(x, y, v, r, g, b, capByte);
+        // Push x,y,v,r,g,b,aCap,vMaxOverride (0 disables per-source vMax)
+        arr.push(x, y, v, r, g, b, capByte, vMaxOverride);
       }
     }
   },
 
-  // ---- map v → alpha [0..255] with optional gamma and autoscale ----
-  _valueToAlpha(v) {
+  // ---- map v → alpha [0..255] with optional gamma and optional vMax override ----
+  _valueToAlpha(v, vMaxOverride = 0) {
     if (this.data.vAbs) v = Math.abs(v);
+
+    // If per-source/per-time vMax is provided, use it and ignore autoscale/vMin/vMax
+    if (Number.isFinite(vMaxOverride) && vMaxOverride > 0) {
+      let n = vMaxOverride > 0 ? (v / vMaxOverride) : 0;
+      n = Math.max(0, Math.min(1, n));
+      const g = Number(this.data.vGamma) || 1;
+      if (g !== 1) n = Math.pow(n, g);
+      return Math.round(n * 255);
+    }
+
+    // Original path (autoscale or fixed vMin/vMax)
     let v0 = this.data.vMin, v1 = this.data.vMax;
     if (this.data.vAutoScale && Number.isFinite(this._vAutoMin) && Number.isFinite(this._vAutoMax)) {
       v0 = this._vAutoMin; v1 = this._vAutoMax;
@@ -767,149 +785,148 @@ _buildPerTimeURL(t){
   // =====================
   // Component tick ONLY
   // =====================
- async tick(timeMs, dtMs) {
-  if (!this._maskBytes || !this._maskTex) return;
+  async tick(timeMs, dtMs) {
+    if (!this._maskBytes || !this._maskTex) return;
 
-  // Determine play state + time source
-  let playing, simTimeNow;
-  if (this.data.useClock && this._clockSys) {
-    playing = this._clockSys.data.playing;
-    simTimeNow = this._clockSys.simTime;
-  } else {
-    playing = this._isPlaying;
-    const dtSec = (dtMs || 0) / 1000;
-    this._simTime += dtSec * (this.data.speed || 1);
-    simTimeNow = this._simTime;
-  }
+    // Determine play state + time source
+    let playing, simTimeNow;
+    if (this.data.useClock && this._clockSys) {
+      playing = this._clockSys.data.playing;
+      simTimeNow = this._clockSys.simTime;
+    } else {
+      playing = this._isPlaying;
+      const dtSec = (dtMs || 0) / 1000;
+      this._simTime += dtSec * (this.data.speed || 1);
+      simTimeNow = this._simTime;
+    }
 
-  // If paused, just flush pending texture updates at cadence
-  if (!playing) {
+    // If paused, just flush pending texture updates at cadence
+    if (!playing) {
+      this._accumUploadMs += (dtMs || 0);
+      if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
+        this._maskTex.needsUpdate = true;
+        this._alphaDirty = false;
+        this._accumUploadMs = 0;
+      }
+      return;
+    }
+
+    // Advance using whole seconds
+    const targetSec = Math.floor(simTimeNow);
+    while (this._lastProcessedSec < targetSec) {
+      const nextT = this._lastProcessedSec + 1;
+
+      // Per-time mode: ensure nextT is loaded before applying it.
+      if (this._perTime) {
+        if (!this._eventsBySec.has(nextT)) {
+          await this._loadOneTime(nextT);
+          // Optional prefetch
+          const ahead = Math.max(0, this.data.prefetchAhead|0);
+          for (let k = 1; k <= ahead; k++) {
+            const tt = nextT + k;
+            if (!this._eventsBySec.has(tt) && !this._pendingLoads?.get(tt)) {
+              this._loadOneTime(tt); // don't await
+            }
+          }
+          // If still not present (e.g., file missing), skip applying this second.
+          if (!this._eventsBySec.has(nextT)) {
+            this._lastProcessedSec = nextT; // Skip this second so we don’t get stuck
+            continue;
+          }
+        }
+      }
+
+      const t = ++this._lastProcessedSec;
+
+      // 1) expire cells that reach t
+      const expiring = this._expiryBuckets.get(t);
+      if (expiring && expiring.length) {
+        for (let i = 0; i < expiring.length; i++) {
+          const idx = expiring[i];
+          if (this._expiresAt[idx] === t) {
+            const j = idx * 4;
+            this._maskBytes[j + 3] = 0;   // alpha -> 0 (RGB can remain)
+            this._expiresAt[idx] = 0;
+            this._alphaDirty = true;
+          }
+        }
+        this._expiryBuckets.delete(t);
+      }
+
+      // 2) apply hits at t (octuples: x,y,v,r,g,b,aMax,vMaxForSource)
+      const hits = this._eventsBySec.get(t);
+      if (hits && hits.length) {
+        const stride = this._eventStride || 8;
+        for (let i = 0; i < hits.length; i += stride) {
+          const x    = hits[i],     y    = hits[i + 1];
+          const v    = hits[i + 2];
+          const r    = hits[i + 3], g    = hits[i + 4], b = hits[i + 5];
+          const aCap = hits[i + 6] | 0;                   // 0..255
+          const vMaxOverride = Number(hits[i + 7]) || 0; // 0 means "no override"
+
+          if (x >= 0 && x < this._W && y >= 0 && y < this._H) {
+            const idx = y * this._W + x;
+            const j   = idx * 4;
+
+            // Existing pixel
+            const aOld  = this._maskBytes[j + 3] | 0;
+            const aOldN = aOld / 255;
+
+            // New contribution
+            let aNew;
+            if (Number.isFinite(v)) {
+              const aFromV = this._valueToAlpha(v, vMaxOverride);
+              aNew = Math.min(aFromV, aCap);
+            } else {
+              aNew = aCap; // pairs mode = full within cap
+            }
+            const aNewN  = aNew / 255;
+
+            // Order-independent alpha combine:
+            const aOutN = 1 - (1 - aOldN) * (1 - aNewN);
+            const aOut  = Math.round(aOutN * 255);
+
+            // Premultiplied RGB accumulate:
+            const rOldP = (this._maskBytes[j    ] / 255) * aOldN;
+            const gOldP = (this._maskBytes[j + 1] / 255) * aOldN;
+            const bOldP = (this._maskBytes[j + 2] / 255) * aOldN;
+
+            const rNewP = (r / 255) * aNewN;
+            const gNewP = (g / 255) * aNewN;
+            const bNewP = (b / 255) * aNewN;
+
+            let rOut = 0, gOut = 0, bOut = 0;
+            if (aOutN > 1e-6) {
+              rOut = Math.round(255 * (rOldP + rNewP) / aOutN);
+              gOut = Math.round(255 * (gOldP + gNewP) / aOutN);
+              bOut = Math.round(255 * (bOldP + bNewP) / aOutN);
+            }
+
+            // Clamp & write back
+            rOut = rOut < 0 ? 0 : (rOut > 255 ? 255 : rOut);
+            gOut = gOut < 0 ? 0 : (gOut > 255 ? 255 : gOut);
+            bOut = bOut < 0 ? 0 : (bOut > 255 ? 255 : bOut);
+
+            this._maskBytes[j    ] = rOut;
+            this._maskBytes[j + 1] = gOut;
+            this._maskBytes[j + 2] = bOut;
+            this._maskBytes[j + 3] = aOut;
+
+            this._alphaDirty = true;
+
+            const expireAt = t + Math.max(1, this.data.holdSeconds | 0);
+            this._scheduleExpiry(idx, expireAt);
+          }
+        }
+      }
+    }
+
+    // Throttle texture uploads
     this._accumUploadMs += (dtMs || 0);
     if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
       this._maskTex.needsUpdate = true;
       this._alphaDirty = false;
       this._accumUploadMs = 0;
     }
-    return;
   }
-
-  // Advance using whole seconds
-  const targetSec = Math.floor(simTimeNow);
-  while (this._lastProcessedSec < targetSec) {
-    console.log(this._lastProcessedSec)
-    const nextT = this._lastProcessedSec + 1;
-
-    // Per-time mode: ensure nextT is loaded before applying it.
-    // If not loaded, fetch it (and optionally prefetch a couple ahead) and pause progression.
-    if (this._perTime) {
-      if (!this._eventsBySec.has(nextT)) {
-        await this._loadOneTime(nextT);
-        // Optional prefetch
-        const ahead = Math.max(0, this.data.prefetchAhead|0);
-        for (let k = 1; k <= ahead; k++) {
-          const tt = nextT + k;
-          if (!this._eventsBySec.has(tt) && !this._pendingLoads?.get(tt)) {
-            this._loadOneTime(tt); // don't await
-          }
-        }
-        // If still not present (e.g., file missing), skip applying this second.
-        if (!this._eventsBySec.has(nextT)) {
-        // Skip this second so we don’t get stuck at -1
-        this._lastProcessedSec = nextT;
-        continue;
-      }
-      }
-    }
-
-    const t = ++this._lastProcessedSec;
-
-    // 1) expire cells that reach t
-    const expiring = this._expiryBuckets.get(t);
-    if (expiring && expiring.length) {
-      for (let i = 0; i < expiring.length; i++) {
-        const idx = expiring[i];
-        if (this._expiresAt[idx] === t) {
-          const j = idx * 4;
-          this._maskBytes[j + 3] = 0;   // alpha -> 0 (RGB can remain)
-          this._expiresAt[idx] = 0;
-          this._alphaDirty = true;
-        }
-      }
-      this._expiryBuckets.delete(t);
-    }
-
-    // 2) apply hits at t (septuples: x,y,v,r,g,b,aMax)
-    const hits = this._eventsBySec.get(t);
-    if (hits && hits.length) {
-      const stride = this._eventStride || 7;
-      for (let i = 0; i < hits.length; i += stride) {
-        const x    = hits[i],     y    = hits[i + 1];
-        const v    = hits[i + 2];
-        const r    = hits[i + 3], g    = hits[i + 4], b = hits[i + 5];
-        const aCap = hits[i + 6] | 0;  // 0..255
-
-        if (x >= 0 && x < this._W && y >= 0 && y < this._H) {
-          const idx = y * this._W + x;
-          const j   = idx * 4;
-
-          // Existing pixel (old premultiplied terms)
-          const aOld  = this._maskBytes[j + 3] | 0;
-          const aOldN = aOld / 255;
-
-          // New contribution (respect per-source cap)
-          const aFromV = Number.isFinite(v) ? this._valueToAlpha(v) : 255;
-          const aNew   = Math.min(aFromV, aCap);
-          const aNewN  = aNew / 255;
-
-          // Order-independent alpha combine:
-          // a_out = 1 - (1 - a_old) * (1 - a_new)
-          const aOutN = 1 - (1 - aOldN) * (1 - aNewN);
-          const aOut  = Math.round(aOutN * 255);
-
-          // Premultiplied RGB accumulate:
-          // C_out_premul = C_old*a_old + C_new*a_new
-          const rOldP = (this._maskBytes[j    ] / 255) * aOldN;
-          const gOldP = (this._maskBytes[j + 1] / 255) * aOldN;
-          const bOldP = (this._maskBytes[j + 2] / 255) * aOldN;
-
-          const rNewP = (r / 255) * aNewN;
-          const gNewP = (g / 255) * aNewN;
-          const bNewP = (b / 255) * aNewN;
-
-          let rOut = 0, gOut = 0, bOut = 0;
-          if (aOutN > 1e-6) {
-            rOut = Math.round(255 * (rOldP + rNewP) / aOutN);
-            gOut = Math.round(255 * (gOldP + gNewP) / aOutN);
-            bOut = Math.round(255 * (bOldP + bNewP) / aOutN);
-          }
-
-          // Clamp & write back
-          rOut = rOut < 0 ? 0 : (rOut > 255 ? 255 : rOut);
-          gOut = gOut < 0 ? 0 : (gOut > 255 ? 255 : gOut);
-          bOut = bOut < 0 ? 0 : (bOut > 255 ? 255 : bOut);
-
-          this._maskBytes[j    ] = rOut;
-          this._maskBytes[j + 1] = gOut;
-          this._maskBytes[j + 2] = bOut;
-          this._maskBytes[j + 3] = aOut;
-
-          this._alphaDirty = true;
-
-          const expireAt = t + Math.max(1, this.data.holdSeconds | 0);
-          this._scheduleExpiry(idx, expireAt);
-        }
-      }
-    }
-  }
-
-  // Throttle texture uploads
-  this._accumUploadMs += (dtMs || 0);
-  if (this._alphaDirty && this._accumUploadMs >= (this.data.updateIntervalMs || 100)) {
-    this._maskTex.needsUpdate = true;
-    this._alphaDirty = false;
-    this._accumUploadMs = 0;
-  }
-}
-
-
 });
