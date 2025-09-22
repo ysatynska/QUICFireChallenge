@@ -28,7 +28,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
     // perf + look
     unlit:         { type: 'boolean', default: true },
-    coneOnly:      { type: 'boolean', default: true },
+    coneOnly:      { type: 'boolean', default: false },
     shaftRadius:   { type: 'number',  default: 0.03 },
     headFrac:      { type: 'number',  default: 0.25 },
     headRadiusMul: { type: 'number',  default: 2.0 },
