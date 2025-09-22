@@ -111,6 +111,7 @@ AFRAME.registerComponent('simulation-controls', {
   },
   
   tick: function (time, timeDelta) {
+    // OLD behavior: only vertical motion here, horizontal is handled by wasd-controls.
     if (!this.moveUp && !this.moveDown) return;
     const wasdState = this.cameraEl.getAttribute('wasd-controls');
     if (!wasdState || !wasdState.fly) return;
@@ -137,12 +138,11 @@ AFRAME.registerComponent('simulation-controls', {
     const speedValueEl = document.getElementById('speed-value');
 
     const navmeshMovSpeedSlider = document.getElementById('navmesh-mov-speed-slider');
-    const navmeshMovSpeedValue  = document.getElementById('navmesh-mov-speed-value');
+    const navmeshMovSpeedValue = document.getElementById('navmesh-mov-speed-value');
 
-    // Trees density controls
     const treePercentSlider = document.getElementById('tree-slider');
-    const treePercentValue  = document.getElementById('tree-value');
-
+    const treePercentValue = document.getElementById('tree-value');
+    
     const startBtn  = document.getElementById('initial-start-button');
     const pauseBtn  = document.getElementById('pause-resume-button');
     const resetBtn  = document.getElementById('reset-button');
@@ -152,7 +152,7 @@ AFRAME.registerComponent('simulation-controls', {
     const navmeshCB   = document.getElementById('toggle-navmesh'); 
     const statsCB     = document.getElementById('toggle-stats');
     const minimapCB   = document.getElementById('toggle-minimap');
-    const treesList   = document.getElementById('tree-filter');
+    const treesList   = document.getElementById('tree-filter');             // new multi-select filter
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
@@ -164,8 +164,8 @@ AFRAME.registerComponent('simulation-controls', {
     const miniMap     = sceneEl.components['minimap-overlay'];
 
     /* ---------- show panel ---------- */
-    loadingEl?.classList.add('hidden');
-    contentEl?.classList.remove('hidden');
+    loadingEl.classList.add('hidden');
+    contentEl.classList.remove('hidden');
 
     /* ---------- unchanged UI handlers ---------- */
     const initSpeed = fireLogs?.data.speed ?? 30;
@@ -177,24 +177,25 @@ AFRAME.registerComponent('simulation-controls', {
       treesEntity.setAttribute('fire-from-logs', 'speed', v);
     });
 
-    minimizeBtn?.addEventListener('click', () => {
+    minimizeBtn.addEventListener('click', () => {
       contentEl.classList.toggle('hidden');
       minimizeBtn.textContent = contentEl.classList.contains('hidden') ? '[+]' : '[-]';
     });
 
-    startBtn?.addEventListener('click', () => {
+    startBtn.addEventListener('click', () => {
       fireLogs?.play();
       startBtn.classList.add('hidden');
       pauseBtn.classList.remove('hidden');
       resetBtn.classList.remove('hidden');
     });
 
-    pauseBtn?.addEventListener('click', () => {
+    pauseBtn.addEventListener('click', () => {
       const playing = fireLogs?.togglePause();
       pauseBtn.textContent = playing ? 'Pause' : 'Resume';
     });
 
-    resetBtn?.addEventListener('click', () => {
+    resetBtn.addEventListener('click', () => {
+      // from NEW: ensure paused before reset, then full reset
       if (pauseBtn.textContent === 'Pause') pauseBtn.click();
       fireLogs?.resetSimulation();
       fireMgr?.extinguishAllFires();
@@ -202,10 +203,11 @@ AFRAME.registerComponent('simulation-controls', {
       pauseBtn.classList.add('hidden');
       resetBtn.classList.add('hidden');
       pauseBtn.textContent = 'Pause';
-      console.log('RESET!');
+      console.log("RESET!")
     });
 
     groundCB?.addEventListener('change', e => {
+      // if (fireLogs?.isPlaying) pauseBtn.click();
       const v = e.target.checked;
       if (fireMgr?.groundFiresA) {
         fireMgr.groundFiresA.visible = v;
@@ -213,19 +215,25 @@ AFRAME.registerComponent('simulation-controls', {
       }
     });
 
-    minimapCB?.addEventListener('change', e => {
+    minimapCB?.addEventListener('change', function (e) {
       if (!miniMap) return;
-      if (!e.target.checked) miniMap.setInvisible();
-      else miniMap.setVisible();
+      if (!e.target.checked) {
+        miniMap.setInvisible();
+      } else {
+        miniMap.setVisible();
+      }
     });
 
     treeFireCB?.addEventListener('change', e => {
-      const v = e.target.checked;
-      if (!fireMgr) return;
-      if (fireMgr.treeFires) fireMgr.treeFires.visible = v;
+      // if (fireLogs?.isPlaying) pauseBtn.click();
+        const v = e.target.checked;
+        if (!fireMgr) return;
+
+        // Trees (instanced)
+        if (fireMgr.treeFires) fireMgr.treeFires.visible = v;
     });
 
-    // ===== Tree density =====
+    // stable [0,1) per tree id
     function hash01(str) {
       let h = 1779033703 ^ str.length;
       for (let i = 0; i < str.length; i++) {
@@ -237,7 +245,8 @@ AFRAME.registerComponent('simulation-controls', {
       return (h >>> 0) / 4294967295;
     }
 
-    function thinByPercent(tt, percent, reason = 'thinning') {
+    // remove ~percent% of trees; respects other reasons (only clears our own)
+    function thinByPercent(tt, percent, reason = "thinning") {
       const p = Math.max(0, Math.min(100, Number(percent))) / 100;
       const list = tt.el?.treeDataList;
       const trees = Array.isArray(list) ? list : list instanceof Map ? Array.from(list.values()) : [];
@@ -248,65 +257,29 @@ AFRAME.registerComponent('simulation-controls', {
         if (shouldHide) {
           if (t.hiddenBy === null) hideTreeById(tt, t.id, reason);
         } else {
-          if (t.hiddenBy === reason) showTreeById(tt, t.id, reason);
+          if (t.hiddenBy === reason)  showTreeById(tt, t.id, reason);
         }
       }
     }
 
-    let _treeTimer = null;
-    treePercentSlider?.addEventListener('input', (e) => {
-      const keep = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-      const remove = 100 - keep;
-      treePercentValue.textContent = keep + '%';
-      clearTimeout(_treeTimer);
-      _treeTimer = setTimeout(() => thinByPercent(treeTerrain, remove), 120);
+    let _timer = null; //for debouncing
+    treePercentSlider.addEventListener('input', (e) => {
+      const keep = Math.max(0, Math.min(100, Number(e.target.value) || 0)); // slider = % kept
+      const remove = 100 - keep;                                           
+
+      treePercentValue.textContent = keep + '%'; // display % kept
+
+      clearTimeout(_timer);
+      _timer = setTimeout(() => thinByPercent(treeTerrain, remove), 120);   // pass % removed
     });
 
-    // ===== Wind arrows % (keepPercent on component) =====
-    const windEntities = Array.from(document.querySelectorAll('[wind-arrows-stack-stream]'));
-    const windPercentSlider = document.getElementById('wind-slider');
-    const windPercentValue  = document.getElementById('wind-value');
+    // ===== Species filter for INSTANCED trees (bucket-level) =====
+    // Plan: hide/show tree BUCKETS per species; keep fire (flame) logic per-species.
 
-    if (windEntities.length && windPercentSlider && windPercentValue) {
-      // Read from the live component data
-      const comp0 = windEntities[0].components['wind-arrows-stack-stream'];
-      const initialKeep = comp0?.data?.keepPercent ?? 100;
-      windPercentSlider.value = initialKeep;
-      windPercentValue.textContent = `${Math.round(initialKeep)}%`;
-
-      let _windTimer = null;
-      windPercentSlider.addEventListener('input', (e) => {
-        const keep = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-        windPercentValue.textContent = `${Math.round(keep)}%`;
-        clearTimeout(_windTimer);
-        _windTimer = setTimeout(() => {
-          // IMPORTANT: dash-case when setting a single prop via setAttribute
-          for (const el of windEntities) {
-            el.setAttribute('wind-arrows-stack-stream', 'keep-percent', keep);
-          }
-        }, 80);
-      });
-    }
-
-    const windToggleCB = document.getElementById('toggle-wind'); // NEW
-    // ===== Wind on/off toggle =====
-    if (windToggleCB && windEl) {
-      // reflect current component state if present
-      const compData = windEl.getAttribute('wind-arrows-stack-stream');
-      if (compData && typeof compData.enabled === 'boolean') {
-        windToggleCB.checked = compData.enabled;
-      }
-      windToggleCB.addEventListener('change', (e) => {
-        const enabled = !!e.target.checked;
-        windEl.setAttribute('wind-arrows-stack-stream', 'enabled', enabled);
-      });
-    }
-
-
-    // ===== Species filter for INSTANCED trees =====
     const ALL_SPECIES = new Set(['pine', 'aspen', 'oak', 'ash']);
     const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
 
+    // Fire matrices for tree flames
     function computeTreeFireMatrix(td) {
       const h = td.height * 1.5;
       const cd = td.crownDiameter * 2;
@@ -320,9 +293,10 @@ AFRAME.registerComponent('simulation-controls', {
       return m;
     }
 
+    // Toggle flames for all ACTIVE fires of a species
     function setSpeciesFlamesVisible(fireMgr, species, show) {
       if (!fireMgr?.treeFires) return;
-      const allowFlames = !window.treeFireCB || window.treeFireCB.checked;
+      const allowFlames = !window.treeFireCB || window.treeFireCB.checked; // respect global flames toggle if present
       fireMgr.activeFires.forEach(b => {
         if (b.type !== 'tree') return;
         const td = b.sourceObject;
@@ -334,13 +308,17 @@ AFRAME.registerComponent('simulation-controls', {
       fireMgr.treeFires.instanceMatrix.needsUpdate = true;
     }
 
+    // Main apply
     function applyTreeFilter(value) {
       const tt = treeTerrain;
       if (!treesEntity || !tt) return;
 
+      // Multi-select (Set or Array)
       if (value && (value instanceof Set || Array.isArray(value))) {
         const selected = value instanceof Set ? value : new Set(value);
+
         if (selected.size === 0) {
+          // none: hide all buckets + flames
           ALL_SPECIES.forEach(s => {
             setSpeciesBucketsVisible(tt, s, false);
             setSpeciesFlamesVisible(fireMgr, s, false);
@@ -348,6 +326,7 @@ AFRAME.registerComponent('simulation-controls', {
           treesEntity.currentTreeFilter = 'none';
           return;
         }
+
         const isAll = selected.size === ALL_SPECIES.size && [...selected].every(s => ALL_SPECIES.has(s));
         ALL_SPECIES.forEach(s => {
           const show = isAll || selected.has(s);
@@ -360,6 +339,7 @@ AFRAME.registerComponent('simulation-controls', {
       treesEntity.currentTreeFilter = value;
     }
 
+    // UI wiring
     treesList?.addEventListener('change', (e) => {
       const t = e.target;
       if (!t || !(t.matches && t.matches('input[type="checkbox"][name="species"]'))) return;
@@ -370,7 +350,6 @@ AFRAME.registerComponent('simulation-controls', {
       applyTreeFilter(checked);
     });
 
-    // ===== Stats toggle =====
     statsCB?.addEventListener('change', () => {
       if (statsCB.checked) sceneEl.setAttribute('stats', '');
       else sceneEl.removeAttribute('stats');
@@ -411,10 +390,12 @@ AFRAME.registerComponent('simulation-controls', {
 
 
 
-    // ===== Navmesh toggle =====
+    // ==========================
+    //         NAVMESH (OLD)
+    // ==========================
     const raycaster = new THREE.Raycaster();
 
-    const findLandingSpot = () => {
+    function findLandingSpot() {
       const planeMesh = planeEl.getObject3D('mesh');
       if (!planeMesh) return;
 
@@ -436,7 +417,7 @@ AFRAME.registerComponent('simulation-controls', {
       }
       console.log("Teleporting to corner...")
       teleportToCorner(planeMesh);
-    };
+    }
 
     function teleportCameraDown(height) {
       const {x,y,z} = cameraEl.getAttribute('position');
@@ -458,15 +439,21 @@ AFRAME.registerComponent('simulation-controls', {
       });
     }
 
+    // CHECKED = Fly Mode ON, Navmesh OFF. UNCHECKED = Fly Mode OFF, Navmesh ON.
     navmeshCB?.addEventListener('change', e => {
       const isGhostMode = e.target.checked;
       const navmeshConstraint = cameraEl.components['simple-navmesh-constraint'];
+
       if (isGhostMode) {
+        // Enable flying
         cameraEl.setAttribute('wasd-controls', 'fly', true);
-        if (navmeshConstraint) cameraEl.setAttribute('simple-navmesh-constraint', 'enabled', false);
+        if (navmeshConstraint) {
+          cameraEl.setAttribute('simple-navmesh-constraint', 'enabled', false);
+        }
       } else {
+        // Disable flying and enable navmesh
         cameraEl.setAttribute('wasd-controls', 'fly', false);
-        findLandingSpot();
+        findLandingSpot(); // Put camera on the ground
         if (navmeshConstraint) {
           cameraEl.setAttribute('simple-navmesh-constraint', 'enabled', true);
           navmeshConstraint.updateNavmeshEntities?.();
