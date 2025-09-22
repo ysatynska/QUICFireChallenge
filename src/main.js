@@ -4,7 +4,6 @@ import './components/plane.js';
 import './components/plume_beta.js';
 import './components/wind_stream.js';
 import './components/wind.js';
-import './components/wind.js';
 import './components/trees.js';
 import './components/camera.js';
 import './components/ui.js';
