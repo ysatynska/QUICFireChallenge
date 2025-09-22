@@ -972,17 +972,8 @@ AFRAME.registerComponent('fire-from-logs', {
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
       console.log('[fire-from-logs] Ready to load fire log.');
-      // if (high_fidelity) this.loadFile2(); else this.loadFile();
-      this.loadFile2(true);
-      // Wait for firelogs-ready, then download this.burnMap as JSON
-// this.el.addEventListener('firelogs-ready', () => {
-//   if (!this.burnMap) return console.warn('No burnMap to download.');
-//   const payload = [...this.burnMap].sort((a,b) => a[0]-b[0]).map(([t, coords]) => ({ t, coords }));
-//   const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-//   const url = URL.createObjectURL(blob); const a = document.createElement('a');
-//   a.href = url; a.download = 'burnMap.json'; a.click(); URL.revokeObjectURL(url);
-// }, { once: true });
-
+      // this.loadFile2(true);
+      this.loadFile();
     });
   },
 
@@ -1162,8 +1153,12 @@ setupReplay () {
                 }
                 const x = coord.x;
                 const y = coord.y;
-                const d = (coord.d ?? null);  
-                const s_mult = (d.size_mult ?? null);
+                const d = null;
+                const s_mult = [];
+                if (coord.d) {
+                  d = (coord.d ?? null);  
+                  if (d.size_mult)  { const s_mult = d.size_mult; }
+                }
                 const square = this.planeEl.squareFaces[y]?.[x];
                 if (!square) return; 
                 if (square.trees.length > 0) {

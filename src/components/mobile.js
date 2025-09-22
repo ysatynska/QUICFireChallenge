@@ -110,9 +110,9 @@ AFRAME.registerComponent('mobile-setup', {
         // Your custom behavior
         if (this.touchStarted && this.data.touchEnabled) {
           const t = e.touches[0];
-          this.pitchObject.rotation.x += 0.6 * Math.PI *
+          this.pitchObject.rotation.x -= 0.6 * Math.PI *
             (t.pageY - this.touchStart.y) / this.el.sceneEl.canvas.clientHeight;
-          this.yawObject.rotation.y += Math.PI *
+          this.yawObject.rotation.y -= Math.PI *
             (t.pageX - this.touchStart.x) / this.el.sceneEl.canvas.clientWidth;
 
           // Clamp pitch to [-90°, +90°]
@@ -182,9 +182,11 @@ AFRAME.registerComponent('mobile-setup', {
     };
 
     const mobileSetup = () => {
-        if (!AFRAME.utils.device.isMobile()) return;
+        // if (!AFRAME.utils.device.isMobile()) return;
+        if (! window.matchMedia('(pointer: coarse)').matches) return;
+        //replace with CSS check
         applyPatch();
-        hideMinimapAfterPlaneReady();
+        // hideMinimapAfterPlaneReady();
         document.getElementById('minimize-button').click(); //minimize controls
         removeMovementControls();
     };

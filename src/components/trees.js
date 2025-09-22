@@ -118,8 +118,8 @@ AFRAME.registerComponent("tree-terrain", {
       if (elevation === null) continue;
 
       // per-tree attrs (unchanged)
-      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .1 : .3;
-      const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3]) / 2 : 5;
+      const radius = tree_csv_data[6] ? parseFloat(tree_csv_data[6]) * .2 : .3;
+      const height = tree_csv_data[3] ? parseFloat(tree_csv_data[3])  : 5;
       const species = this.data.spcdOptions[(i / this.data.every_n_th_tree) % 4];
       const size =
         height < 3  ? 'xxsmall' :
