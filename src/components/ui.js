@@ -81,7 +81,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     // ===== Movement (from OLD version) =====
     // Vertical movement only (I/K) when wasd-controls.fly is true.
-    this.cameraEl = document.querySelector('#player-rig');
+    this.cameraEl = document.querySelector('#camera');
     this.moveUp = false;
     this.moveDown = false;
 
@@ -152,7 +152,7 @@ AFRAME.registerComponent('simulation-controls', {
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
-    const cameraEl    = document.querySelector('#player-rig'); // local ref for reliability
+    const cameraEl    = document.querySelector('#camera'); // local ref for reliability
     const planeEl     = document.querySelector('#segmented-plane');
     const fireLogs    = treesEntity.components['fire-from-logs'];
     const fireMgr     = treesEntity.components['fire-manager'];
@@ -351,39 +351,21 @@ AFRAME.registerComponent('simulation-controls', {
       else sceneEl.removeAttribute('stats');
     });
 
-    // ===== Movement speed sliders (kept) =====
-    // movSpeedSlider.value      = sceneSpeed * 2;
-    // movSpeedValueEl.textContent = `${movSpeedSlider.value} m/s`;
-    // movSpeedSlider.addEventListener('input', e => {
-    //   const real   = parseFloat(e.target.value);
-    //   const scene  = real / 2;
-    //   // movSpeedValueEl.textContent = `${real.toFixed(1)} m/s`;
-    //   cameraEl.setAttribute('camera-controls', 'speed', scene);
-    // });
+    const wasdControls = cameraEl?.components?.['wasd-controls'];
 
-    // const wasdControls = cameraEl.getAttribute('wasd-controls');
-    // const initialAcceleration = wasdControls?.acceleration ?? 0.5;
+    const initialAcceleration = wasdControls?.data?.acceleration ?? 20;
 
-    // if (navmeshMovSpeedSlider) {
-      
-    //   navmeshMovSpeedSlider.value = initialAcceleration;
-    //   navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)}`;
-    //   navmeshMovSpeedSlider.addEventListener('input', e => {
-    //     console.log(cameraEl.components['movement-controls'])
-    //     const newAcceleration = parseFloat(e.target.value);
-    //     navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} `;
-    //     cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
-    //   });
-    // }
+    if (navmeshMovSpeedSlider && navmeshMovSpeedValue) {
+      navmeshMovSpeedSlider.value = String(initialAcceleration);
+      navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)}`;
+
       navmeshMovSpeedSlider.addEventListener('input', e => {
-        // const newSpeed = parseFloat(e.target.value);
-        // navmeshMovSpeedValue.textContent = `${newSpeed.toFixed(1)} `;
-        // cameraEl.setAttribute('movement-controls', 'speed', newSpeed);
-        const wasdControls = cameraEl.getAttribute('movement-controls');
-        console.log(wasdControls);
+        const newAcceleration = parseFloat(e.target.value);
+        console.log(newAcceleration);
+        navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} `;
+        cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
       });
-
-
+    }
 
     // ==========================
     //         NAVMESH (OLD)
@@ -429,7 +411,7 @@ AFRAME.registerComponent('simulation-controls', {
       console.log(planeEl.spawnCorner);
       cameraEl.setAttribute('position', {
         x: planeEl.spawnCorner.x,
-        y: planeEl.spawnCorner.y,
+        y: planeEl.spawnCorner.y + 0.8,
         z: planeEl.spawnCorner.z
       });
     }
