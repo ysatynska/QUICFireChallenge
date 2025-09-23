@@ -1,3 +1,4 @@
+import { vizConfig } from '/src/config.js';
 /**
  * Component: compass-rotate
  *
@@ -72,20 +73,37 @@ AFRAME.registerComponent('simulation-controls', {
       console.error('Controls could not find #trees-entity on initial load.');
       return;
     }
-    const x = plumeEl.components['conformal-plume-stack-manager'];
-    const zCount = x ? x.data.zCount : 10;
-    console.log(plumeEl.layersLoaded);
-    if ((plumeEl.layersLoaded ) && (plumeEl.layersLoaded ?? -1) >= zCount) {
-      this.setupControls(treesEntity);
-    } else {
-      plumeEl.addEventListener('conformal-plume-all-ready', () => {
-        if ((plumeEl.layersLoaded | 0) >= (zCount | 0)) {
-          console.log(`===${plumeEl.layersLoaded}`);
-          this.setupControls(treesEntity);
-        } else {
-          return;
-        }
+
+    if (vizConfig.fidelity === "high"){
+      const x = plumeEl.components['conformal-plume-stack-manager'];
+      const zCount = x ? x.data.zCount : 10;
+      console.log(plumeEl.layersLoaded);
+      if ((plumeEl.layersLoaded ) && (plumeEl.layersLoaded ?? -1) >= zCount) {
+        this.setupControls(treesEntity);
+      } else {
+        plumeEl.addEventListener('conformal-plume-all-ready', () => {
+          if ((plumeEl.layersLoaded | 0) >= (zCount | 0)) {
+            console.log(`===${plumeEl.layersLoaded}`);
+            this.setupControls(treesEntity);
+          } else {
+            return;
+          }
+        });
+      }
+    }
+    else if (vizConfig.fidelity === "low"){
+    if (!treesEntity) {
+      console.error('Controls could not find #trees-entity on initial load.');
+      return;
+    }
+    if (!treesEntity.all_trees_loaded) {
+      treesEntity.addEventListener('all-trees-loaded', () => {
+        this.setupControls(treesEntity);
       });
+    } else {
+      this.setupControls(treesEntity);
+    }
+
     }
 
     // ===== Movement (from OLD version) =====
