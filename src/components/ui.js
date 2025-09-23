@@ -69,22 +69,27 @@ AFRAME.registerComponent('simulation-controls', {
   init () {
     const treesEntity = document.querySelector('#trees-entity');
     const plumeEl = document.querySelector('#plumes');
+    const sceneEl = this.el;
     if (!treesEntity) {
       console.error('Controls could not find #trees-entity on initial load.');
       return;
     }
+
+    const checkSkybox = (treesEntity, sceneEl) => {
+      if (sceneEl.skyboxLoaded) this.setupControls(treesEntity);
+      else sceneEl.addEventListener('skybox-loaded', () => this.setupControls(treesEntity));
+    };
 
     if (vizConfig.fidelity === "high"){
       const x = plumeEl.components['conformal-plume-stack-manager'];
       const zCount = x ? x.data.zCount : 10;
       console.log(plumeEl.layersLoaded);
       if ((plumeEl.layersLoaded ) && (plumeEl.layersLoaded ?? -1) >= zCount) {
-        this.setupControls(treesEntity);
+        checkSkybox(treesEntity, sceneEl)
       } else {
         plumeEl.addEventListener('conformal-plume-all-ready', () => {
           if ((plumeEl.layersLoaded | 0) >= (zCount | 0)) {
-            console.log(`===${plumeEl.layersLoaded}`);
-            this.setupControls(treesEntity);
+            checkSkybox(treesEntity, sceneEl)
           } else {
             return;
           }
@@ -98,10 +103,10 @@ AFRAME.registerComponent('simulation-controls', {
     }
     if (!treesEntity.all_trees_loaded) {
       treesEntity.addEventListener('all-trees-loaded', () => {
-        this.setupControls(treesEntity);
+        checkSkybox(treesEntity, sceneEl)
       });
     } else {
-      this.setupControls(treesEntity);
+      checkSkybox(treesEntity, sceneEl)
     }
 
     }
@@ -815,6 +820,221 @@ AFRAME.registerComponent('initialize-arrow', {
     this.el.object3D.rotation.set(-r.x, 0, -r.z);
   }
 });
+AFRAME.registerComponent('emissions-mburnt-stats', {
+  schema: { updateIntervalMs: { type: 'number', default: 1000 } },
+  init () {
+    const v = vizConfig;
+    this.fireDir = `/data/${v.scenario}_data/stats/`;
+    this.filenames = [`total_emissions.csv`, `total_mass_burnt.csv`];
+    const treesEntity = document.querySelector('#trees-entity');
+    this.fireLogs = treesEntity.components['fire-from-logs'];
+    this.fireMan = treesEntity.components['fire-manager'];
+
+    // Data containers
+    this.massBurnt = { byTime: new Map(), rows: [] };     // { time -> { massKg, massPct } }
+    this.emissions = { byTime: new Map(), rows: [] };     // { time -> { co2, pm25 } }
+
+    this.hasLoaded = false;
+    // Load both, then emit when done
+    const [emissionsFile, massFile] = this.filenames;
+
+    Promise.allSettled([
+      this.loadAndParse(emissionsFile, 'emissions'),
+      this.loadAndParse(massFile, 'mass')
+    ]).then(() => {
+      this.hasLoaded = true;
+      this.el.emit('stats-loaded', { massBurnt: this.massBurnt, emissions: this.emissions });
+    });
+    this.isPaused = false;
+    this.isStopped = true;
+    this.currTime = 0;
+    this._lastHudUpdateMs = 0;
+
+    // HUD internals
+    this._hudEl = null;
+    this._hudLastTime = null;
+    this._prevIdle = true;
+    this._lastVals = { co2: null, pm25: null, massKg: null, massPct: null };
+  },
+
+  tick(time) {
+    if (!this.hasLoaded) return;
+
+    this.isPaused = !this.fireLogs.isPlaying && (this.fireLogs.simulationTime > 0 || this.fireLogs.lastProcessedTime >= 0);
+    this.isStopped = !this.fireLogs.isPlaying && this.fireLogs.simulationTime === 0 && this.fireLogs.lastProcessedTime === -1;
+
+    if (this.isStopped) {
+      this._removeHUD();
+      this._hudLastTime = null;
+      this._prevIdle = true;
+      this._lastVals = { co2: null, pm25: null, massKg: null, massPct: null };
+      return;
+    } else if (this._prevIdle) {
+      this._ensureHUD();
+      this._prevIdle = false;
+    }
+
+    if (this.isPaused) return;
+
+    this.currTime = this.fireLogs.simulationTime;
+
+    // throttle
+    if (time - this._lastHudUpdateMs < this.data.updateIntervalMs) return;
+    this._lastHudUpdateMs = time;
+
+    const t = Math.floor(this.currTime);
+    if (t !== this._hudLastTime) {
+      const e = this.emissions.byTime.get(t);
+      const m = this.massBurnt.byTime.get(t);
+      if (e || m) {
+        this._renderHUD(t, e, m);
+        this._hudLastTime = t;
+      }
+    }
+  },
+
+  async loadAndParse (filename, kind) {
+    const url = `${this.fireDir}${filename}`;
+    try {
+      const txt = await fetch(url).then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+        return r.text();
+      });
+
+      const rows = this.parseCSV(txt);
+      const startIdx = this.hasHeader(rows) ? 1 : 0;
+
+      for (let i = startIdx; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.length === 0) continue;
+
+        const time = this.toNumberOrString(r[0]);
+
+        if (kind === 'mass') {
+          // total_mass_burnt.csv: col0=time, col1=mass burnt kg, col2=mass burnt %
+          const massKg = parseFloat(r[1]);
+          const massPct = parseFloat(r[2]);
+          this.massBurnt.byTime.set(time, { massKg, massPct });
+          this.massBurnt.rows.push({ time, massKg, massPct });
+        } else if (kind === 'emissions') {
+          // total_emissions.csv: col0=time, col4=total cumulative CO2, col5=total cumulative PM2.5
+          const co2 = parseFloat(r[4]);
+          const pm25 = parseFloat(r[5]);
+          this.emissions.byTime.set(time, { co2, pm25 });
+          this.emissions.rows.push({ time, co2, pm25 });
+        }
+      }
+    } catch (err) {
+      console.error(`[emissions-mburnt-stats] Failed reading ${url}`, err);
+    }
+  },
+
+  // Simple CSV parser (no quoted field handling needed for numeric-only files)
+  parseCSV (text) {
+    return text
+      .trim()
+      .split(/\r?\n/)
+      .filter(l => l.trim().length)
+      .map(line => line.split(',').map(s => s.trim()));
+  },
+
+  hasHeader (rows) {
+    if (!rows || rows.length === 0) return false;
+    const first = rows[0][0];
+    const n = Number(first);
+    // If first field of first row is not numeric, treat first row as header
+    return Number.isNaN(n);
+  },
+
+  toNumberOrString (val) {
+    const n = Number(val);
+    return Number.isNaN(n) ? val : n;
+  },
+
+  // ----- HUD helpers (no changes to existing systems, just DOM overlay) -----
+  _ensureHUD () {
+    if (this._hudEl) return;
+    const el = document.createElement('div');
+    el.id = 'emissions-mburnt-hud';
+    Object.assign(el.style, {
+      position: 'fixed',
+      bottom: '12px',
+      left: '12px',
+      zIndex: 10000,
+      background: 'rgba(0,0,0,0.55)',
+      color: '#fff',
+      fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif',
+      fontSize: '14px',
+      lineHeight: '1.2',
+      padding: '10px 12px',
+      borderRadius: '10px',
+      boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+      pointerEvents: 'none',
+      whiteSpace: 'nowrap',
+      minWidth: '220px'
+    });
+    el.innerHTML = `
+      <div style="font-weight:600; margin-bottom:6px;">Wildfire Stats</div>
+      <div id="hud-time">t: — s</div>
+      <div id="hud-em-co2">CO₂: —</div>
+      <div id="hud-em-pm25">PM2.5: —</div>
+      <div id="hud-mb-kg">Mass Burnt: — kg</div>
+      <div id="hud-mb-pct">Burnt: —%</div>
+    `;
+    document.body.appendChild(el);
+    this._hudEl = el;
+  },
+
+  _removeHUD () {
+    if (!this._hudEl) return;
+    this._hudEl.remove();
+    this._hudEl = null;
+  },
+
+  _fmtNum (v, digits = 0) {
+    if (!Number.isFinite(v)) return '—';
+    return v.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  },
+
+  _renderHUD (t, e, m) {
+    this._ensureHUD();
+    const el = this._hudEl;
+    if (!el) return;
+
+    // pull new values when present; otherwise fall back to last known
+    const co2    = (e && Number.isFinite(e.co2))       ? e.co2       : this._lastVals.co2;
+    const pm25   = (e && Number.isFinite(e.pm25))      ? e.pm25      : this._lastVals.pm25;
+    const massKg = (m && Number.isFinite(m.massKg))    ? m.massKg    : this._lastVals.massKg;
+    const massPct= (m && Number.isFinite(m.massPct))   ? m.massPct   : this._lastVals.massPct;
+
+    // update cache only for values we actually received
+    if (e) {
+      if (Number.isFinite(e.co2))  this._lastVals.co2  = e.co2;
+      if (Number.isFinite(e.pm25)) this._lastVals.pm25 = e.pm25;
+    }
+    if (m) {
+      if (Number.isFinite(m.massKg))  this._lastVals.massKg  = m.massKg;
+      if (Number.isFinite(m.massPct)) this._lastVals.massPct = m.massPct;
+    }
+
+    // format (keep '—' only if we truly have no prior value)
+    const co2Text  = Number.isFinite(co2)     ? this._fmtNum(co2, 0)     + ' kg CO₂' : '—';
+    const pm25Text = Number.isFinite(pm25)    ? this._fmtNum(pm25, 0)    + ' g PM2.5' : '—';
+    const mbKgText = Number.isFinite(massKg)  ? this._fmtNum(massKg, 0)  + ' kg' : '— kg';
+    const mbPcText = Number.isFinite(massPct) ? this._fmtNum(massPct, 1) + '%' : '—%';
+
+    el.querySelector('#hud-time').textContent    = `t: ${t} s`;
+    el.querySelector('#hud-em-co2').textContent  = `CO₂: ${co2Text}`;
+    el.querySelector('#hud-em-pm25').textContent = `PM2.5: ${pm25Text}`;
+    el.querySelector('#hud-mb-kg').textContent   = `Mass Burnt: ${mbKgText}`;
+    el.querySelector('#hud-mb-pct').textContent  = `Burnt: ${mbPcText}`;
+  },
+
+  remove () {
+    this._removeHUD();
+  }
+});
+
 
 
 

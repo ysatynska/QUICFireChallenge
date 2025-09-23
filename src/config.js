@@ -21,7 +21,6 @@ if (window.VIZ_CONFIG.fidelity === "low" && typeof document !== 'undefined') {
   onReady(() => {
     // list of selectors  you want removed
     ['#plumes', '#winds'].forEach((sel) => {
-      console.log("sel");
       document.querySelectorAll(sel).forEach(
         (el) => el.remove()
       );

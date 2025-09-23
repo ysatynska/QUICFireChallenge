@@ -1028,96 +1028,105 @@ async loadFile2(flip = false) {
   const text = await res.text();
   const planeH = 343;
 
+  function cin(str, delim = " ") {
+    const idx = str.indexOf(delim);
+    if (idx === -1) return [str, ""];
+    const token = str.slice(0, idx);
+    let remainder = str.slice(idx + delim.length);
+    // remove leading spaces from remainder
+    let i = 0;
+    while (i < remainder.length && remainder[i] === ' ') i++;
+    remainder = remainder.slice(i);
+    return [token, remainder];
+  }
+
   const burnMap = new Map();
 
   const lines = text.split(/\r?\n/);
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     let line = lines[lineIdx].trim();
-    if (!line) continue; // skip empty lines if any
+    const coords = []; // moved inside per line
 
-    const arraysRaw = line.match(/\[[^\]]*\]/g) || [];
-    const parseA = (s) => {
-      const nums = s.slice(1, -1).trim().split(/\s+/).filter(Boolean).map(Number);
-      const out = [];
-      for (let i = 0; i < nums.length; i++) {
-        const v = nums[i];
-        if (v !== 1) out.push([i + 1, v]); // 1-based index
-      }
-      return out; // e.g. "[1 1 1 1 1 1 2 4]" -> [[7, 2], [8, 4]]
-    };
+    let Str; [Str, line] = cin(line);
+    const t = Number(Str);
 
-    // Remove bracketed arrays (single-line) entirely: [ ...numbers... ]
-    line = line.replace(/\[[^\]]*\]/g, "");
+    [Str, line] = cin(line);
+    const n = Number(Str);
 
-    // Tokenize remaining numbers
-    const tokens = line.trim().split(/\s+/);
-    if (tokens.length < 2) {
-      throw new Error(`Line ${lineIdx + 1}: expected at least 't n', got ${tokens.length} token(s).`);
-    }
+    for (let i = 0; i < n; ++i) {
+      [Str, line] = cin(line);
+      const x = Number(Str);
 
-    // Parse t, n as integers
-    const t = Number(tokens[0]);
-    const n = Number(tokens[1]);
+      [Str, line] = cin(line);
+      let y = Number(Str);
+      if(flip) y = 343 - y;
 
-    if (!Number.isInteger(t)) {
-      throw new Error(`Line ${lineIdx + 1}: 't' must be an integer, got "${tokens[0]}".`);
-    }
-    if (!Number.isInteger(n) || n < 0) {
-      throw new Error(`Line ${lineIdx + 1}: 'n' must be a non-negative integer, got "${tokens[1]}".`);
-    }
+      [Str, line] = cin(line);
+      const d1 = Number(Str);
 
-    // After removing arrays, each coord contributes exactly 4 tokens: x y d1 d2
-    const expectedLen = 2 + 4 * n;
-    if (tokens.length !== expectedLen) {
-      throw new Error(
-        `Line ${lineIdx + 1}: token count mismatch (got ${tokens.length}, expected ${expectedLen}).`
-      );
-    }
+      [Str, line] = cin(line);
 
-    // t must not repeat across lines
-    if (burnMap.has(t)) {
-      throw new Error(`Line ${lineIdx + 1}: duplicate t=${t} encountered.`);
-    }
-    const coords = [];
-    const seenXY = new Set(); // to enforce "coords never repeat" within a line
-
-    for (let i = 0; i < n; i++) {
-      const base = 2 + i * 4;
-      const x = Number(tokens[base + 0]);
-      let y = Number(tokens[base + 1]); 
-      const d1 = Number(tokens[base + 2]);
-      const a2 = parseA(arraysRaw[i * 2 + 1]);
-      // const d2 = Number(tokens[base + 3]); // explicitly ignored
-      
-      if(flip) y = planeH - y;
-
-      if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(d1)) {
-        throw new Error(
-          `Line ${lineIdx + 1}, coord ${i + 1}: x, y, d must be integers (got x="${tokens[base]}", y="${tokens[base+1]}", d="${tokens[base+2]}").`
-        );
+      let tok;
+      if (Str.includes('[')) {
+        tok = Str;
+      } else {
+        [tok, line] = cin(line);
       }
 
-      const key = `${x},${y}`;
-      if (seenXY.has(key)) {
-        throw new Error(`Line ${lineIdx + 1}, coord ${i + 1}: duplicate coordinate (${x}, ${y}).`);
+      let arr1 = [];
+      let chunk = tok;
+      let li = chunk.indexOf('[');
+      if (li !== -1) chunk = chunk.slice(li + 1);
+
+      for (;;) {
+        let ri = chunk.indexOf(']');
+        if (ri !== -1) {
+          let before = chunk.slice(0, ri);
+          if (before) {
+            let parts = before.split(' ');
+            for (let i = 0; i < parts.length; i++) if (parts[i]) arr1.push(Number(parts[i]));
+          }
+          break;
+        } else {
+          if (chunk) {
+            let parts = chunk.split(' ');
+            for (let i = 0; i < parts.length; i++) if (parts[i]) arr1.push(Number(parts[i]));
+          }
+          [chunk, line] = cin(line);
+        }
       }
-      seenXY.add(key);
 
-      coords.push({ x, y, d: d1 , size_mult: a2});
-    }
+      [tok, line] = cin(line);
+      let arr2 = [];
+      chunk = tok;
+      li = chunk.indexOf('[');
+      if (li !== -1) chunk = chunk.slice(li + 1);
 
-    // Final sanity: we must have exactly n coords
-    if (coords.length !== n) {
-      throw new Error(
-        `Line ${lineIdx + 1}: parsed ${coords.length} coordinates, expected ${n}.`
-      );
+      for (;;) {
+        const ri = chunk.indexOf(']');
+        if (ri !== -1) {
+          const before = chunk.slice(0, ri);
+          if (before) {
+            const parts = before.split(' ');
+            for (let i = 0; i < parts.length; i++) if (parts[i]) arr2.push(Number(parts[i]));
+          }
+          break;
+        } else {
+          if (chunk) {
+            const parts = chunk.split(' ');
+            for (let i = 0; i < parts.length; i++) if (parts[i]) arr2.push(Number(parts[i]));
+          }
+          [chunk, line] = cin(line);
+        }
+      }
+
+      coords.push({ x, y, d: d1, size_mult: arr2, perc_burnt: arr1 }); // push per coord
     }
 
     burnMap.set(t, coords);
   }
-  
-  // Expose it on the component; no return as requested
   this.burnMap = burnMap;
+
   this.simulationReady = true;
   this.setupReplay();
   this.el.emit('firelogs-ready', { comp: this });

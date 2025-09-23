@@ -105,7 +105,8 @@
   </div>
   </div>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
+  <a-scene emissions-mburnt-stats
+           minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
            simulation-controls 
            exr-environment-map="src: /assets/atlases/sky.exr;"
            conformal-plume="speed: 30; playing: false"
@@ -194,7 +195,7 @@
     </a-camera>
 
     <a-entity id="trees-entity"
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 10;"
+      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 100;"
       fire-manager fire-from-logs="speed: 30">
     </a-entity>
   </a-scene>
