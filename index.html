@@ -20,8 +20,8 @@
     <section class="group">
       <h2 class="group-title">Fire scenario</h2>
       <select id="scenario" name="scenario" class="select">
-        <option value="rx_fire">Prescribed Fire (rx_fire)</option>
         <option value="big_fire">Big Fire (big_fire)</option>
+        <option value="rx_fire">Prescribed Fire (rx_fire)</option>
       </select>
     </section>
 
@@ -29,19 +29,42 @@
     <section class="group">
       <h2 class="group-title">Data fidelity</h2>
       <ul class="list">
-        <li class="row">
-          <input type="radio" id="low_fid" name="fidelity" value="low" checked>
-          <label for="low_fid">Low fidelity</label>
-        </li>
+      <li class="row">
+        <input type="radio" id="low_fid" name="fidelity" value="low" checked>
+        <label for="low_fid">Low fidelity</label>
+
+        <details class="option-details">
+          <summary class="details-link">Details</summary>
+          <div class="details-body">
+            <ul>
+              <li>Heightmap and treedata from QF output</li>
+              <li>Fire spread from QF output</li>
+              <li>Each tree's time on fire is the same</li>
+            </ul>
+          </div>
+        </details>
+      </li>
+
         <li class="row">
           <input type="radio" id="high_fid" name="fidelity" value="high">
           <label for="high_fid">High fidelity</label>
+
+          <details class="option-details">
+            <summary class="details-link">Details</summary>
+            <div class="details-body">
+            <ul>
+              <li>Heightmap and treedata from QF output</li>
+              <li>Fire spread and each tree's time on fire from QF output</li>
+              <li>Smoke and wind from QF Output</li>
+            </ul>
+            </div>
+          </details>
         </li>
       </ul>
     </section>
 
     <!-- Wind -->
-    <section class="group">
+    <section hidden class="group">
       <h2 class="group-title">Wind</h2>
       <div class="row">
         <input type="checkbox" id="include_wind" name="include_wind" value="1">
