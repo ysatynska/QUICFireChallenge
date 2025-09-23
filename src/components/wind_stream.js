@@ -5,7 +5,7 @@ import { vizConfig } from '/src/config.js';
 AFRAME.registerComponent('wind-arrows-stack-stream', {
   schema: {
     demSrc:        { type: 'string',  default: `/data/${vizConfig.scenario}_data/terrain/dem.csv`},
-    base:          { type: 'string',  default: `/data/${vizConfig.scenario}_data/wind_logs_tiled/arrows_qu` },
+    base:          { type: 'string',  default: `/data/${vizConfig.scenario}_data/wind_stream` },
     zStart:        { type: 'int',     default: 0 },
     zEnd:          { type: 'int',     default: 25 },
     zDigits:       { type: 'int',     default: 3 },
