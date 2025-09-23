@@ -398,12 +398,12 @@ AFRAME.registerComponent('simulation-controls', {
 
     function teleportCameraDown(height) {
       const {x,y,z} = cameraEl.getAttribute('position');
-      cameraEl.setAttribute('position', { x: x, y: y - (height - 0.8) + 0.01, z: z });
+      cameraEl.setAttribute('position', { x: x, y: y - (height - 1.6) + 0.01, z: z });
     }
 
     function teleportCameraUp(height){
       const {x,y,z} = cameraEl.getAttribute('position');
-      cameraEl.setAttribute('position', { x: x, y: y + (height + 0.8) - 0.01, z: z });
+      cameraEl.setAttribute('position', { x: x, y: y + (height + 1.6) - 0.01, z: z });
     }
 
     //doesnt work for some godforsaken reason. replacement overrwriting pos w translating curr pos
@@ -411,7 +411,7 @@ AFRAME.registerComponent('simulation-controls', {
       console.log(planeEl.spawnCorner);
       cameraEl.setAttribute('position', {
         x: planeEl.spawnCorner.x,
-        y: planeEl.spawnCorner.y + 0.8,
+        y: planeEl.spawnCorner.y + 1.6,
         z: planeEl.spawnCorner.z
       });
     }

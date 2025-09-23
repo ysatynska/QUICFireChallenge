@@ -222,7 +222,7 @@ AFRAME.registerComponent("add-elevation", {
       this.el.spawnCorner = worldCorner;
       camEl.setAttribute('position', {
         x: worldCorner.x,
-        y: worldCorner.y + 0.8,
+        y: worldCorner.y + 1.6,
         z: worldCorner.z
       });
     }
@@ -261,7 +261,7 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
     enabled: { default: true },
     navmesh: { default: '' },
     fall: { default: 0.5 },
-    height: { default: 0.8 },
+    height: { default: 1.6 },
     exclude: { default: '' },
     xzOrigin: { default: '' }
   },
