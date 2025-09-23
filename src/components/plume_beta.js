@@ -282,10 +282,10 @@ AFRAME.registerComponent('conformal-plane-stack', {
     this._onGlobalReset = (e) => this.reset(e?.detail?.simTime ?? 0);
     this.el.sceneEl.addEventListener('conformal-plume-reset', this._onGlobalReset);
 
-    const t = document.querySelector(this.data.attachTo);
+    const t = document.querySelector("#trees-entity");
     if (!t) return console.error('[conformal-plane-stack] attachTo not found');
     const ready = () => this._build(t);
-    if (t.hasFinished) ready(); else t.addEventListener('plane-completed', ready, {once:true});
+    if (t.hasFinished) ready(); else t.addEventListener('all-trees-loaded', ready, {once:true});
   },
 
   // External controls
@@ -492,7 +492,7 @@ _buildPerTimeURL(t){
           this._clockSys.resetClock(startT);
         } else {
           this._simTime = startT;
-          this._isPlaying = true;   // local clock auto-play
+          this._isPlaying = false;   // local clock auto-play
         }
 
         // PRELOAD the first file so the loop can advance immediately

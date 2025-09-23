@@ -111,7 +111,25 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     // y flip setting
     this._yFlipped = !!this.data.yFlipped;
 
-    // NEW: prevent startup flash — do NOT draw at init if sim is paused
+    // --- MODIFICATION START ---
+    // Add a state to wait for the trees to be loaded
+    this._isReady = false;
+    this._treesEntity = this.el.sceneEl.querySelector('#trees-entity');
+
+    this._onAllTreesLoaded = this._onAllTreesLoaded.bind(this); // Bind for event listener
+
+    if (this._treesEntity) {
+      this._treesEntity.addEventListener('all-trees-loaded', this._onAllTreesLoaded);
+    } else {
+      console.warn('[wind-arrows-stack-stream] Could not find #trees-entity. Arrows will not load.');
+    }
+  },
+
+  _onAllTreesLoaded () {
+    console.log('[wind-arrows-stack-stream] Received all-trees-loaded event. Initializing.');
+    this._isReady = true;
+
+    // Now, perform the original startup logic
     const simPlayingAtBoot = !!this._clockSys?.data?.playing;
     if (this.data.enabled && simPlayingAtBoot) {
       const t0 = this.data.useClock ? Math.max(0, Math.floor((this._clockSys?.simTime) || 0)) : (this.data.startT|0);
@@ -154,6 +172,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
   },
 
   tick () {
+    if (!this._isReady) return;
     const useClock = !!this.data.useClock;
     if (useClock && !this._clockSys) return;
 
@@ -196,6 +215,13 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
   remove () {
     this.el.sceneEl.removeEventListener('conformal-plume-reset', this._onPlumeReset);
+    
+    // --- MODIFICATION START ---
+    if (this._treesEntity) {
+      this._treesEntity.removeEventListener('all-trees-loaded', this._onAllTreesLoaded);
+    }
+    // --- MODIFICATION END ---
+    
     this._reqId++;
     for (const { im } of this._layers.values()) {
       if (im) {

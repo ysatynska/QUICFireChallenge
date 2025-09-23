@@ -136,7 +136,6 @@
 
     <!-- Streamed wind -->
     <a-entity
-      id = "wind-ent"
       wind-arrows-stack-stream="
         indexUrl: /data/wind_stream/index.json;
         demSrc: /data/terrain/dem.csv;
@@ -163,7 +162,7 @@
       additive: false; wireframe: false;
       baseOffsetY: 1; spacing: 1.0;
       holdSeconds: 180; updateIntervalMs: 100;
-      startWhenAllReady:true; autoStart:true; clockSpeed:1
+      startWhenAllReady:false; autoStart:false; clockSpeed:1
     "></a-entity>
 
     <a-camera 
