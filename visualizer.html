@@ -94,6 +94,12 @@
       <div class="control-row checkbox">
         <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
       </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-wind" type="checkbox" checked> Show Wind</label>
+      </div>
+      <div class="control-row checkbox">
+        <label><input id="toggle-wind" type="checkbox" checked> Show Smoke</label>
+      </div>
     </div>
 
   </div>
@@ -138,13 +144,13 @@
     </a-entity>
 
     <!-- Streamed wind -->
-    <a-entity
+    <!-- <a-entity
       wind-arrows-stack-stream="
         sample: bilinear;
         xyScale: 1;
         lift: 0.02;
         lengthScale: 0.12;
-        color: #90D5FF;
+        color: #0000FF;
         skip: 0;
         zBaseMeters: 0;
         zStepMeters: 1.0;
@@ -152,67 +158,20 @@
         zStart: 1;
         zEnd: 15;
       ">
-    </a-entity>
+    </a-entity> -->
 
     <!-- Plume -->
-    <a-entity id="plumes"
-      conformal-plume-stack-manager="
-        attachTo: #segmented-plane;
-        zStart: 0; zCount: 1; zStep: 1; digits: 3;
-
-        patternColors: #9C9387;
-        patternMaxOpacities:[0.99];
-        baseOffsetY: 1; spacing: 1.0;
-        opacity: 0.95; additive: false; wireframe: false;
-
-        holdSeconds: 180; updateIntervalMs: 100;
-
-        startWhenAllReady: true; autoStart: false; clockSpeed: 30
-      ">
-    </a-entity>
-    <!-- <a-entity conformal-plume-stack-manager="
-  attachTo:#segmented-plane;
-  zStart:0; zCount:10; zStep:1; digits:3;
-  logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt;
-  patternColors:#FF0000;
-  patternMaxOpacities:[0.99,0.35];
-  additive: false; wireframe: false;
-  baseOffsetY: 1; spacing: 1.0;
-  holdSeconds: 180; updateIntervalMs: 100;
-  startWhenAllReady:true; autoStart:true; clockSpeed:1
-"></a-entity> -->
-
-    <!-- <a-entity
-      id="plumeManager"
-      conformal-plume-stack-manager="
-        attachTo: #segmented-plane;
-
-        zStart: 0;
-        zCount: 24;
-        zStep: 1;
-        digits: 3;
-        logPattern: fire_reaction_rate_z${z}.txt;
-
-        baseOffsetY: 1.5;
-        spacing: 1.0;
-
-        opacity: 0.45;
-        color: #ff0000;
-        wireframe: false;
-        additive: false;
-        stride: 1;
-        checkerPreview: false;
-        polygonEps: 2;
-
-        holdSeconds: 360;
-        updateIntervalMs: 100;
-
-        startWhenAllReady: true;
-        autoStart: false;
-        clockSpeed: 30
-      "
-    ></a-entity> -->
-
+    <a-entity conformal-plume-stack-manager="
+      attachTo:#segmented-plane;
+      zStart:0; zCount:10; zStep:1; digits:3;
+      logPatterns:/pm_emissions_logs/pm_emissions_z${z}.txt, /plume/plume_z${z}.txt;
+      patternColors:#121212, #bbbbbb;
+      additive: false; wireframe: false;
+      baseOffsetY: 1; spacing: 1.0;
+      holdSeconds: 180; updateIntervalMs: 100;
+      startWhenAllReady:false; autoStart:false; clockSpeed:1
+    "></a-entity>
+    
     <a-camera 
       id="camera"
       look-controls="magicWindowTrackingEnabled: false"

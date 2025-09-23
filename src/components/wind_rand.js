@@ -1,21 +1,23 @@
-// wind-arrows-stack-stream.js
+// src/components/wind-arrows-stack-streambin.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { vizConfig } from '/src/config.js';
 
-AFRAME.registerComponent('wind-arrows-stack-stream', {
+AFRAME.registerComponent('wind-arrows-stack-streambin', {
   schema: {
-    demSrc:        { type: 'string',  default: '/data/terrain/dem.csv' },
-    base:          { type: 'string',  default: '/data/wind_logs_tiled/arrows_qu' },
-    zStart:        { type: 'int',     default: 0 },
+    // Same external API as the CSV version
+    demSrc:        { type: 'string',  default: `/data/${vizConfig.scenario}_data/terrain/dem.csv` },
+    // Folder that contains global index.json, z###.index.json and z###.bin
+    base:          { type: 'string',  default: `/data/${vizConfig.scenario}_data/wind_stream` },
+
+    zStart:        { type: 'int',     default: 1 },   // your layers start at 1
     zEnd:          { type: 'int',     default: 25 },
     zDigits:       { type: 'int',     default: 3 },
     tDigits:       { type: 'int',     default: 5 },
-    randPerFrame:   { type: 'boolean', default: false }, // re-sample each time step
-    randSeed:       { type: 'int',     default: 1337 },
 
     xyScale:       { type: 'number',  default: 1 },
     lift:          { type: 'number',  default: 0.02 },
     ghostPad:      { type: 'int',     default: 0 },
-    sample:        { type: 'string',  default: 'bilinear' },
+    sample:        { type: 'string',  default: 'bilinear' }, // DEM sampling
     lengthScale:   { type: 'number',  default: 0.12 },
     color:         { type: 'color',   default: '#1e90ff' },
     skip:          { type: 'int',     default: 100 },
@@ -31,9 +33,9 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     // perf + look
     unlit:         { type: 'boolean', default: true },
     coneOnly:      { type: 'boolean', default: false },
-    shaftRadius:   { type: 'number',  default: 0.06 },
+    shaftRadius:   { type: 'number',  default: 0.03 },
     headFrac:      { type: 'number',  default: 0.25 },
-    headRadiusMul: { type: 'number',  default: 3 },
+    headRadiusMul: { type: 'number',  default: 2.0 },
     radialSegs:    { type: 'int',     default: 4 },
 
     // filters / stability
@@ -42,9 +44,10 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     stableSteps:   { type: 'number',  default: 10 },
     stabilityTTL:  { type: 'int',     default: 20 },
 
+    // Fallback; per-layer yFlip from index overrides this
     yFlipped:      { type: 'boolean', default: true },
 
-    // Thin field by percentage (0–100 kept). Wired to UI.
+    // Thin field by percentage (0–100 kept)
     keepPercent:   { type: 'number',  default: 100 },
 
     // Staggering
@@ -53,37 +56,41 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
     logMissing:    { type: 'boolean', default: true },
 
-    // NEW: master toggle
-    enabled:       { type: 'boolean', default: true }, // set false to hide/stop
+    // master toggle
+    enabled:       { type: 'boolean', default: true },
   },
 
   async init () {
     this._root   = this.el.sceneEl.object3D;
 
-    // clock wiring
+    // clock
     this._clockSys     = this.el.sceneEl.systems['conformal-plume'] || null;
     this._prevPlaying  = this._clockSys ? !!this._clockSys.data.playing : false;
 
-    // request/cancellation + progression state
+    // state
     this._reqId        = 0;
     this._inflight     = false;
     this._pendingT     = null;
     this._lastLoadedT  = -1;
 
-    // shared material
+    // material
     this._sharedMat = this.data.unlit
       ? new THREE.MeshBasicMaterial({ color: new THREE.Color(this.data.color) })
       : new THREE.MeshStandardMaterial({ color: new THREE.Color(this.data.color) });
 
-    // base geometry
+    // geometry
     this._baseGeo = this._makeArrowBaseGeometry(
       this.data.shaftRadius, this.data.headFrac, this.data.headRadiusMul, this.data.radialSegs, this.data.coneOnly
     );
 
-    // per-layer record: z -> { im, alloc, cache(Map), track(Map), _lastSweepT }
-    this._layers = new Map();
+    // caches
+    this._layers      = new Map();      // z -> { im, alloc, cache(Map t->Float64Array), track(Map), _lastSweepT, meta }
+    this._metaByZ     = new Map();      // z -> meta from global+per-z index
+    this._zTimes      = new Map();      // z -> array of {t,offset,length,count}
+    this._binCache    = new Map();      // z -> ArrayBuffer (full bin fallback)
+    this._rangeOK     = new Map();      // z -> boolean (server supports Range)
 
-    // reset → clear & (maybe) render that simTime
+    // reset wiring
     this._onPlumeReset = (e) => {
       this._hardReset();
       this._reqId++;
@@ -91,7 +98,6 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
         (e?.detail?.simTime != null) ? e.detail.simTime :
         (this._clockSys?.simTime || 0)
       ));
-      // NEW: only queue a load if playing AND enabled; otherwise stay blank
       const playing = !!this._clockSys?.data?.playing;
       if (this.data.enabled && playing) {
         this._pendingT = t;
@@ -100,20 +106,40 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     };
     this.el.sceneEl.addEventListener('conformal-plume-reset', this._onPlumeReset);
 
-    // DEM load
+    // DEM
     try {
       const demTxt = await fetch(this.data.demSrc).then(r => { if (!r.ok) throw new Error(`DEM HTTP ${r.status}`); return r.text(); });
       const { W, H, grid } = this._parseDEM(demTxt, this.data.demSkipFirstRow);
       this._W = W; this._H = H; this._grid = grid;
     } catch (e) {
-      console.error('[wind-arrows-stack-stream] DEM load failed:', e);
+      console.error('[wind-arrows-stack-streambin] DEM load failed:', e);
       return;
     }
 
-    // y flip setting
+    // default y flip (overridden per-layer)
     this._yFlipped = !!this.data.yFlipped;
 
-    // NEW: prevent startup flash — do NOT draw at init if sim is paused
+    // Wait for trees (if present)
+    this._isReady = false;
+    this._treesEntity = this.el.sceneEl.querySelector('#trees-entity');
+    this._onAllTreesLoaded = this._onAllTreesLoaded.bind(this);
+    if (this._treesEntity) this._treesEntity.addEventListener('all-trees-loaded', this._onAllTreesLoaded);
+
+    // Global pack index
+    try {
+      await this._loadGlobalPackIndex();
+    } catch (e) {
+      console.error('[wind-arrows-stack-streambin] pack index load failed:', e);
+      return;
+    }
+
+    if (!this._treesEntity) this._onAllTreesLoaded();
+  },
+
+  _onAllTreesLoaded () {
+    if (this._isReady) return;
+    this._isReady = true;
+
     const simPlayingAtBoot = !!this._clockSys?.data?.playing;
     if (this.data.enabled && simPlayingAtBoot) {
       const t0 = this.data.useClock ? Math.max(0, Math.floor((this._clockSys?.simTime) || 0)) : (this.data.startT|0);
@@ -122,19 +148,40 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     }
   },
 
+  async _loadGlobalPackIndex () {
+    const url = this._join(this.data.base, 'index.json');
+    const meta = await this._fetchJSON(url);
+    if (!meta || !Array.isArray(meta.layers)) throw new Error('bad index.json');
+
+    this._metaByZ.clear();
+    for (const L of meta.layers) {
+      const z = Number(L.z);
+      if (!Number.isFinite(z)) continue;
+      this._metaByZ.set(z, {
+        z,
+        bin:         String(L.bin || `z${String(z).padStart(this.data.zDigits,'0')}.bin`),
+        index:       String(L.index || `z${String(z).padStart(this.data.zDigits,'0')}.index.json`),
+        headerBytes: (L.headerBytes ?? 4)|0,
+        recordBytes: (L.recordBytes ?? 10)|0,
+        uvwScale:    Number(L.uvwScale ?? 1/32767),
+        yFlip:       (typeof L.yFlip === 'boolean' ? L.yFlip : this._yFlipped),
+        gridH:       (L.gridH ?? this._H)|0,
+        timesteps:   (L.timesteps ?? null)
+      });
+    }
+  },
+
   update (oldData) {
     if (!oldData) return;
     const d = this.data;
 
-    // NEW: respond to enabled toggle
+    // enable/disable
     if (oldData.enabled !== d.enabled) {
       if (!d.enabled) {
-        // turn OFF → stop loading and hide everything immediately
         this._reqId++;
         this._inflight = false;
         for (const rec of this._layers.values()) if (rec.im) rec.im.visible = false;
       } else {
-        // turn ON → make current meshes visible; if sim is playing, (re)render now
         for (const rec of this._layers.values()) if (rec.im) rec.im.visible = true;
         const playing = !!this._clockSys?.data?.playing;
         if (playing) {
@@ -145,9 +192,9 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       }
     }
 
-    // color / lighting change
+    // material change
     if (oldData.color !== d.color || oldData.unlit !== d.unlit) {
-      if (this._sharedMat) this._sharedMat.dispose?.();
+      this._sharedMat?.dispose?.();
       this._sharedMat = d.unlit
         ? new THREE.MeshBasicMaterial({ color: new THREE.Color(d.color) })
         : new THREE.MeshStandardMaterial({ color: new THREE.Color(d.color) });
@@ -156,10 +203,9 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
   },
 
   tick () {
+    if (!this._isReady) return;
     const useClock = !!this.data.useClock;
     if (useClock && !this._clockSys) return;
-
-    // NEW: master enable gate
     if (!this.data.enabled) return;
 
     const sysPlaying = this._clockSys?.data?.playing;
@@ -169,19 +215,14 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       ? Math.max(0, Math.floor((this._clockSys?.simTime) || 0))
       : (this.data.startT|0);
 
-    // toggle handling
     if (playing !== this._prevPlaying) {
       this._prevPlaying = playing;
       this._reqId++;
       this._inflight = false;
-      if (playing) {
-        this._pendingT = currentT;
-        this._kickLoad();
-      }
+      if (playing) { this._pendingT = currentT; this._kickLoad(); }
       return;
     }
 
-    // NEW: when paused, do nothing (prevents any drawing while paused)
     if (!playing) return;
 
     const targetT = currentT;
@@ -198,6 +239,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
   remove () {
     this.el.sceneEl.removeEventListener('conformal-plume-reset', this._onPlumeReset);
+    if (this._treesEntity) this._treesEntity.removeEventListener('all-trees-loaded', this._onAllTreesLoaded);
     this._reqId++;
     for (const { im } of this._layers.values()) {
       if (im) {
@@ -211,7 +253,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
   // ---------------- loader ----------------
   async _kickLoad () {
-    if (!this.data.enabled) return;          // NEW: don’t load when disabled
+    if (!this.data.enabled) return;
     if (this._inflight || this._pendingT == null) return;
     const reqId = this._reqId;
     const t = this._pendingT;
@@ -284,6 +326,126 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     return R1 * (1 - dy) + R2 * dy;
   },
 
+  // ---------- binary helpers ----------
+  _join (a, b) { return `${a.replace(/\/+$/,'')}/${String(b).replace(/^\/+/,'')}`; },
+
+  async _fetchJSON (url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} @ ${url}`);
+    return res.json();
+  },
+
+  async _ensureZMeta (z) {
+    // load per-z index.json once
+    if (this._zTimes.has(z)) return;
+    const meta = this._metaByZ.get(z);
+    if (!meta) throw new Error(`no meta for z=${z}`);
+    const url = this._join(this.data.base, meta.index);
+    const idx = await this._fetchJSON(url);
+    // Per-z overrides (prefer per-z values if present)
+    const combined = {
+      ...meta,
+      W: Number(idx.W ?? meta.W ?? this._W),
+      H: Number(idx.H ?? meta.gridH ?? this._H),
+      yFlip: (typeof idx.yFlip === 'boolean' ? idx.yFlip : meta.yFlip),
+      xScale: Number(idx.xScale ?? 1),
+      uvwScale: Number(idx.uvwScale ?? meta.uvwScale)
+    };
+    this._metaByZ.set(z, combined);
+    if (!Array.isArray(idx.times)) throw new Error(`bad times[] for z=${z}`);
+    this._zTimes.set(z, idx.times.map(t => ({
+      t: t.t|0, offset: t.offset|0, length: t.length|0, count: t.count|0
+    })));
+  },
+
+  async _fetchRangeOrBin (z, start, length) {
+    // Try HTTP Range first; if it fails once for this z, fall back to full-bin fetch/caching.
+    const meta = this._metaByZ.get(z);
+    const binURL = this._join(this.data.base, meta.bin);
+
+    // If we already know Range is OK
+    if (this._rangeOK.get(z) === true) {
+      const r = await fetch(binURL, { headers: { 'Range': `bytes=${start}-${start+length-1}` } });
+      if (r.status === 206) return r.arrayBuffer();
+      // If server changed its mind, fall back
+      this._rangeOK.set(z, false);
+    } else if (this._rangeOK.get(z) === false) {
+      // Already decided to use full-bin cache
+    } else {
+      // Unknown: probe with a tiny range
+      try {
+        const probe = await fetch(binURL, { headers: { 'Range': `bytes=0-0` } });
+        if (probe.status === 206) {
+          this._rangeOK.set(z, true);
+          const r = await fetch(binURL, { headers: { 'Range': `bytes=${start}-${start+length-1}` } });
+          if (r.status === 206) return r.arrayBuffer();
+          this._rangeOK.set(z, false);
+        } else {
+          this._rangeOK.set(z, false);
+        }
+      } catch {
+        this._rangeOK.set(z, false);
+      }
+    }
+
+    // Full-bin fallback (cache once)
+    let buf = this._binCache.get(z);
+    if (!buf) {
+      const r = await fetch(binURL);
+      if (!r.ok) throw new Error(`HTTP ${r.status} on ${binURL}`);
+      buf = await r.arrayBuffer();
+      this._binCache.set(z, buf);
+    }
+    return buf.slice(start, start+length);
+  },
+
+  _decodeRecordsToFloatArray (z, abuf, recCount) {
+    // Format from your config: headerBytes=4 (uint32 timestep), recordBytes=10 (5x int16)
+    // Record layout: x(uint16), y(uint16), u(int16), v(int16), w(int16)
+    const meta = this._metaByZ.get(z);
+    const dv   = new DataView(abuf);
+    const out  = new Float64Array(recCount * 5);
+    const uvwScale = meta.uvwScale || 1.0;
+
+    // We assume little-endian; change if your files are big-endian.
+    const LE = true;
+
+    let p = meta.headerBytes|0;
+    for (let n = 0; n < recCount; n++) {
+      const x = dv.getUint16(p, LE); p += 2;
+      const y = dv.getUint16(p, LE); p += 2;
+      const u = dv.getInt16 (p, LE); p += 2;
+      const v = dv.getInt16 (p, LE); p += 2;
+      const w = dv.getInt16 (p, LE); p += 2;
+
+      const i5 = n*5;
+      out[i5 + 0] = x;
+      out[i5 + 1] = y;
+      out[i5 + 2] = u * uvwScale;
+      out[i5 + 3] = v * uvwScale;
+      out[i5 + 4] = w * uvwScale;
+    }
+    return out;
+  },
+
+  _pickTimeSlice (z, tInt) {
+    const times = this._zTimes.get(z);
+    if (!times || !times.length) return null;
+    // If global meta lists timesteps, support wrapping; else clamp
+    const meta = this._metaByZ.get(z);
+    let t = tInt|0;
+    if (Number.isFinite(meta.timesteps) && meta.timesteps > 0) {
+      t = t % meta.timesteps;
+    } else {
+      if (t < times[0].t) t = times[0].t;
+      if (t > times[times.length-1].t) t = times[times.length-1].t;
+    }
+    // Direct lookup: times are dense from your sample, but do a small search
+    // Assumes times[i].t === i for dense packing; otherwise find by t
+    const idx = (t >= 0 && t < times.length && times[t].t === t) ? t : times.findIndex(e => e.t === t);
+    return (idx >= 0 ? times[idx] : null);
+  },
+
   // ---------- per-time load ----------
   async _loadAndRenderAll (tInt, reqId) {
     if (reqId !== this._reqId) return;
@@ -302,39 +464,54 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
 
       const z = z0 + ((k + phase) % span);
 
+      // Ensure per-z metadata and times table loaded
+      try { await this._ensureZMeta(z); } catch (e) {
+        if (this.data.logMissing) console.warn(`[windbin] missing meta z=${z}: ${e?.message||e}`);
+        continue;
+      }
+
       let rec = this._layers.get(z);
       if (!rec) {
         rec = { im: null, alloc: 0, cache: new Map(), track: new Map(), _lastSweepT: -1 };
         this._layers.set(z, rec);
       }
 
-      const url = this._pathFor(z, tInt);
-      let toks = rec.cache.get(url);
+      // Pick correct timeslice
+      const slot = this._pickTimeSlice(z, tInt);
+      if (!slot) {
+        if (this.data.logMissing) console.warn(`[windbin] no timeslot z=${z} t=${tInt}`);
+        if (rec.im) rec.im.count = 0;
+        continue;
+      }
+
+      const cacheKey = slot.t|0;
+      let toks = rec.cache.get(cacheKey);
       if (!toks) {
+        const meta = this._metaByZ.get(z);
+        const start = slot.offset|0;
+        const length = slot.length|0;
+
         try {
-          const txt = await fetch(url).then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.text();
-          });
+          const abuf = await this._fetchRangeOrBin(z, start, length);
           if (reqId !== this._reqId) return;
-          const line  = (txt.trim().split(/\r?\n/).filter(Boolean).pop() || '');
-          const parts = line.trim().split(/\s+/);
-          if (!parts.length) throw new Error('empty file');
-          parts.shift(); // leading timestep
-          if (!parts.length) throw new Error('no tokens after timestep');
-          toks = new Float64Array(parts.map(Number)); // x y u v w ...
-          rec.cache.set(url, toks);
-        } catch (e) {
-          if (this.data.logMissing) {
-            console.warn(`[wind] missing/empty z=${z} t=${tInt}: ${url} (${e?.message||e})`);
+
+          // Validate size (header + count*recordBytes)
+          const expect = (meta.headerBytes|0) + (slot.count|0) * (meta.recordBytes|0);
+          if (abuf.byteLength !== expect) {
+            console.warn(`[windbin] size mismatch z=${z} t=${slot.t}: got ${abuf.byteLength}, expect ${expect}`);
           }
+
+          toks = this._decodeRecordsToFloatArray(z, abuf, slot.count|0);
+          rec.cache.set(cacheKey, toks);
+        } catch (e) {
+          if (this.data.logMissing) console.warn(`[windbin] fetch/decode failed z=${z} t=${slot.t}: ${e?.message||e}`);
           if (rec.im) rec.im.count = 0;
           continue;
         }
       }
 
       if (reqId !== this._reqId) return;
-      this._renderLayer(rec, z, toks, tInt);
+      this._renderLayer(rec, z, toks, slot.t|0);
       updated++;
     }
 
@@ -344,37 +521,33 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     }
   },
 
-  _pathFor (zInt, tInt) {
-    const pad = (n,d)=>String(Math.max(0,n)).padStart(d,'0');
-    const z = pad(zInt, this.data.zDigits);
-    const t = pad(tInt, this.data.tDigits);
-    return `${this.data.base.replace(/\/+$/,'')}/z${z}/t${t}.txt`;
-  },
-
-  _hash4 (x, y, z, s) {
-    let h = (x|0) * 374761393 ^ (y|0) * 668265263 ^ (z|0) * 2147483647 ^ (s|0) * 1597334677;
+  // ---------- Instanced draw ----------
+  _hash2D (x, y, z) {
+    let h = (x|0) * 374761393 + (y|0) * 668265263 + (z|0) * 2147483647;
     h = (h ^ (h >>> 13)) * 1274126177;
     h = (h ^ (h >>> 16));
     return (h >>> 0) / 4294967295;
   },
 
-  // ---------- Instanced draw ----------
   _renderLayer (rec, z, a, tInt) {
     if (!a?.length) { if (rec.im) rec.im.count = 0; return; }
 
-    const xyS      = this.data.xyScale;
+    const meta     = this._metaByZ.get(z) || {};
+    const xyS      = this.data.xyScale * (meta.xScale || 1);
     const pad      = (this.data.ghostPad|0);
-    const zLift    = this.data.zBaseMeters + z * this.data.zStepMeters;
+    const zLift    = this.data.zBaseMeters + (z * this.data.zStepMeters);
     const skipN    = Math.max(1, this.data.skip|0);
     const minAbsW  = Math.abs(this.data.minAbsW || 0);
     const cosThresh= Math.cos((this.data.angleEpsDeg||0) * Math.PI / 180);
     const stableSec= Math.max(0, this.data.stableSteps||0);
     const keepP    = Math.max(0, Math.min(100, this.data.keepPercent)) / 100;
 
+    const gridH    = (meta.gridH|0) || (meta.H|0) || this._H|0;
+    const yFlip    = (typeof meta.yFlip === 'boolean') ? meta.yFlip : this._yFlipped;
+
     const track = rec.track;
     const survivors = [];
 
-    const salt = (this.data.randPerFrame ? (tInt|0) : 0) ^ (this.data.randSeed|0);
     for (let i=0, n=0; i+4<a.length; i+=5, n++){
       if ((n % skipN)!==0) continue;
 
@@ -386,9 +559,9 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       const xIdx = a[i], yIdx = a[i+1];
       const xi = (xIdx + pad);
       const yRaw = (yIdx + pad);
-      const yi = this._yFlipped ? yRaw : (this._H - 1 - yRaw);
+      const yi = yFlip ? (gridH - 1 - yRaw) : yRaw;
 
-      if (keepP < 0.999 && this._hash4(xi, yi, z, salt) > keepP) continue;
+      if (keepP < 0.999 && this._hash2D(xi, yi, z) > keepP) continue;
 
       let dx = u, dy = w, dz = -v;
       const invLen = 1.0 / Math.max(1e-12, Math.hypot(dx,dy,dz));
@@ -440,7 +613,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       rec.alloc = Math.max(needed, 1);
     }
 
-    // honor enabled visibility (if it was toggled off and on)
+    // honor enabled visibility
     rec.im.visible = this.data.enabled;
 
     const im   = rec.im;
@@ -459,9 +632,9 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       const xIdx = a[i],   yIdx = a[i+1];
       const u    = a[i+2], v   = a[i+3], w = a[i+4];
 
-      const xi = (xIdx + pad);
-      const yRaw = (yIdx + pad);
-      const yi = this._yFlipped ? 343 - yRaw : (this._H - 1 - yRaw);
+      const xi = (xIdx + this.data.ghostPad);
+      const yRaw = (yIdx + this.data.ghostPad);
+      const yi = yFlip ? (gridH - 1 - yRaw) : yRaw;
 
       const h = (this.data.sample === 'bilinear') ? this._hBilinear(xi, yi) : this._hNearest(xi, yi);
 
@@ -469,6 +642,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
       dir.set(u, w, -v).normalize();
       quat.setFromUnitVectors(up, dir);
 
+      // keep slender, length handled by base geometry proportions
       scl.set(1, 3, 1);
 
       mat.compose(pos, quat, scl);
@@ -483,7 +657,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     if (coneOnly) {
       const len = 1.0;
       const head = new THREE.ConeGeometry(shaftR*headMul, len, Math.max(3, radialSegs|0), 1, true);
-      head.translate(0, len*10, 0);
+      head.translate(0, len*0.5, 0);
       head.computeVertexNormals();
       return head;
     }
