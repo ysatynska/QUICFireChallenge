@@ -114,7 +114,13 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
 
       let logAttr = {};
       if (pats.length) {
-        const resolved = pats.map(p => p.replace('${z}', pad(zVal, this.data.digits)));
+        const zStr = pad(zVal, this.data.digits);
+        const base = `/data/${vizConfig.scenario}_data`;
+
+        const resolved = pats.map(p => {
+          const replaced = p.replace('${z}', zStr);
+          return `${base.replace(/\/+$/, '')}/${replaced.replace(/^\/+/, '')}`;
+        });
         logAttr.logSrcs = resolved;
         if (cols.length) logAttr.srcColors = cols;
         if (caps.length) logAttr.srcMaxOpacities = caps.join(',');
@@ -285,7 +291,7 @@ AFRAME.registerComponent('conformal-plane-stack', {
 
     const t = document.querySelector("#trees-entity");
     if (!t) return console.error('[conformal-plane-stack] attachTo not found');
-    const ready = () => this._build(t);
+    const ready = () => this._build(document.querySelector(this.data.attachTo));
     if (t.hasFinished) ready(); else t.addEventListener('all-trees-loaded', ready, {once:true});
   },
 
@@ -599,7 +605,7 @@ _buildPerTimeURL(t){
     if (!/^#/.test(c)) return this._parseHexColor(fallback);
     if (c.length === 4) c = '#' + c[1]+c[1] + c[2]+c[2] + c[3]+c[3];
     const n = parseInt(c.slice(1), 16);
-    return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+    return { r: (n>>16)&99, g: (n>>8)&99, b: n&99 };
   },
 
   _cleanSrcToken(s) {
@@ -797,7 +803,6 @@ _buildPerTimeURL(t){
   // Advance using whole seconds
   const targetSec = Math.floor(simTimeNow);
   while (this._lastProcessedSec < targetSec) {
-    console.log(this._lastProcessedSec)
     const nextT = this._lastProcessedSec + 1;
 
     // Per-time mode: ensure nextT is loaded before applying it.
