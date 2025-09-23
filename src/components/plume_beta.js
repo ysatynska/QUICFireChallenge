@@ -1,3 +1,4 @@
+import { vizConfig } from '/src/config.js';
 // ================================
 // System: shared plume clock
 // ================================
@@ -53,7 +54,7 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     digits:      {type: 'int',     default: 0},     // 0 = no padding; e.g., 3 -> 001
 
     // single pattern fallback
-    logPattern:  {type: 'string',  default: '/qu_wplume/plume_z${z}.txt'},
+    logPattern:  {type: 'string',  default: `/data/${vizConfig.scenario}_data/qu_wplume/plume_z\${z}.txt`},
 
     // multiple patterns + optional per-pattern colors & opacity caps
     logPatterns:        {type:'string',  default:''},    // JSON array or comma-list with ${z}
