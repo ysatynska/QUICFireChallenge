@@ -1,196 +1,59 @@
-<!DOCTYPE html>
-  <head>
-    <script type="module" src="/src/main.js"></script>
-    <link rel="stylesheet" href="style.css">
-  </head>
-  <body>
-  <div id="controls-container">
-    <div class="controls-header">
-      <span>Simulation Controls</span>
-      <span id="minimize-button" class="minimize-button">[-]</span>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>QUIC-Fire Visualizer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="index_page.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">Web Based QUIC-Fire Visualizer</div>
     </div>
-    <div id="controls-loading-state">
-      Loading Trees...
-    </div>
-    <div id="controls-content" class="hidden">
-      
-      <div class="control-group">
-        <div class="control-row">
-          <label for="speed-slider">Playback Speed</label>
-          <input type="range" id="speed-slider" min="1" max="100" value="1" step="0.5">
-          <span id="speed-value">1.0x</span>
-        </div>
-        <!-- <div class="control-row">
-          <label for="mov-speed-slider">Ghost Movement Speed</label>
-          <input type="range" id="mov-speed-slider" min="1" max="200" value="1" step="0.5">
-          <span id="mov-speed-value">1.0 m/s</span>
-        </div> -->
+  </header>
 
-        <div class="control-row buttons">
-          <button id="initial-start-button">Start Fire</button>
-          <button id="pause-resume-button" class="hidden">Pause</button>
-          <button id="reset-button" class="hidden">Reset Fire</button>
-        </div>
+  <main class="container">
+
+  <form class="form" action="/visualizer.html" method="get">
+    <!-- Fire scenario -->
+    <section class="group">
+      <h2 class="group-title">Fire scenario</h2>
+      <select id="scenario" name="scenario" class="select">
+        <option value="rx_fire">Prescribed Fire (rx_fire)</option>
+        <option value="big_fire">Big Fire (big_fire)</option>
+      </select>
+    </section>
+
+    <!-- Data fidelity -->
+    <section class="group">
+      <h2 class="group-title">Data fidelity</h2>
+      <ul class="list">
+        <li class="row">
+          <input type="radio" id="low_fid" name="fidelity" value="low" checked>
+          <label for="low_fid">Low fidelity</label>
+        </li>
+        <li class="row">
+          <input type="radio" id="high_fid" name="fidelity" value="high">
+          <label for="high_fid">High fidelity</label>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Wind -->
+    <section class="group">
+      <h2 class="group-title">Wind</h2>
+      <div class="row">
+        <input type="checkbox" id="include_wind" name="include_wind" value="1">
+        <label for="include_wind">Include wind</label>
       </div>
+    </section>
 
-        <div class="control-row">
-          <label for="tree-slider">% Trees</label>
-          <input id="tree-slider" type="range" min="0" max="100" step="1" value="100">
-          <span id="tree-value">100</span>
-        </div> 
-        <div class="control-row">
-          <label for="tree-filter">Tree Filter</label>
-          <div class="control-row" id="tree-filter">
-            <fieldset class="control-input" aria-label="Tree species filter">
-              <legend style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
-                Tree species
-              </legend>
-
-              <label for="sp-pine" style="margin-right:10px;">
-                <input id="sp-pine" type="checkbox" name="species" value="pine" checked>
-                Pine
-              </label>
-
-              <label for="sp-aspen" style="margin-right:10px;">
-                <input id="sp-aspen" type="checkbox" name="species" value="aspen" checked>
-                Aspen
-              </label>
-
-              <label for="sp-oak" style="margin-right:10px;">
-                <input id="sp-oak" type="checkbox" name="species" value="oak" checked>
-                Oak
-              </label>
-
-              <label for="sp-ash" style="margin-right:10px;">
-                <input id="sp-ash" type="checkbox" name="species" value="ash" checked>
-                Ash
-              </label>
-            </fieldset>
-          </div>
-
-        </div>
-          <div class="control-row">
-            <label for="navmesh-mov-speed-slider">Movement Speed</label>
-            <input type="range" id="navmesh-mov-speed-slider" min="1" max="200" value="1" step="0.5">
-            <span id="navmesh-mov-speed-value">1.0 m/s</span>
-          </div> 
-          <div class="control-row">
-            <label for="wind-slider">Wind arrows: <span id="wind-value">100%</span></label>
-            <input id="wind-slider" type="range" min="0" max="100" step="1" value="100">
-          </div>
-        <div class="control-row checkbox">
-          <label><input id="toggle-treefires" type="checkbox" checked> Show Tree Fires</label>
-        </div>
-        <div class="control-row checkbox">
-          <label><input id="toggle-ground" type="checkbox" checked> Show Ground Fires</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-navmesh" type="checkbox"> Ghost Mode</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-stats" type="checkbox"> Enable Stats</label>
-        </div>
-        <div class="control-row checkbox">
-         <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
-        </div>
-        <div class="control-row checkbox">
-          <label><input id="toggle-wind" type="checkbox" checked> Show Wind</label>
-        </div>
-      </div>
+    <div class="actions">
+      <button class="btn" type="submit">Start Visualization</button>
     </div>
-  </div>
+  </form>
 
-  <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
-           simulation-controls 
-           exr-environment-map="src: /assets/atlases/mountains.exr;"
-           conformal-plume="speed: 30; playing: false">
-    <a-assets>
-      <!-- UI -->
-      <img id="compass"     src="/assets/ui/compass_new.png">
-      <img id="mmbg"     src="/assets/ui/mm_bg_dolan.png">
-      <img id="mmarrow"     src="/assets/ui/minimap-arrow.png">
-      <!-- Plain textures -->
-      <img id="diff"        src="/assets/textures/arizona.jpg">
-      <img id="disp"        src="/assets/textures/disp.png">
-      <!-- Sprite / atlas textures -->
-      <img id="fireAtlas"   src="/assets/atlases/flame_10x6.png">
-      <img id="smokeSprite" src="/assets/atlases/smoke_8x8.png">
-    </a-assets>
-    <!-- Plane -->
-    <a-entity
-      input-data-from-file="filename:dem.csv"
-      add-elevation
-      id="segmented-plane"
-      geometry="primitive: plane; width: 5; height: 5"
-      position="0 0 0"
-      rotation="90 0 0"
-      material="
-      shader: standard;          
-      src: #diff;             
-      roughness: 1;
-      metalness: 0;
-      repeat: 10 10;        
-      side: double
-    ">
-    </a-entity>
-
-    <!-- Streamed wind -->
-    <a-entity
-      wind-arrows-stack-stream="
-        indexUrl: /data/wind_stream/index.json;
-        demSrc: /data/terrain/dem.csv;
-        sample: bilinear;
-        xyScale: 1;
-        lift: 0.02;
-        lengthScale: 0.12;
-        color: #0000FF;
-        skip: 0;
-        zBaseMeters: 0;
-        zStepMeters: 1.0;
-        prefetchNext: true;
-        zStart: 1;
-        zEnd: 15;
-      ">
-    </a-entity>
-
-    <!-- Plume -->
-    <a-entity conformal-plume-stack-manager="
-      attachTo:#segmented-plane;
-      zStart:0; zCount:10; zStep:1; digits:3;
-      logPatterns:/data/pm_emissions_logs/pm_emissions_z${z}.txt, /data/plume/plume_z${z}.txt;
-      patternColors:#121212, #bbbbbb;
-      additive: false; wireframe: false;
-      baseOffsetY: 1; spacing: 1.0;
-      holdSeconds: 180; updateIntervalMs: 100;
-      startWhenAllReady:false; autoStart:false; clockSpeed:1
-    "></a-entity>
-
-    <a-camera 
-      id="camera"
-      look-controls
-      simple-navmesh-constraint
-      wasd-controls="acceleration:20"
-        >
-      <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>
-        <a-circle src="#mmarrow" radius="10"
-                  rotation="-90 0 0"
-                  material="shader: flat; transparent: true; depthTest: false;">
-        </a-circle>
-      </a-entity>
-
-      <a-entity id="compassHud" position="1.15 -0.55 -1" compass-rotate="CW_Offset: 10">
-        <a-circle src="#compass" radius="0.12" rotation="0 0 0" material="shader: flat; transparent: true; depthTest: false;"></a-circle>
-      </a-entity>
-    </a-camera>
-    
-    <!-- Trees -->
-    <a-entity 
-      id = "trees-entity"   
-      tree-terrain="filename: treelist.csv; elevation: true; elevation_data: dem.csv; every_n_th_tree: 1;"
-      fire-manager
-      fire-from-logs = "speed: 30"
-    >
-    </a-entity>
-
-  </a-scene>
-  </body>
+  </main>
+</body>
+</html>

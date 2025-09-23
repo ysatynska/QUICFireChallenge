@@ -1,10 +1,11 @@
 // wind-arrows-stack-instanced.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { vizConfig } from '/src/config.js';
 
 AFRAME.registerComponent('wind-arrows-stack-instanced', {
   schema: {
-    demSrc:        { type: 'string',  default: '/data/terrain/dem.csv' },
-    base:          { type: 'string',  default: '/data/wind_logs_tiled/arrows_qu' },
+    demSrc:        { type: 'string',  default: `/data/${vizConfig.scenario}_data/terrain/dem.csv`},
+    base:          { type: 'string',  default: `/data/${vizConfig.scenario}_data/wind_stream` },
     zStart:        { type: 'int',     default: 0 },
     zEnd:          { type: 'int',     default: 25 },
     zDigits:       { type: 'int',     default: 3 },

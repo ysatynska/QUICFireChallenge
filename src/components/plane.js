@@ -1,4 +1,5 @@
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
+import { vizConfig } from '/src/config.js';
 
 /**
  * Component: input-data-from-file
@@ -29,7 +30,7 @@ AFRAME.registerComponent("input-data-from-file", {
       console.error("Entity must have id='segmented-plane' but got:", this.el.id);
     } 
 
-    const response = await fetch(`/data/terrain/${this.data.filename}`);
+    const response = await fetch(`/data/${vizConfig.scenario}_data/terrain/${this.data.filename}`);
     if (!response.ok) {
       console.error("HTTP error:", response.status);
     } 
@@ -209,7 +210,7 @@ AFRAME.registerComponent("add-elevation", {
     mesh.updateMatrixWorld(true);
 
     // move camera up to the plane
-    const camEl = document.querySelector('a-camera');
+    const camEl = document.querySelector('#camera');
     if (camEl) {
       const cornerIdx = (segLenW * (segLenH - 1)) * 3;   
       const localCorner = new THREE.Vector3(
@@ -218,15 +219,16 @@ AFRAME.registerComponent("add-elevation", {
         positions[cornerIdx + 2]
       );
       const worldCorner = mesh.localToWorld(localCorner);
+      this.el.spawnCorner = worldCorner;
       camEl.setAttribute('position', {
         x: worldCorner.x,
         y: worldCorner.y + 0.8,
         z: worldCorner.z
       });
     }
-
     this.el.emit('plane-completed');
     this.hasFinished = true;
+    this.el.hasFinished = true;
 
   },
 });

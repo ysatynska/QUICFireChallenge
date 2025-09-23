@@ -164,7 +164,7 @@ AFRAME.registerComponent('simulation-controls', {
     contentEl.classList.remove('hidden');
 
     /* ---------- unchanged UI handlers ---------- */
-    const initSpeed = fireLogs?.data.speed ?? 1;
+    const initSpeed = fireLogs?.data.speed ?? 30;
     simSpeedSlider.value = initSpeed;
     speedValueEl.textContent = `${initSpeed.toFixed(1)}×`;
     simSpeedSlider.addEventListener('input', e => {
@@ -351,26 +351,21 @@ AFRAME.registerComponent('simulation-controls', {
       else sceneEl.removeAttribute('stats');
     });
 
-    // ===== Movement speed sliders (kept) =====
-    const sceneSpeed = cameraEl.getAttribute('camera-controls')?.speed ?? 25;
-    // movSpeedSlider.value      = sceneSpeed * 2;
-    // movSpeedValueEl.textContent = `${movSpeedSlider.value} m/s`;
-    // movSpeedSlider.addEventListener('input', e => {
-    //   const real   = parseFloat(e.target.value);
-    //   const scene  = real / 2;
-    //   // movSpeedValueEl.textContent = `${real.toFixed(1)} m/s`;
-    //   cameraEl.setAttribute('camera-controls', 'speed', scene);
-    // });
+    const wasdControls = cameraEl?.components?.['wasd-controls'];
 
-    const wasdControls = cameraEl.getAttribute('wasd-controls');
-    const initialAcceleration = wasdControls?.acceleration ?? 20;
-    navmeshMovSpeedSlider.value = initialAcceleration;
-    navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)} m/s`;
-    navmeshMovSpeedSlider.addEventListener('input', e => {
-      const newAcceleration = parseFloat(e.target.value);
-      navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} m/s`;
-      cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
-    });
+    const initialAcceleration = wasdControls?.data?.acceleration ?? 20;
+
+    if (navmeshMovSpeedSlider && navmeshMovSpeedValue) {
+      navmeshMovSpeedSlider.value = String(initialAcceleration);
+      navmeshMovSpeedValue.textContent = `${initialAcceleration.toFixed(1)}`;
+
+      navmeshMovSpeedSlider.addEventListener('input', e => {
+        const newAcceleration = parseFloat(e.target.value);
+        console.log(newAcceleration);
+        navmeshMovSpeedValue.textContent = `${newAcceleration.toFixed(1)} `;
+        cameraEl.setAttribute('wasd-controls', 'acceleration', newAcceleration);
+      });
+    }
 
     // ==========================
     //         NAVMESH (OLD)
@@ -382,43 +377,43 @@ AFRAME.registerComponent('simulation-controls', {
       if (!planeMesh) return;
 
       const cameraPosition = new THREE.Vector3();
-      cameraEl.object3D.getWorldPosition(cameraPosition);
+      document.querySelector('#camera').object3D.getWorldPosition(cameraPosition);
 
       raycaster.set(cameraPosition, new THREE.Vector3(0, -1, 0));
       let intersects = raycaster.intersectObject(planeMesh, true);
       if (intersects.length > 0) {
-        teleportCamera(intersects[0].point);
+        teleportCameraDown(intersects[0].distance);
         return;
       }
       
       raycaster.set(cameraPosition, new THREE.Vector3(0, 1, 0));
       intersects = raycaster.intersectObject(planeMesh, true);
       if (intersects.length > 0) {
-        teleportCamera(intersects[0].point);
+        teleportCameraUp(intersects[0].distance);
         return;
       }
+      console.log("Teleporting to corner...")
       teleportToCorner(planeMesh);
     }
 
-    function teleportCamera(position) {
-      cameraEl.setAttribute('position', { x: position.x, y: position.y + .8, z: position.z });
+    function teleportCameraDown(height) {
+      const {x,y,z} = cameraEl.getAttribute('position');
+      cameraEl.setAttribute('position', { x: x, y: y - (height - 0.8) + 0.01, z: z });
     }
 
-    function teleportToCorner(planeMesh) {
-      const segLenW = planeEl.segLenW;
-      const segLenH = planeEl.segLenH;
-      const positions = planeMesh.geometry.attributes.position.array;
+    function teleportCameraUp(height){
+      const {x,y,z} = cameraEl.getAttribute('position');
+      cameraEl.setAttribute('position', { x: x, y: y + (height + 0.8) - 0.01, z: z });
+    }
 
-      if (!segLenW || !segLenH || !positions) {
-        console.error('Navmesh Toggle: Plane data not found for corner teleport.');
-        teleportCamera(new THREE.Vector3(0, 0, 0));
-        return;
-      }
-      
-      const cornerIdx = (segLenW * (segLenH - 1)) * 3;
-      const localCorner = new THREE.Vector3(positions[cornerIdx], positions[cornerIdx + 1], positions[cornerIdx + 2]);
-      const worldCorner = planeMesh.localToWorld(localCorner.clone());
-      teleportCamera(worldCorner);
+    //doesnt work for some godforsaken reason. replacement overrwriting pos w translating curr pos
+    function teleportToCorner(planeMesh) {
+      console.log(planeEl.spawnCorner);
+      cameraEl.setAttribute('position', {
+        x: planeEl.spawnCorner.x,
+        y: planeEl.spawnCorner.y + 0.8,
+        z: planeEl.spawnCorner.z
+      });
     }
 
     // CHECKED = Fly Mode ON, Navmesh OFF. UNCHECKED = Fly Mode OFF, Navmesh ON.
@@ -444,112 +439,6 @@ AFRAME.registerComponent('simulation-controls', {
         }
       }
     });
-  }
-});
-
-
-
-/**
- * Component: minimap-arrow (DEPRECATED)
- *
- * Purpose:
- *   Follows the parent entity (e.g., the active camera) with a textured, top-down arrow
- *   placed on a specified Three.js layer for rendering in a minimap.
- *
- * Schema:
- *   - src {string}           Image URL/path for the arrow texture (expects transparency).
- *   - heightOffset {number}  World-space vertical offset above the tracked entity, in units. Default: 50.
- *   - layer {number}         Three.js render layer for the arrow (must match the minimap camera’s enabled layer). Default: 7.
- *
- * Preconditions:
- *   - window.THREE is available and the A-Frame scene is running.
- *   - An element with id "#segmented-plane" exists and exposes a numeric segLenH used to size the arrow.
- *   - This component is attached to the entity you want the arrow to follow (commonly the active camera entity).
- *   - The texture provided via `src` is reachable and has transparency for proper compositing.
- *   - The minimap camera is configured to render the same `layer` value; other layers may be disabled.
- */
-AFRAME.registerComponent("minimap-arrow", {
-  schema: {
-    src:          { type: "string" },
-    heightOffset: { type: "number", default: 50 },
-    layer:        { type: "number", default: 7 }
-  },
-
-  init: function () {
-    const THREE = window.THREE;
-
-    this._setLayerDeep = (obj, layer) => {
-      if (!obj) return;
-      obj.layers.set(layer);
-      obj.traverse(child => child.layers.set(layer));
-    };
-
-    this.arrowEl = document.createElement("a-entity");
-    const plane = document.querySelector("#segmented-plane");
-    this.data.size = Math.floor(plane.segLenH / 10);
-
-    this.arrowEl.setAttribute("geometry", {
-      primitive: "plane",
-      width: this.data.size,
-      height: this.data.size
-    });
-    this.arrowEl.setAttribute("material", {
-      src: this.data.src,
-      transparent: true,
-      shader: "flat",
-      side: "double",
-      alphaTest: 0.01
-    });
-
-    // front face points downward toward a top-down camera
-    this.arrowEl.setAttribute("rotation", "-90 0 0");
-
-    // put the wrapper object on the target layer + its children
-    this.arrowEl.object3D.layers.set(this.data.layer);
-    this._onMeshReady = (e) => {
-      if (e.detail?.type !== "mesh") return;
-      const mesh = this.arrowEl.getObject3D("mesh");
-      if (mesh) {
-        this._setLayerDeep(mesh, this.data.layer);
-        mesh.renderOrder = 999;
-      }
-    };
-    this.arrowEl.addEventListener("object3dset", this._onMeshReady);
-
-    // add to scene
-    this.el.sceneEl.appendChild(this.arrowEl);
-
-    // cache vectors for tick()
-    this.worldPos = new THREE.Vector3();
-    this.worldDir = new THREE.Vector3();
-
-    // also try immediately in case mesh already exists
-    const existing = this.arrowEl.getObject3D("mesh");
-    if (existing) this._setLayerDeep(existing, this.data.layer);
-  },
-
-  tick: function () {
-    // follow the parent (camera)
-    this.el.object3D.getWorldPosition(this.worldPos);
-    this.arrowEl.object3D.position.set(
-      this.worldPos.x + this.data.size / 2 + 3,
-      this.worldPos.y + this.data.heightOffset,
-      this.worldPos.z - this.data.size / 2 - 5
-    );
-
-    // face camera yaw
-    this.el.object3D.getWorldDirection(this.worldDir);
-    const yaw = Math.atan2(this.worldDir.x, this.worldDir.z);
-    this.arrowEl.object3D.rotation.y = yaw;
-  },
-
-  remove: function () {
-    if (this._onMeshReady) {
-      this.arrowEl.removeEventListener("object3dset", this._onMeshReady);
-    }
-    if (this.arrowEl && this.arrowEl.parentNode) {
-      this.el.sceneEl.removeChild(this.arrowEl);
-    }
   }
 });
 
@@ -599,19 +488,20 @@ AFRAME.registerComponent("minimap-overlay", {
     this._firstRun = this._firstRun.bind(this);
     this._secondRun = this._secondRun.bind(this); 
     this._isHidden = false;
+    const planeEl = document.querySelector("#segmented-plane");
     const scene = this.el.sceneEl || this.el;
-    const waitForSkybox = () => {
-      if (scene._skyboxReadyFlag) {
+    const waitForPlane = () => {
+      if (planeEl.hasFinished) {
         this._firstRun();
       } else {
-        scene.addEventListener('skybox-loaded', this._firstRun, { once: true });
+        scene.addEventListener('plane-completed', this._firstRun, { once: true });
       }
     };
 
     if (scene.hasLoaded) {
-      waitForSkybox();
+      waitForPlane();
     } else {
-      scene.addEventListener('loaded', waitForSkybox, { once: true });
+      scene.addEventListener('loaded', waitForPlane, { once: true });
     }
   },
 
@@ -669,6 +559,7 @@ AFRAME.registerComponent("minimap-overlay", {
 
     // canvas styling
     const dom = this.miniRenderer.domElement;
+    this.el.minimapDOM = dom;
     dom.style.backgroundSize = "contain";
     dom.style.backgroundPosition = "center";
     dom.style.backgroundRepeat = "no-repeat";
@@ -736,12 +627,6 @@ AFRAME.registerComponent("minimap-overlay", {
     // switch to overlay layer 7
     this.miniCam.layers.disable(0);
     this.miniCam.layers.enable(7);
-
-    // arrow overlay bound to main camera
-    // this._arrowEnt = document.createElement("a-entity");
-    // this._arrowEnt.setAttribute("minimap-arrow", { src: "assets/ui/minimap-arrow.png" });
-    // const mainCamEl = document.querySelector("#camera");
-    // if (mainCamEl) mainCamEl.appendChild(this._arrowEnt);
 
     // render throttle
     this._acc = this.data.intervalMs;
@@ -821,7 +706,6 @@ AFRAME.registerComponent("minimap-overlay", {
   }
 });
 
-
 AFRAME.registerComponent('initialize-arrow', {
   init() {
     // rotation order for yaw-only correction
@@ -873,4 +757,6 @@ AFRAME.registerComponent('initialize-arrow', {
     this.el.object3D.rotation.set(-r.x, 0, -r.z);
   }
 });
+
+
 

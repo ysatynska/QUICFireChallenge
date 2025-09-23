@@ -10,6 +10,14 @@
     font-family: monospace;
     font-size: 14px;
     width: 25%;
+    max-width: 420px; 
+    max-height: 80vh; overflow: auto;
+}
+
+a-scene, canvas.a-canvas { touch-action: none; }
+
+#controls-container:focus-within { 
+  outline: 2px solid #666; outline-offset: 2px; 
 }
 
 .controls-header {
@@ -72,6 +80,7 @@
   padding: 10px 5px;
   text-align: center;
   color: #aaa;
+  font-size: 13px;
 }
 
 .control-group {
@@ -96,6 +105,7 @@
 
 .control-row.checkbox input {
   margin-right: 8px;
+  width: 22px; height: 22px;
 }
 
 #mov-speed-value,
@@ -163,4 +173,145 @@
 #tree-filter label:has(input:disabled) {
   opacity: 0.5;
   cursor: not-allowed !important;
+}
+
+/* ========== Mobile controls (phones: width ≤ 600px) ========== */
+@media (max-width: 600px) {
+  :root {
+    --controls-max-width: 420px;
+    --controls-font-size: 16px;
+    --controls-radius: 10px;
+    --controls-z: 10000;
+  }
+
+  /* Base panel styles (shared) */
+  #controls-container {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, var(--controls-max-width));
+    max-height: 70dvh; /* safer on mobile keyboards */
+    overflow: auto;
+    font-size: var(--controls-font-size);
+    padding: 12px;
+    border-radius: var(--controls-radius);
+    z-index: var(--controls-z);
+    /* Safe-area friendly shadows/borders can go here */
+  }
+
+  .controls-header {
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+
+  .control-row { gap: 0.75rem; }
+
+  .control-row button {
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 8px;
+  }
+
+  .control-row input[type="range"] { height: 36px; } /* taller touch area */
+
+  /* Give long panels a scroll */
+  .control-group { margin-bottom: 12px; }
+
+  /* Minimap: bigger and away from the notch */
+  #minimap {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: 8px;
+    width: clamp(160px, 45vw, 280px);
+    height: 24vh;
+    z-index: calc(var(--controls-z) - 1);
+  }
+
+  /* Numbers beside sliders need more room on narrow widths */
+  #mov-speed-value, #speed-value { flex: 0 0 7ch; }
+
+  #controls-container.is-minimized {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  /* Portrait: minimized goes to TOP instead of bottom (your request) */
+  @media (orientation: portrait) {
+    #controls-container.is-minimized {
+      bottom: auto;
+      top: calc(env(safe-area-inset-top, 0px) + 8px);
+    }
+  }
+
+}
+
+/* Motion safety (in case you add transitions later) */
+@media (prefers-reduced-motion: reduce) {
+  #controls-container, .control-row button, .control-row input[type="range"] {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* Fallback */
+@supports not (selector(:has(*))) {
+  #tree-filter label { opacity: 1; cursor: default; }
+}
+
+#joy {
+  position: fixed;
+  left: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  width: 92px; height: 92px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(4px);
+  touch-action: none;             /* IMPORTANT */
+  z-index: 10001;
+}
+#stick {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 44px; height: 44px;
+  margin-left: -22px; margin-top: -22px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.85);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  touch-action: none;             /* IMPORTANT */
+}
+
+@media (pointer: coarse) {
+  #walk-pad {
+    position: fixed;
+    left: 12px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    width: 72px;
+    height: 72px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    z-index: 10000;
+    touch-action: none;         /* don’t let the page scroll while pressing */
+    user-select: none;
+  }
+  #walk-pad::after {
+    content: "WALK";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 600 11px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.9);
+  }
+  #walk-pad:active {
+    background: rgba(0, 0, 0, 0.5);
+    transform: scale(0.98);
+  }
+}
+
+@media (pointer: fine) {
+  #walk-pad { display: none; }
 }

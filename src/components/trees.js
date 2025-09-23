@@ -1,4 +1,5 @@
 import { Tree } from '@dgreenheck/ez-tree';
+import { vizConfig } from '/src/config.js';
 
 /**
  * Component: tree-terrain
@@ -65,7 +66,7 @@ AFRAME.registerComponent("tree-terrain", {
     let elevation_matrix = [];
     let numRows = 0;
     if (this.data.elevation) {
-      const elevation_data = await this.readData(`/data/terrain/${this.data.elevation_data}`);
+      const elevation_data = await this.readData(`/data/${vizConfig.scenario}_data/terrain/${this.data.elevation_data}`);
       const elevation_arrays = elevation_data.trim().split('\n').slice(1).map(line => line.split(',').map(Number));
       numRows = elevation_arrays.length;
       const numCols = elevation_arrays[0].length;
@@ -79,7 +80,7 @@ AFRAME.registerComponent("tree-terrain", {
     }
 
     // CSV
-    const data = await this.readData(`/data/trees/${this.data.filename}`);
+    const data = await this.readData(`/data/${vizConfig.scenario}_data/trees/${this.data.filename}`);
     const rows = data.trim().split('\n');
     treesContainer.totalTrees = rows.length - 1;
     treesContainer.treeCounter = 0;
@@ -90,7 +91,7 @@ AFRAME.registerComponent("tree-terrain", {
     let [x0, y0] = [0, 0];
     if (outOfBounds) {
       const sw_corner = await this.readData("/data/coordinates/sw_corner_utm.txt");
-      [x0, y0] = sw_corner.trim().split(',').map(Number);
+      if (sw_corner) [x0, y0] = sw_corner.trim().split(',').map(Number);
     }
 
     console.log(`Approximately ${Math.floor(rows.length / this.data.every_n_th_tree)} Total Trees`);
@@ -363,7 +364,7 @@ AFRAME.registerComponent("tree-terrain", {
       loader.load(filename, (data) => resolve(data), undefined, (error) => reject(error));
     });
   },
-
+  
   getElevation: function (x, y, elevationMatrix) {
     const i = Math.floor(x);
     const j = Math.floor(y);

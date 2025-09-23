@@ -11,13 +11,14 @@
   "description": "QUIC-Fire Output visualization web-tool",
   "dependencies": {
     "@dgreenheck/ez-tree": "^1.0.0",
-    "aframe": "^1.5.0",
+    "aframe": "^1.7.1",
+    "aframe-extras": "^7.6.0",
     "python": "^0.0.4",
     "three": "^0.180.0",
     "three-mesh-bvh": "^0.9.1"
   },
   "devDependencies": {
-    "vite": "^6.3.5"
+    "vite": "^6.3.6"
   },
   "overrides": {
     "three": "0.158.0"
