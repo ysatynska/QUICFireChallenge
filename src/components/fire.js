@@ -1198,6 +1198,7 @@ setupReplay () {
     
     requestAnimationFrame(this.gameLoop);
     console.log('[fire-from-logs] Replay is ready. Press "Start Fire" to begin.');
+    this.el.emit('init-controls');
   },
 
   play() {

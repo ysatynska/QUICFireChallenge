@@ -15,7 +15,7 @@
       <span id="minimize-button" class="minimize-button">[-]</span>
     </div>
     <div id="controls-loading-state">
-      Loading Trees...
+      Loading Shaders and Models...
     </div>
     <div id="controls-content" class="hidden">
 
@@ -95,10 +95,7 @@
         <label><input id="toggle-minimap" type="checkbox" checked> Enable Minimap</label>
       </div>
       <div class="control-row checkbox">
-        <label><input id="toggle-wind" type="checkbox" checked> Show Wind</label>
-      </div>
-      <div class="control-row checkbox">
-        <label><input id="toggle-smoke" type="checkbox" checked> Show Smoke</label>
+        <label><input id="toggle-smoke" type="checkbox"> Show Smoke</label>
       </div>
       <div class="control-row checkbox">
         <label><input id="toggle-arrows" type="checkbox" checked> Show Wind</label>
@@ -148,6 +145,7 @@
 
     <!-- Streamed wind -->
     <!-- <a-entity
+     id = "winds"
       wind-arrows-stack-stream="
         sample: bilinear;
         xyScale: 1;

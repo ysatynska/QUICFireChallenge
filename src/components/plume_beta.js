@@ -89,6 +89,7 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
     this._children = [];
     this._readyCount = 0;
     this._expected = this.data.zCount;
+    this.el.layersLoaded = 0;
 
     // Configure global clock now (paused at t=0 until we say go)
     const sys = scn.systems['conformal-plume'];
@@ -166,6 +167,9 @@ AFRAME.registerComponent('conformal-plume-stack-manager', {
             sys.playClock();
           }
         }
+        this.el.layersLoaded++;
+        this.el.emit('conformal-plume-all-ready', { zCount: this._expected }, false);
+        this.el.sceneEl.emit('conformal-plume-all-ready', { zCount: this._expected }, false);
       });
 
       this.el.appendChild(child);
@@ -448,6 +452,7 @@ _buildPerTimeURL(t){
     const inst = new THREE.InstancedMesh(geom, mat, Math.max(1, this.data.count|0));
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     inst.frustumCulled = false;
+    inst.visible = false;
     parentObj.add(inst);
 
     mesh.updateWorldMatrix(true, true);
@@ -638,6 +643,7 @@ _buildPerTimeURL(t){
   },
 
   async _loadOneTime(t){
+    console.log("_loadOneTime")
   if (!this._perTime) return;
   if (this._eventsBySec.has(t)) return;            // already loaded
   if (this._pendingLoads?.get(t)) return;          // already in flight
@@ -661,6 +667,7 @@ _buildPerTimeURL(t){
 
   // ---- loader that supports per-source opacity caps ----
   async _loadLog(filenameOrList) {
+    console.log("[_loadLog]");
     // Build the raw source list
     let srcs = [];
     const fromAttr = this._parseList(this.data.logSrcs);

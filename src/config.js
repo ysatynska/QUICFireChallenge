@@ -11,3 +11,20 @@ export const vizConfig = (() => {
 if (typeof window !== 'undefined') {
   window.VIZ_CONFIG = vizConfig;
 }
+
+if (window.VIZ_CONFIG.fidelity === "low" && typeof document !== 'undefined') {
+  const onReady = (fn) =>
+    document.readyState === 'loading'
+      ? document.addEventListener('DOMContentLoaded', fn)
+      : fn();
+
+  onReady(() => {
+    // list of selectors  you want removed
+    ['#plumes', '#winds'].forEach((sel) => {
+      console.log("sel");
+      document.querySelectorAll(sel).forEach(
+        (el) => el.remove()
+      );
+    });
+  });
+}

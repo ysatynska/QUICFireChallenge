@@ -67,16 +67,25 @@ import {showTreeById, hideTreeById, setSpeciesBucketsVisible} from './trees'
 AFRAME.registerComponent('simulation-controls', {
   init () {
     const treesEntity = document.querySelector('#trees-entity');
+    const plumeEl = document.querySelector('#plumes');
     if (!treesEntity) {
       console.error('Controls could not find #trees-entity on initial load.');
       return;
     }
-    if (!treesEntity.all_trees_loaded) {
-      treesEntity.addEventListener('all-trees-loaded', () => {
-        this.setupControls(treesEntity);
-      });
-    } else {
+    const x = plumeEl.components['conformal-plume-stack-manager'];
+    const zCount = x ? x.data.zCount : 10;
+    console.log(plumeEl.layersLoaded);
+    if ((plumeEl.layersLoaded ) && (plumeEl.layersLoaded ?? -1) >= zCount) {
       this.setupControls(treesEntity);
+    } else {
+      plumeEl.addEventListener('conformal-plume-all-ready', () => {
+        if ((plumeEl.layersLoaded | 0) >= (zCount | 0)) {
+          console.log(`===${plumeEl.layersLoaded}`);
+          this.setupControls(treesEntity);
+        } else {
+          return;
+        }
+      });
     }
 
     // ===== Movement (from OLD version) =====
@@ -180,28 +189,35 @@ AFRAME.registerComponent('simulation-controls', {
       minimizeBtn.textContent = contentEl.classList.contains('hidden') ? '[+]' : '[-]';
     });
 
+    // grab the controls that grey out via :disabled
+    const treeControls = document.querySelectorAll('#tree-slider, #tree-filter input[type="checkbox"]');
+    const setTreeControlsDisabled = (disabled) => {
+      treeControls.forEach(el => { el.disabled = disabled; });
+    };
+
     startBtn.addEventListener('click', () => {
       fireLogs?.play();
       startBtn.classList.add('hidden');
       pauseBtn.classList.remove('hidden');
       resetBtn.classList.remove('hidden');
+      setTreeControlsDisabled(true);   // lock while running
     });
 
     pauseBtn.addEventListener('click', () => {
-      const playing = fireLogs?.togglePause();
+      const playing = fireLogs?.togglePause(); // true means now playing
       pauseBtn.textContent = playing ? 'Pause' : 'Resume';
     });
 
     resetBtn.addEventListener('click', () => {
-      // from NEW: ensure paused before reset, then full reset
-      if (pauseBtn.textContent === 'Pause') pauseBtn.click();
+      if (pauseBtn.textContent === 'Pause') pauseBtn.click(); // ensure paused
       fireLogs?.resetSimulation();
       fireMgr?.extinguishAllFires();
       startBtn.classList.remove('hidden');
       pauseBtn.classList.add('hidden');
       resetBtn.classList.add('hidden');
       pauseBtn.textContent = 'Pause';
-      console.log("RESET!")
+      setTreeControlsDisabled(false);          // unlock after reset
+      console.log('RESET!');
     });
 
     groundCB?.addEventListener('change', e => {
