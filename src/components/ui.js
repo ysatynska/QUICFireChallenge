@@ -73,10 +73,10 @@ AFRAME.registerComponent('simulation-controls', {
     }
     if (!treesEntity.all_trees_loaded) {
       treesEntity.addEventListener('all-trees-loaded', () => {
-        this._setupControls(treesEntity);
+        this.setupControls(treesEntity);
       });
     } else {
-      this._setupControls(treesEntity);
+      this.setupControls(treesEntity);
     }
 
     // ===== Movement (from OLD version) =====
@@ -125,18 +125,6 @@ AFRAME.registerComponent('simulation-controls', {
     }
   },
 
-  _setupControls (treesEntity){
-    const v = document.getElementById('controls-loading-state');
-    v.textContent = "Loading Shaders...";
-    let p = document.getElementById('plumes');
-    if (p.hasFinished) this.setupControls(treesEntity);
-    else {
-      p.addEventListener('plume-ready', () => {
-        this._setupControls(treesEntity);
-      });
-    }
-  },
-
   setupControls (treesEntity) {
     /* ---------- DOM refs ---------- */
     const contentEl    = document.getElementById('controls-content');
@@ -161,6 +149,8 @@ AFRAME.registerComponent('simulation-controls', {
     const statsCB     = document.getElementById('toggle-stats');
     const minimapCB   = document.getElementById('toggle-minimap');
     const treesList   = document.getElementById('tree-filter');             // new multi-select filter
+    const smokeCB   = document.getElementById('toggle-smoke'); 
+    const arrowsCB   = document.getElementById('toggle-arrows');
 
     /* ---------- A-Frame/Three.js refs ---------- */
     const sceneEl     = document.querySelector('a-scene');
@@ -239,6 +229,28 @@ AFRAME.registerComponent('simulation-controls', {
 
         // Trees (instanced)
         if (fireMgr.treeFires) fireMgr.treeFires.visible = v;
+    });
+
+    function hidePlumes(vis) {
+      document.querySelectorAll('[conformal-plane-stack]').forEach(el => {
+        const c = el.components['conformal-plane-stack'];
+        if (c && c._inst) c._inst.visible = vis;
+      });
+    };
+
+    smokeCB?.addEventListener('change', e => {
+      hidePlumes(e.target.checked);
+    });
+
+    function hideArrows(vis) {
+      document.querySelectorAll('[wind-arrows-stack-stream]').forEach(el => {
+        const c = el.components['wind-arrows-stack-stream'];
+        if (c && c._layers) c._layers.visible = vis;
+      });
+    };
+
+    arrowsCB?.addEventListener('change', e => {
+      hideArrows(e.target.checked);
     });
 
     // stable [0,1) per tree id

@@ -516,6 +516,7 @@ _buildPerTimeURL(t){
         await this._loadLog(this.data.logSrc);
       }
       this.el.hasFinished = true;
+      this.el.sceneEl.emit('plume-ready', {z: this.data.sliceZ}, false);
       this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
     } catch (e) {
       console.warn('[conformal-plane-stack] setup failed:', e);
