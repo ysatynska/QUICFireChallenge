@@ -461,7 +461,7 @@ _buildPerTimeURL(t){
 
     // --- mask texture (RGBA) setup ---
     this._W = W; this._H = H;
-    const fb = this._parseHexColor(this.data.color || '#FFFFFF');
+    const fb = this._parseHexColor(this.data.color || '#606060ff');
     const {maskBytes, maskTex} = this._makeMaskTexture(W, H, this.data.checkerPreview, fb);
     this._maskBytes = maskBytes;
     this._maskTex   = maskTex;
@@ -593,12 +593,12 @@ _buildPerTimeURL(t){
     return String(s).split(',').map(x=>x.trim()).filter(Boolean);
   },
 
-  _parseHexColor(col, fallback='#FFFFFF') {
+  _parseHexColor(col, fallback='#626262ff') {
     let c = (col || fallback).trim();
     if (!/^#/.test(c)) return this._parseHexColor(fallback);
     if (c.length === 4) c = '#' + c[1]+c[1] + c[2]+c[2] + c[3]+c[3];
     const n = parseInt(c.slice(1), 16);
-    return { r: (n>>16)&255, g: (n>>8)&255, b: n&255 };
+    return { r: (n>>16)&99, g: (n>>8)&99, b: n&99 };
   },
 
   _cleanSrcToken(s) {
@@ -635,7 +635,7 @@ _buildPerTimeURL(t){
       // One line: "t  x y v  x y v ..."
       const line = txt.trim().split(/\r?\n/)[0] || '';
       if (!line) return;
-      this._ingestLog(line, this._W, this._H, null, this._parseHexColor(this.data.color||'#FFFFFF'), 255);
+      this._ingestLog(line, this._W, this._H, null, this._parseHexColor(this.data.color||'#6c6c6cff'), 255);
     })
     .catch(()=>{/* ignore missing frames */})
     .finally(()=>{ this._pendingLoads.delete(t); });
@@ -658,8 +658,8 @@ _buildPerTimeURL(t){
     srcs = srcs.map(this._cleanSrcToken).filter(Boolean);
 
     // Colors (fallback to component color)
-    const fb = this._parseHexColor(this.data.color || '#FFFFFF');
-    let cols = this._parseList(this.data.srcColors).map(c => this._parseHexColor(c, '#FFFFFF'));
+    const fb = this._parseHexColor(this.data.color || '#575757ff');
+    let cols = this._parseList(this.data.srcColors).map(c => this._parseHexColor(c, '#767676ff'));
     while (cols.length < srcs.length) cols.push(fb);
 
     // Per-source max opacity caps (floats in [0,1])
@@ -796,7 +796,6 @@ _buildPerTimeURL(t){
   // Advance using whole seconds
   const targetSec = Math.floor(simTimeNow);
   while (this._lastProcessedSec < targetSec) {
-    console.log(this._lastProcessedSec)
     const nextT = this._lastProcessedSec + 1;
 
     // Per-time mode: ensure nextT is loaded before applying it.
