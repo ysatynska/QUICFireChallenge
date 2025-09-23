@@ -1164,7 +1164,7 @@ setupReplay () {
                 }
                 const x = coord.x;
                 const y = coord.y;
-                const d = null;
+                let d = null;
                 const s_mult = [];
                 if (coord.d) {
                   d = (coord.d ?? null);  
