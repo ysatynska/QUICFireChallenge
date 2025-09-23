@@ -102,7 +102,11 @@
   <a-scene minimap-overlay="pixelRatio:0.5; intervalMs:10; viewFrac: 0.45;"
            simulation-controls 
            exr-environment-map="src: /assets/atlases/mountains.exr;"
-           conformal-plume="speed: 30; playing: false">
+           conformal-plume="speed: 30; playing: false"
+           device-orientation-permission-ui="enabled: false">
+
+    <div id="walk-pad" aria-label="Walk forward"></div>
+
     <a-assets>
       <!-- UI -->
       <img id="compass" src="/assets/ui/compass_new.png">
@@ -211,8 +215,10 @@
 
     <a-camera 
       id="camera"
-      look-controls
+      look-controls="magicWindowTrackingEnabled: false"
       simple-navmesh-constraint
+      mobile-setup
+      walk-pad
       wasd-controls="acceleration:20"
         >
       <a-entity id="new-mm-arrow" position="0 1 -1" initialize-arrow>

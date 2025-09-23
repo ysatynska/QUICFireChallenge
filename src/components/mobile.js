@@ -49,7 +49,7 @@ AFRAME.registerComponent('walk-pad', {
 
     if (this.walking) {
       const scene = this.el.sceneEl;
-      const camEl = scene && scene.camera && scene.camera.el;
+      const camEl = document.querySelector('#camera'); 
       if (camEl) {
         // Use camera yaw (in radians) to move rig forward on XZ
         const yaw = camEl.object3D.rotation.y;
@@ -105,7 +105,7 @@ AFRAME.registerComponent('mobile-setup', {
         const t = e.touches && e.touches[0] ? e.touches[0] : { pageX: 0, pageY: 0 };
         this.touchStart = { x: t.pageX, y: t.pageY };
       }.bind(lc);
-
+      
       lc.onTouchMove = function (e) {
         // Your custom behavior
         if (this.touchStarted && this.data.touchEnabled) {
@@ -170,8 +170,8 @@ AFRAME.registerComponent('mobile-setup', {
         document.querySelector('a-camera');
 
       const rigEl =
-        document.querySelector('#player-rig') ||
-        document.querySelector('#rig') ||
+        document.querySelector('#camera') ||
+        document.querySelector('#camera') ||
         camEl?.closest('[movement-controls]');
 
       [camEl, rigEl].forEach((el) => {
@@ -186,7 +186,7 @@ AFRAME.registerComponent('mobile-setup', {
         if (! window.matchMedia('(pointer: coarse)').matches) return;
         //replace with CSS check
         applyPatch();
-        // hideMinimapAfterPlaneReady();
+        hideMinimapAfterPlaneReady();
         document.getElementById('minimize-button').click(); //minimize controls
         removeMovementControls();
     };
