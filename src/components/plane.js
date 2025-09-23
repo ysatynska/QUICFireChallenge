@@ -259,7 +259,7 @@ AFRAME.registerComponent("add-elevation", {
 AFRAME.registerComponent('simple-navmesh-constraint', {
   schema: {
     enabled: { default: true },
-    navmesh: { default: '' },
+    navmesh: { default: '#segmented-plane' },
     fall: { default: 0.5 },
     height: { default: 1.6 },
     exclude: { default: '' },
@@ -371,14 +371,17 @@ AFRAME.registerComponent('simple-navmesh-constraint', {
     this.objects.length = 0;
     this.excludes.length = 0;
 
-    const planeEl = document.querySelector('#segmented-plane');
-    if (planeEl) this.objects.push(planeEl.object3D);
+    // (1) Only raycast the real navmesh(es)
+    if (this.data.navmesh) {
+      document.querySelectorAll(this.data.navmesh).forEach(el => {
+        const mesh = el.getObject3D('mesh');
+        if (mesh) this.objects.push(mesh);
+      });
+    }
 
-    if (this.data.exclude.length > 0) {
-      for (const excluded of document.querySelectorAll(this.data.exclude)) {
-        this.objects.push(excluded.object3D);
-        this.excludes.push(excluded);
-      }
+    // Keep excludes list, but don't add them to objects
+    if (this.data.exclude) {
+      this.excludes = Array.from(document.querySelectorAll(this.data.exclude));
     }
 
     this.entitiesChanged = false;

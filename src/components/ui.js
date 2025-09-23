@@ -73,10 +73,10 @@ AFRAME.registerComponent('simulation-controls', {
     }
     if (!treesEntity.all_trees_loaded) {
       treesEntity.addEventListener('all-trees-loaded', () => {
-        this.setupControls(treesEntity);
+        this._setupControls(treesEntity);
       });
     } else {
-      this.setupControls(treesEntity);
+      this._setupControls(treesEntity);
     }
 
     // ===== Movement (from OLD version) =====
@@ -122,6 +122,18 @@ AFRAME.registerComponent('simulation-controls', {
 
     if (verticalChange !== 0) {
       this.cameraEl.setAttribute('position', { x: pos.x, y: pos.y + verticalChange, z: pos.z });
+    }
+  },
+
+  _setupControls (treesEntity){
+    const v = document.getElementById('controls-loading-state');
+    v.textContent = "Loading Shaders...";
+    let p = document.getElementById('plumes');
+    if (p.hasFinished) this.setupControls(treesEntity);
+    else {
+      p.addEventListener('plume-ready', () => {
+        this._setupControls(treesEntity);
+      });
     }
   },
 

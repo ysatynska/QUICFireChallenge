@@ -439,7 +439,12 @@ _buildPerTimeURL(t){
     });
 
     // --- instanced copies, positioned above terrain ---
-    const parentObj = mesh.parent || this.el.sceneEl.object3D;
+    let parentObj = this.el.sceneEl.object3D.getObjectByName('PlumeContainer');
+    if (!parentObj) {
+      parentObj = new AFRAME.THREE.Group();
+      parentObj.name = 'PlumeContainer';
+      this.el.sceneEl.object3D.add(parentObj);
+    }
     const inst = new THREE.InstancedMesh(geom, mat, Math.max(1, this.data.count|0));
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     inst.frustumCulled = false;
@@ -510,6 +515,7 @@ _buildPerTimeURL(t){
       } else if (this.data.logSrc) {
         await this._loadLog(this.data.logSrc);
       }
+      this.el.hasFinished = true;
       this.el.emit('plume-ready', {z: this.data.sliceZ}, false);
     } catch (e) {
       console.warn('[conformal-plane-stack] setup failed:', e);
