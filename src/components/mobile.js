@@ -132,6 +132,7 @@ AFRAME.registerComponent('mobile-setup', {
       console.log('[vertical-touch] custom touch look active');
     };
 
+
     function hideMinimapAfterPlaneReady() {
     const planeEl = document.getElementById('segmented-plane');
     if (!planeEl) return; // nothing to do
@@ -183,17 +184,23 @@ AFRAME.registerComponent('mobile-setup', {
 
     const mobileSetup = () => {
         // if (!AFRAME.utils.device.isMobile()) return;
-        if (! window.matchMedia('(pointer: coarse)').matches) return;
-        //replace with CSS check
-        applyPatch();
-        hideMinimapAfterPlaneReady();
-        document.getElementById('minimize-button').click(); //minimize controls
-        removeMovementControls();
+        if (! window.matchMedia('(pointer: coarse)').matches) {
+          const sceneEl = document.querySelector('a-scene');
+          sceneEl.setAttribute('exr-environment-map', 'src: /assets/atlases/sky.exr');
+        } else {
+          //replace with CSS check
+          applyPatch();
+          hideMinimapAfterPlaneReady();
+          document.getElementById('minimize-button').click(); //minimize controls
+          removeMovementControls();
+        }
     };
 
-    if (scene.hasLoaded) mobileSetup();
-    else scene.addEventListener('loaded', mobileSetup, { once: true });
-    
+    if (scene.hasLoaded) {
+      mobileSetup();
+    } else {
+      scene.addEventListener('loaded', mobileSetup, { once: true });
+    }
   }
 });
 

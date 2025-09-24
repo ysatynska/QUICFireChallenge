@@ -76,6 +76,7 @@ AFRAME.registerComponent('simulation-controls', {
     }
 
     const checkSkybox = (treesEntity, sceneEl) => {
+      if (window.matchMedia('(pointer: coarse)').matches) this.setupControls(treesEntity);
       if (sceneEl.skyboxLoaded) this.setupControls(treesEntity);
       else sceneEl.addEventListener('skybox-loaded', () => this.setupControls(treesEntity));
     };
@@ -96,18 +97,17 @@ AFRAME.registerComponent('simulation-controls', {
       }
     }
     else if (vizConfig.fidelity === "low"){
-    if (!treesEntity) {
-      console.error('Controls could not find #trees-entity on initial load.');
-      return;
-    }
-    if (!treesEntity.all_trees_loaded) {
-      treesEntity.addEventListener('all-trees-loaded', () => {
+      if (!treesEntity) {
+        console.error('Controls could not find #trees-entity on initial load.');
+        return;
+      }
+      if (!treesEntity.all_trees_loaded) {
+        treesEntity.addEventListener('all-trees-loaded', () => {
+          checkSkybox(treesEntity, sceneEl)
+        });
+      } else {
         checkSkybox(treesEntity, sceneEl)
-      });
-    } else {
-      checkSkybox(treesEntity, sceneEl)
-    }
-
+      }
     }
 
     // ===== Movement (from OLD version) =====
