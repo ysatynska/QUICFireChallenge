@@ -975,7 +975,7 @@ AFRAME.registerComponent('emissions-mburnt-stats', {
     el.innerHTML = `
       <div style="font-weight:600; margin-bottom:6px;">Fire Playback Stats</div>
       <div id="hud-time">Time Elapsed: — m — s</div>
-      <div id="hud-em-co2">CO₂: —</div>
+      <div id="hud-em-co2">CO: —</div>
       <div id="hud-em-pm25">PM2.5: —</div>
       <div id="hud-mb-kg">Mass Burnt: — kg</div>
       <div id="hud-mb-pct">% Mass Burnt: —%</div>
@@ -1017,13 +1017,13 @@ AFRAME.registerComponent('emissions-mburnt-stats', {
     }
 
     // format (keep '—' only if we truly have no prior value)
-    const co2Text  = Number.isFinite(co2)     ? this._fmtNum(co2, 0)     + ' kg CO₂' : '—';
-    const pm25Text = Number.isFinite(pm25)    ? this._fmtNum(pm25, 0)    + ' g PM2.5' : '—';
+    const co2Text  = Number.isFinite(co2)     ? this._fmtNum(co2, 0)     + ' kg' : '—';
+    const pm25Text = Number.isFinite(pm25)    ? this._fmtNum(pm25, 0)    + ' g' : '—';
     const mbKgText = Number.isFinite(massKg)  ? this._fmtNum(massKg, 0)  + ' kg' : '— kg';
     const mbPcText = Number.isFinite(massPct) ? this._fmtNum(massPct, 1) + '%' : '—%';
 
     el.querySelector('#hud-time').textContent =`Time Elapsed: ${Math.floor(t / 60)}m ${t % 60}s`;
-    el.querySelector('#hud-em-co2').textContent  = `CO₂: ${co2Text}`;
+    el.querySelector('#hud-em-co2').textContent  = `CO: ${co2Text}`;
     el.querySelector('#hud-em-pm25').textContent = `PM2.5: ${pm25Text}`;
     el.querySelector('#hud-mb-kg').textContent   = `Mass Burnt: ${mbKgText}`;
     el.querySelector('#hud-mb-pct').textContent  = `% Mass Burnt: ${mbPcText}`;

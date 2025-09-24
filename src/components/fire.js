@@ -87,50 +87,51 @@ AFRAME.registerComponent('fire-manager', {
         this.treeFireMaterial.uniforms.uTime.value = time * this.FIRE_ANIMATE_RATE;
     }
     
-    const r = this.getReplayInfo();
-    if (!r) return;
+    // const r = this.getReplayInfo();
+    // if (!r) return;
 
-    this._updateChar(r);
+    // this._updateChar(r);
     
-    this.activeFires.forEach(b => {
-      //DO NOT convert to real seconds so thresholds stay constant when speed changes
-      const realAge = (r.simTime - b.startSimTime) ;
+    // this.activeFires.forEach(b => {
+    //   //DO NOT convert to real seconds so thresholds stay constant when speed changes
+    //   const realAge = (r.simTime - b.startSimTime) ;
 
-      if (b.type === 'tree') {
-        if (realAge >= (b._tExtinguish ?? this.TREE_EXTINGUISH_DURATION) && b.burnStage < 3) {
-          this.extinguish(b, true);
-        } else if (realAge >= (b._tStage2 ?? this.TREE_STAGE2_DURATION) && b.burnStage < 2) {
-          this.stage2Burn(b);
-        } else if (realAge >= (b._tStage1 ?? this.TREE_STAGE1_DURATION) && b.burnStage < 1) {
-          this.stage1Burn(b);
-        }
-        } else if (b.type === 'squareFace') {
-        if (realAge >= (b._tExtinguish ?? this.GROUND_EXTINGUISH_DURATION)) {
-          this.extinguish(b, true);
-        }
-      }
+    //   if (b.type === 'tree') {
+    //     if (realAge >= (b._tExtinguish ?? this.TREE_EXTINGUISH_DURATION) && b.burnStage < 3) {
+    //       this.extinguish(b, true);
+    //     } else if (realAge >= (b._tStage2 ?? this.TREE_STAGE2_DURATION) && b.burnStage < 2) {
+    //       this.stage2Burn(b);
+    //     } else if (realAge >= (b._tStage1 ?? this.TREE_STAGE1_DURATION) && b.burnStage < 1) {
+    //       this.stage1Burn(b);
+    //     }
+    //     } else if (b.type === 'squareFace') {
+    //     if (realAge >= (b._tExtinguish ?? this.GROUND_EXTINGUISH_DURATION)) {
+    //       this.extinguish(b, true);
+    //     }
+    //   }
 
+    // });
+
+
+
+
+    const r = this.getReplayInfo(); if (!r) return;
+    this._updateChar(r);
+
+
+    for (let e = this._peekEvt(); e && e.time <= r.simTime; e = this._peekEvt()) {
+      e = this._popEvt();
+      const b = this.activeFires.get(e.id);
+      if (!b) continue; // stale (extinguished earlier)
       const tRel = Math.max(0, Math.floor(r.simTime - b.startSimTime)); // seconds since THIS burnable ignited
       if (b.sizeMultMap) {
         const m = b.sizeMultMap.get(tRel) ?? 1;
         if (m !== b._lastSizeMult) this._applyFlameScale(b, m);
       }
-    });
-
-
-
-
-    // const r = this.getReplayInfo(); if (!r) return;
-    // this._updateChar(r);
-
-    // for (let e = this._peekEvt(); e && e.time <= r.simTime; e = this._peekEvt()) {
-    //   e = this._popEvt();
-    //   const b = this.activeFires.get(e.id);
-    //   if (!b) continue; // stale (extinguished earlier)
-    //   if (e.kind === 't1' && b.burnStage < 1) this.stage1Burn(b);
-    //   else if (e.kind === 't2' && b.burnStage < 2) this.stage2Burn(b);
-    //   else if (e.kind === 'tx' && b.burnStage < 3) this.extinguish(b, true);
-    // }
+      if (e.kind === 't1' && b.burnStage < 1) this.stage1Burn(b);
+      else if (e.kind === 't2' && b.burnStage < 2) this.stage2Burn(b);
+      else if (e.kind === 'tx' && b.burnStage < 3) this.extinguish(b, true);
+    }
 
   },
   
@@ -376,9 +377,9 @@ _initDurationsFor(burnable) {
     b._absT2 = b._tStage2 != null ? b.startSimTime + b._tStage2 : null;
     b._absTx = b._tExtinguish != null ? b.startSimTime + b._tExtinguish : null;
 
-    // this._pushEvt(b._absT1, b.id, 't1');
-    // this._pushEvt(b._absT2, b.id, 't2');
-    // this._pushEvt(b._absTx, b.id, 'tx');
+    this._pushEvt(b._absT1, b.id, 't1');
+    this._pushEvt(b._absT2, b.id, 't2');
+    this._pushEvt(b._absTx, b.id, 'tx');
 
     this.ignite(burnable);
   },
@@ -410,9 +411,9 @@ _initDurationsFor(burnable) {
     b._absT2 = b._tStage2 != null ? b.startSimTime + b._tStage2 : null;
     b._absTx = b._tExtinguish != null ? b.startSimTime + b._tExtinguish : null;
 
-    // this._pushEvt(b._absT1, b.id, 't1');
-    // this._pushEvt(b._absT2, b.id, 't2');
-    // this._pushEvt(b._absTx, b.id, 'tx');
+    this._pushEvt(b._absT1, b.id, 't1');
+    this._pushEvt(b._absT2, b.id, 't2');
+    this._pushEvt(b._absTx, b.id, 'tx');
 
     // Safety: need instancers ready
     if (!this.groundFiresA || !this.groundFiresB) {
