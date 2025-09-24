@@ -110,10 +110,9 @@ AFRAME.registerComponent('fire-manager', {
         }
       }
 
-      const tNow = Math.floor(r.simTime); // or whatever discrete t you use
-
+      const tRel = Math.max(0, Math.floor(r.simTime - b.startSimTime)); // seconds since THIS burnable ignited
       if (b.sizeMultMap) {
-        const m = b.sizeMultMap.get(tNow) ?? 1;
+        const m = b.sizeMultMap.get(tRel) ?? 1;
         if (m !== b._lastSizeMult) this._applyFlameScale(b, m);
       }
     });
@@ -504,13 +503,20 @@ _initThreeJSResources: function() {
   },
 
   _applyFlameScale(burnable, mult) {
+    console.log(burnable._baseScale.y);
     if (!Number.isFinite(mult)) mult = 1;
     if (!burnable._baseScale || !burnable._firePos) return;
 
+    // Cap final flame height
+    const MAX_HEIGHT = 50;
+    let effMult = mult;
+    const h = burnable._baseScale.y * effMult;
+    if (h > MAX_HEIGHT) effMult *= (MAX_HEIGHT / h);
+
     const s = new THREE.Vector3(
-      burnable._baseScale.x * mult,
-      burnable._baseScale.y * mult,
-      burnable._baseScale.z * mult
+      burnable._baseScale.x * effMult,
+      burnable._baseScale.y * effMult,
+      burnable._baseScale.z * effMult
     );
 
     if (burnable.type === 'tree') {
@@ -519,7 +525,7 @@ _initThreeJSResources: function() {
       m.compose(burnable._firePos, new THREE.Quaternion(), s);
       this.treeFires.setMatrixAt(burnable.fireInstanceId, m);
       this.treeFires.instanceMatrix.needsUpdate = true;
-      burnable._lastSizeMult = mult;
+      burnable._lastSizeMult = effMult;
       return;
     }
 
@@ -537,7 +543,7 @@ _initThreeJSResources: function() {
       this.groundFiresB.setMatrixAt(burnable.instanceIdB, mB);
       this.groundFiresA.instanceMatrix.needsUpdate = true;
       this.groundFiresB.instanceMatrix.needsUpdate = true;
-      burnable._lastSizeMult = mult;
+      burnable._lastSizeMult = effMult;
     }
   },
 
@@ -1119,7 +1125,6 @@ async loadFile2(flip = false) {
           [chunk, line] = cin(line);
         }
       }
-
       coords.push({ x, y, d: d1, size_mult: arr2, perc_burnt: arr1 }); // push per coord
     }
 
@@ -1164,31 +1169,38 @@ setupReplay () {
         const timeToProcess = Math.floor(this.simulationTime);
         if (this.plumeSys) this.plumeSys.syncExternal(this.simulationTime, this.isPlaying);
         if (timeToProcess > this.lastProcessedTime) {
-          for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
-            const coords = this.burnMap.get(t);
-            if (coords) {
-              coords.forEach((coord) => {
-                if (coord == null || coord.x == null || coord.y == null) {
-                  throw new Error(`Bad coord: expected {x, y}, got ${JSON.stringify(coord)}`);
-                }
-                const x = coord.x;
-                const y = coord.y;
-                let d = null;
-                const s_mult = [];
-                if (coord.d) {
-                  d = (coord.d ?? null);  
-                  if (d.size_mult)  { const s_mult = d.size_mult; }
-                }
-                const square = this.planeEl.squareFaces[y]?.[x];
-                if (!square) return; 
-                if (square.trees.length > 0) {
-                  square.trees.forEach(treeData => this.fireManager.igniteTree(treeData, d, s_mult));
-                } else {
-                  this.fireManager.igniteSquareFace(square, d);
-                }
-              });
+        for (let t = this.lastProcessedTime + 1; t <= timeToProcess; t++) {
+          const coords = this.burnMap.get(t);
+          if (!coords) continue;
+
+          coords.forEach((coord) => {
+            const x = coord.x;
+            const y = coord.y;
+            const square = this.planeEl.squareFaces[y]?.[x];
+            if (!square) return;
+
+            const duration = Number.isFinite(coord.d) ? coord.d : null;
+
+            // Build relative pairs: [[0, m0], [1, m1], ...] if it's a flat list of multipliers
+            let s_mult = coord.size_mult ?? null;
+            if (Array.isArray(s_mult) && !Array.isArray(s_mult[0])) {
+              const pairs = [];
+              for (let i = 0; i < s_mult.length; i++) {
+                const m = Number(s_mult[i]);
+                if (Number.isFinite(m)) pairs.push([i, m]); // i is seconds since ignition
+              }
+              s_mult = pairs.length ? pairs : null;
             }
-          }
+
+            if (square.trees.length > 0) {
+              square.trees.forEach(treeData =>
+                this.fireManager.igniteTree(treeData, duration, s_mult)
+              );
+            } else {
+              this.fireManager.igniteSquareFace(square, duration, s_mult);
+            }
+          });
+        }
           this.lastProcessedTime = timeToProcess;
         }
       }

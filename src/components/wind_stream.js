@@ -351,7 +351,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
           rec.cache.set(url, toks);
         } catch (e) {
           if (this.data.logMissing) {
-            console.warn(`[wind] missing/empty z=${z} t=${tInt}: ${url} (${e?.message||e})`);
+            // console.warn(`[wind] missing/empty z=${z} t=${tInt}: ${url} (${e?.message||e})`);
           }
           if (rec.im) rec.im.count = 0;
           continue;
