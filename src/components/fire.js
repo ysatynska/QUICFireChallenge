@@ -351,7 +351,7 @@ _initDurationsFor(burnable) {
   }
 },
 
-  igniteTree: function(treeData, duration = null,  sizeMult = null) {
+  igniteTree: function(treeData, duration = null,  sizeMult = null, p_burnt = null) {
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
     const burnable = {
       id: treeData.id,
@@ -365,9 +365,11 @@ _initDurationsFor(burnable) {
       startSimTime: replay.simTime, // remember when it started;
       burnTime: (duration ?? null),
       sizeMultMap: sizeMult ? new Map(sizeMult) : null, // [[t, mult], ...]
-      _lastSizeMult: 1 
+      _lastSizeMult: 1,
+      perc_burnt: p_burnt
     };
     this._initDurationsFor(burnable);
+    this._prepareCharCurve(burnable);
 
     const b = burnable;
     b._absT1 = b._tStage1 != null ? b.startSimTime + b._tStage1 : null;
@@ -522,7 +524,6 @@ _initDurationsFor(burnable) {
   },
 
   _applyFlameScale(burnable, mult) {
-    console.log(burnable._baseScale.y);
     if (!Number.isFinite(mult)) mult = 1;
     if (!burnable._baseScale || !burnable._firePos) return;
 
@@ -620,6 +621,40 @@ _initDurationsFor(burnable) {
     this.orangeMarkers.instanceMatrix.needsUpdate = true;
   },
 
+  _prepareCharCurve: function (burnable) {
+    const P = burnable?.perc_burnt;
+    // Fallback: missing / not array / too short / any zero -> keep linear
+    if (!Array.isArray(P) || P.length < 2) return;
+    for (let k = 0; k < P.length; k++) {
+      if (!Number.isFinite(P[k]) || P[k] === 0) return;
+    }
+    console.log("Reaced");
+    const tx = (burnable._tExtinguish ?? this.TREE_EXTINGUISH_DURATION) || 1;
+    const t2 = (burnable._tStage2     ?? this.TREE_STAGE2_DURATION)     || tx;
+
+    const N  = P.length - 1;
+    const frac = Math.max(0, Math.min(1, t2 / Math.max(1e-6, tx)));
+    const i2 = Math.max(1, Math.min(N, Math.round(frac * N)));
+
+    const P0    = P[0];
+    const Pend2 = Math.max(1e-6, P[i2] - P0);
+
+    // Pre-normalize shape up to stage-2 end into [0..1]
+    const S = new Float32Array(i2 + 1);
+    for (let i = 0; i <= i2; i++) {
+      let s = (P[i] - P0) / Pend2;
+      if (!Number.isFinite(s)) s = 0;
+      S[i] = Math.max(0, Math.min(1, s));
+    }
+
+    burnable._charCurve = {
+      S,            // normalized shape samples 0..i2
+      i2,           // last usable index
+      t0: burnable.startSimTime,
+      t2            // duration of charring window
+    };
+  },
+
   //Charring functions
   _startChar(burnable) { this._charSet.add(burnable); },
   _stopChar(burnable)  { this._charSet.delete(burnable); },
@@ -628,29 +663,52 @@ _initDurationsFor(burnable) {
     let dSim = r.simTime - this._simTimePrev;
     this._simTimePrev = r.simTime;
 
-    // const rate = this.CHAR_TARGET / (this.TREE_STAGE1_DURATION);
-    // const add  = rate * dSim;
-
     const tt = this.treeTerrainComp || this.el.components['tree-terrain'];
 
     this._charSet.forEach((b) => {
-      const stageTime = (b.burnTime != null ? (b._tStage2 ?? this.TREE_STAGE2_DURATION)
-                                      : this.TREE_STAGE1_DURATION);
-      const rate = this.CHAR_TARGET / stageTime;
-      const add  = rate * dSim;
       const td = b.sourceObject;
       const bucket = tt.bucketMeshes.get(td.bucketKey);
       const i = td.instanceIndex;
 
-      const charB = bucket.branchesIM.geometry.getAttribute('aChar');
-      const charL = bucket.leavesIM.geometry.getAttribute('aChar');
+      const charB = bucket?.branchesIM?.geometry?.getAttribute('aChar');
+      const charL = bucket?.leavesIM?.geometry?.getAttribute('aChar');
+      if (!charB && !charL) return;
 
       const cur = Math.max(
-        charB ? charB.getX(i) : 0,
-        charL ? charL.getX(i) : 0
+        charB ? (charB.getX(i) ?? 0) : 0,
+        charL ? (charL.getX(i) ?? 0) : 0
       );
-      const next = Math.min(this.CHAR_TARGET, cur + add);
 
+      let next;
+
+      // --- Curved using perc_burnt (if prepared), else linear fallback ---
+      const cc = b._charCurve;
+      if (cc && cc.S && cc.i2 > 0 && cc.t2 > 0) {
+        // progress through charring window (0..1)
+        const u = Math.max(0, Math.min(1, (r.simTime - cc.t0) / cc.t2));
+
+        // sample pre-normalized shape with linear interpolation
+        const x  = u * cc.i2;
+        const ii = Math.floor(x);
+        const f  = x - ii;
+        const s0 = cc.S[ii];
+        const s1 = cc.S[Math.min(ii + 1, cc.i2)];
+        const shape = s0 + (s1 - s0) * f; // 0..1
+
+        const targetChar = this.CHAR_TARGET * shape;
+        // monotonic + cap
+        next = Math.min(this.CHAR_TARGET, Math.max(cur, targetChar));
+      } else {
+        // Linear fallback (your original behavior)
+        const stageTime = (b.burnTime != null
+          ? (b._tStage2 ?? this.TREE_STAGE2_DURATION)
+          : this.TREE_STAGE1_DURATION);
+        const rate = this.CHAR_TARGET / Math.max(1e-6, stageTime);
+        const add  = rate * dSim;
+        next = Math.min(this.CHAR_TARGET, cur + add);
+      }
+
+      // write back
       setChar(charB, i, next);
       setChar(charL, i, next);
     });
@@ -1219,9 +1277,10 @@ setupReplay () {
               s_mult = pairs.length ? pairs : null;
             }
 
+            let p_burnt = coord.perc_burnt ?? null;
             if (square.trees.length > 0) {
               square.trees.forEach(treeData =>
-                this.fireManager.igniteTree(treeData, duration, s_mult)
+                this.fireManager.igniteTree(treeData, duration, s_mult, p_burnt)
               );
             } else {
               this.fireManager.igniteSquareFace(square, duration, s_mult);
