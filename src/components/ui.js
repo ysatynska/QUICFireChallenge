@@ -282,10 +282,8 @@ AFRAME.registerComponent('simulation-controls', {
     });
 
     function hideArrows(vis) {
-      document.querySelectorAll('[wind-arrows-stack-stream]').forEach(el => {
-        const c = el.components['wind-arrows-stack-stream'];
-        if (c && c._layers) c._layers.visible = vis;
-      });
+      const el = document.querySelector('[wind-arrows-stack-stream]');
+      el.setAttribute('wind-arrows-stack-stream', 'enabled', vis);
     };
 
     arrowsCB?.addEventListener('change', e => {

@@ -53,7 +53,7 @@ AFRAME.registerComponent('wind-arrows-stack-stream', {
     logMissing:    { type: 'boolean', default: true },
 
     // NEW: master toggle
-    enabled:       { type: 'boolean', default: true }, // set false to hide/stop
+    enabled:       { type: 'boolean', default: false }, // set false to hide/stop
   },
 
   async init () {
