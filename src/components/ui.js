@@ -959,25 +959,27 @@ AFRAME.registerComponent('emissions-mburnt-stats', {
       bottom: '12px',
       left: '12px',
       zIndex: 10000,
-      background: 'rgba(0,0,0,0.55)',
+      background: 'rgba(0, 0, 0, 0.7)',
       color: '#fff',
-      fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
       fontSize: '14px',
-      lineHeight: '1.2',
+      lineHeight: '1.4',
       padding: '10px 12px',
-      borderRadius: '10px',
-      boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+      borderRadius: '6px',
+      border: '1px solid #444',
+      boxShadow: '0 2px 5px rgba(0,0,0,0.2)',
       pointerEvents: 'none',
       whiteSpace: 'nowrap',
-      minWidth: '220px'
+      minWidth: '220px',
+      maxWidth: '420px'
     });
     el.innerHTML = `
-      <div style="font-weight:600; margin-bottom:6px;">Wildfire Stats</div>
-      <div id="hud-time">t: — s</div>
+      <div style="font-weight:600; margin-bottom:6px;">Fire Playback Stats</div>
+      <div id="hud-time">Time Elapsed: — m — s</div>
       <div id="hud-em-co2">CO₂: —</div>
       <div id="hud-em-pm25">PM2.5: —</div>
       <div id="hud-mb-kg">Mass Burnt: — kg</div>
-      <div id="hud-mb-pct">Burnt: —%</div>
+      <div id="hud-mb-pct">% Mass Burnt: —%</div>
     `;
     document.body.appendChild(el);
     this._hudEl = el;
@@ -1021,11 +1023,11 @@ AFRAME.registerComponent('emissions-mburnt-stats', {
     const mbKgText = Number.isFinite(massKg)  ? this._fmtNum(massKg, 0)  + ' kg' : '— kg';
     const mbPcText = Number.isFinite(massPct) ? this._fmtNum(massPct, 1) + '%' : '—%';
 
-    el.querySelector('#hud-time').textContent    = `t: ${t} s`;
+    el.querySelector('#hud-time').textContent =`Time Elapsed: ${Math.floor(t / 60)}m ${t % 60}s`;
     el.querySelector('#hud-em-co2').textContent  = `CO₂: ${co2Text}`;
     el.querySelector('#hud-em-pm25').textContent = `PM2.5: ${pm25Text}`;
     el.querySelector('#hud-mb-kg').textContent   = `Mass Burnt: ${mbKgText}`;
-    el.querySelector('#hud-mb-pct').textContent  = `Burnt: ${mbPcText}`;
+    el.querySelector('#hud-mb-pct').textContent  = `% Mass Burnt: ${mbPcText}`;
   },
 
   remove () {
