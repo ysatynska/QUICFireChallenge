@@ -667,7 +667,6 @@ _buildPerTimeURL(t){
 
   // ---- loader that supports per-source opacity caps ----
   async _loadLog(filenameOrList) {
-    console.log("[_loadLog]");
     // Build the raw source list
     let srcs = [];
     const fromAttr = this._parseList(this.data.logSrcs);

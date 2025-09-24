@@ -628,7 +628,6 @@ _initDurationsFor(burnable) {
     for (let k = 0; k < P.length; k++) {
       if (!Number.isFinite(P[k]) || P[k] === 0) return;
     }
-    console.log("Reaced");
     const tx = (burnable._tExtinguish ?? this.TREE_EXTINGUISH_DURATION) || 1;
     const t2 = (burnable._tStage2     ?? this.TREE_STAGE2_DURATION)     || tx;
 

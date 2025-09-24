@@ -83,7 +83,6 @@ AFRAME.registerComponent('simulation-controls', {
     if (vizConfig.fidelity === "high"){
       const x = plumeEl.components['conformal-plume-stack-manager'];
       const zCount = x ? x.data.zCount : 10;
-      console.log(plumeEl.layersLoaded);
       if ((plumeEl.layersLoaded ) && (plumeEl.layersLoaded ?? -1) >= zCount) {
         checkSkybox(treesEntity, sceneEl)
       } else {
