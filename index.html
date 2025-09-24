@@ -31,7 +31,7 @@
       <ul class="list">
       <li class="row">
         <input type="radio" id="low_fid" name="fidelity" value="low" checked>
-        <label for="low_fid">Low fidelity</label>
+        <label for="low_fid">Low fidelity fire spread</label>
 
         <details class="option-details">
           <summary class="details-link">Details</summary>
@@ -45,9 +45,24 @@
         </details>
       </li>
 
+            <li class="row">
+        <input type="radio" id="med_fid" name="fidelity" value="med" checked>
+        <label for="med_fid">High fidelity fire spread</label>
+
+        <details class="option-details">
+          <summary class="details-link">Details</summary>
+          <div class="details-body">
+            <ul>
+              <li>Heightmap and treedata from QF output</li>
+              <li>Fire spread and each tree's time on fire from QF output</li>
+            </ul>
+          </div>
+        </details>
+      </li>
+
         <li class="row">
           <input type="radio" id="high_fid" name="fidelity" value="high">
-          <label for="high_fid">High fidelity</label>
+          <label for="high_fid">High fidelity fire spread + Smoke + Wind</label>
 
           <details class="option-details">
             <summary class="details-link">Details</summary>

@@ -96,18 +96,19 @@ AFRAME.registerComponent('simulation-controls', {
         });
       }
     }
-    else if (vizConfig.fidelity === "low"){
-      if (!treesEntity) {
-        console.error('Controls could not find #trees-entity on initial load.');
-        return;
-      }
-      if (!treesEntity.all_trees_loaded) {
-        treesEntity.addEventListener('all-trees-loaded', () => {
-          checkSkybox(treesEntity, sceneEl)
-        });
-      } else {
+    else if (vizConfig.fidelity === "low" || vizConfig.fidelity === "med"){
+    if (!treesEntity) {
+      console.error('Controls could not find #trees-entity on initial load.');
+      return;
+    }
+    if (!treesEntity.all_trees_loaded) {
+      treesEntity.addEventListener('all-trees-loaded', () => {
         checkSkybox(treesEntity, sceneEl)
-      }
+      });
+    } else {
+      checkSkybox(treesEntity, sceneEl)
+    }
+
     }
 
     // ===== Movement (from OLD version) =====

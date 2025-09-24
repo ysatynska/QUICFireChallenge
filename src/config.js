@@ -12,7 +12,7 @@ if (typeof window !== 'undefined') {
   window.VIZ_CONFIG = vizConfig;
 }
 
-if (window.VIZ_CONFIG.fidelity === "low" && typeof document !== 'undefined') {
+if ( (window.VIZ_CONFIG.fidelity === "low"  || window.VIZ_CONFIG.fidelity === "low") && typeof document !== 'undefined') {
   const onReady = (fn) => // wait for page to load
     document.readyState === 'loading'
       ? document.addEventListener('DOMContentLoaded', fn)

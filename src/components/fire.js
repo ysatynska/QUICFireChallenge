@@ -1067,7 +1067,7 @@ AFRAME.registerComponent('fire-from-logs', {
     this.el.addEventListener('all-trees-loaded', () => {
       this.treesReady = true;
       console.log('[fire-from-logs] Ready to load fire log.');
-      if (v.fidelity === "high") this.loadFile2(true);
+      if (v.fidelity === "high" || v.fidelity === "med") this.loadFile2(true);
       else if (v.fidelity === "low") this.loadFile();
     });
   },
