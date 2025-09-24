@@ -13,17 +13,20 @@ if (typeof window !== 'undefined') {
 }
 
 if (window.VIZ_CONFIG.fidelity === "low" && typeof document !== 'undefined') {
-  const onReady = (fn) =>
+  const onReady = (fn) => // wait for page to load
     document.readyState === 'loading'
       ? document.addEventListener('DOMContentLoaded', fn)
       : fn();
 
   onReady(() => {
-    // list of selectors  you want removed
+    // list of selectors you want removed
     ['#plumes', '#winds'].forEach((sel) => {
       document.querySelectorAll(sel).forEach(
         (el) => el.remove()
       );
     });
+    document.getElementById("toggle-smoke").disabled = true;
+    document.getElementById("toggle-arrows").disabled = true;
+    document.getElementById("toggle-arrows").checked = false;
   });
 }
