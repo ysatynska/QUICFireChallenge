@@ -311,26 +311,45 @@ _initThreeJSResources: function() {
   return { simTime: this.fireLogsComp.simulationTime, speed: this.fireLogsComp.data.speed || 1 };
   },
 
-  _initDurationsFor(burnable) {
-    if (burnable.type === 'tree') {
-      if (burnable.burnTime != null) {
-        const t = burnable.burnTime;
-        burnable._tStage1     = t / 4;
-        burnable._tStage2     = t / 2;
-        burnable._tExtinguish = t;
-      } else {
-        burnable._tStage1     = this.TREE_STAGE1_DURATION;
-        burnable._tStage2     = this.TREE_STAGE2_DURATION;
-        burnable._tExtinguish = this.TREE_EXTINGUISH_DURATION;
-      }
-    } else if (burnable.type === 'squareFace') {
-      burnable._tExtinguish = (burnable.burnTime != null)
-        ? burnable.burnTime
-        : this.GROUND_EXTINGUISH_DURATION;
-      burnable._tStage1 = undefined;
-      burnable._tStage2 = undefined;
+
+_initDurationsFor(burnable) {
+  //minimum lifetime for a fire
+  const MINIMUM_BURN_TIME = 0; 
+
+  if (burnable.type === 'tree') {
+    let burnTime = burnable.burnTime;
+
+    // VALIDATION STEP
+    if (burnTime != null && burnTime < MINIMUM_BURN_TIME) {
+      console.log(`Clamping to ${MINIMUM_BURN_TIME}s.`);
+      burnTime = MINIMUM_BURN_TIME; 
     }
-  },
+
+    if (burnTime != null) {
+      const t = burnTime;
+      burnable._tStage1     = t / 4;
+      burnable._tStage2     = t / 2;
+      burnable._tExtinguish = t;
+    } else {
+      // defaults
+      burnable._tStage1     = this.TREE_STAGE1_DURATION;
+      burnable._tStage2     = this.TREE_STAGE2_DURATION;
+      burnable._tExtinguish = this.TREE_EXTINGUISH_DURATION;
+    }
+  } else if (burnable.type === 'squareFace') {
+    let burnTime = burnable.burnTime;
+
+    if (burnTime != null && burnTime < MINIMUM_BURN_TIME) {
+        burnTime = MINIMUM_BURN_TIME;
+    }
+
+    burnable._tExtinguish = (burnTime != null)
+      ? burnTime
+      : this.GROUND_EXTINGUISH_DURATION;
+    burnable._tStage1 = undefined;
+    burnable._tStage2 = undefined;
+  }
+},
 
   igniteTree: function(treeData, duration = null,  sizeMult = null) {
     const replay = this.getReplayInfo() || { simTime: 0, speed: 1 };
@@ -699,7 +718,7 @@ _initThreeJSResources: function() {
         burnable.fireInstanceId = undefined;
       }
 
-      this._stopChar(burnable); //stop charring
+      this._stopChar(burnable); // stop charring
 
       const td = burnable.sourceObject;
       const stage = burnable.burnStage;
@@ -731,18 +750,19 @@ _initThreeJSResources: function() {
             bucket.leavesIM.setMatrixAt(i, ZERO);
             bucket.leavesIM.instanceMatrix.needsUpdate = true;
           }
-          // Optional: push char to full if needed
-          // if (bucket.aCharBranches) { bucket.aCharBranches.setX(i, 1); bucket.aCharBranches.needsUpdate = true; }
-          // if (bucket.aCharLeaves)   { bucket.aCharLeaves.setX(i, 1);   bucket.aCharLeaves.needsUpdate = true; }
           burnable.burnStage = 3;
+          if (td) td.burnStage = 3;              // persist to source
         } else {
           // Manual reset path: fully restore visuals
           restoreLeaves();
           resetChar();
           burnable.burnStage = -1;
+          if (td) td.burnStage = -1;             // persist to source
         }
       } else {
+        // No bucket info available, still persist end state
         burnable.burnStage = isFullyBurnt ? 3 : -1;
+        if (td) td.burnStage = isFullyBurnt ? 3 : -1; // persist to source
       }
     }
     else {
@@ -760,23 +780,30 @@ _initThreeJSResources: function() {
 
       burnable.isBurning = false;
       burnable.burnStage = isFullyBurnt ? 3 : -1;
+
+      const sf = burnable.sourceObject;
+      if (sf) {
+        sf.burnStage = isFullyBurnt ? 3 : -1; // persist to source
+        sf.onFire = false;                    // good hygiene
+      }
     }
+
     if (burnable.minimapInstanceId !== undefined) {
-        const instanceId = burnable.minimapInstanceId;
+      const instanceId = burnable.minimapInstanceId;
 
-        // Hide the marker by setting its matrix to a zero scale
-        this.yellowMarkers.setMatrixAt(instanceId, this._zeroMatrix);
-        this.orangeMarkers.setMatrixAt(instanceId, this._zeroMatrix);
-        this.yellowMarkers.instanceMatrix.needsUpdate = true;
-        this.orangeMarkers.instanceMatrix.needsUpdate = true;
+      // Hide the marker by setting its matrix to a zero scale
+      this.yellowMarkers.setMatrixAt(instanceId, this._zeroMatrix);
+      this.orangeMarkers.setMatrixAt(instanceId, this._zeroMatrix);
+      this.yellowMarkers.instanceMatrix.needsUpdate = true;
+      this.orangeMarkers.instanceMatrix.needsUpdate = true;
 
-        // Make the index available for reuse
-        this.availableMarkerIndices.push(instanceId);
+      // Make the index available for reuse
+      this.availableMarkerIndices.push(instanceId);
 
-        // Clear the reference
-        burnable.minimapInstanceId = undefined;
+      // Clear the reference
+      burnable.minimapInstanceId = undefined;
     }
-    
+
     this.activeFires.delete(burnable.id);
   },
   
