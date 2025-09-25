@@ -15,7 +15,8 @@
     "aframe-extras": "^7.6.0",
     "python": "^0.0.4",
     "three": "^0.180.0",
-    "three-mesh-bvh": "^0.9.1"
+    "three-mesh-bvh": "^0.9.1",
+    "vite-plugin-mkcert": "^1.17.8"
   },
   "devDependencies": {
     "vite": "^6.3.6"

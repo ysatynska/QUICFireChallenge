@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 import { fileURLToPath, URL } from 'url';
+import mkcert from '  '
 
 export default defineConfig({
   // to fix loaders for aframe-extras
@@ -20,6 +21,8 @@ export default defineConfig({
   optimizeDeps: {
     include: ['three']
   },
+
+  plugins: [ mkcert() ],
 
   //dev-server settings
   server: {
