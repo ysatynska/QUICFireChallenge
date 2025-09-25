@@ -1061,7 +1061,13 @@ AFRAME.registerComponent('fire-from-logs', {
 
     const v = vizConfig;
     const fireDir = `/data/${v.scenario}_data/fire/`;
-    const filename = `fire_logs_${v.fidelity}`;
+    let filename;
+    if (v.fidelity === "low"){
+      filename = `fire_logs_low`;
+    } else {
+      filename = `fire_logs_high`;
+    }
+    
     this.fileURL = fireDir + filename;
 
     this.el.addEventListener('all-trees-loaded', () => {
